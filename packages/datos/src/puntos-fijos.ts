@@ -1,4 +1,4 @@
-import { buscarLocal, unidadVecinalCercana } from "./geo";
+import { buscarLocal, centroideUV, unidadVecinalCercana } from "./geo";
 import type { Punto } from "./tipos";
 
 /**
@@ -18,16 +18,19 @@ export interface PuntoFijo {
   /** Observaciones para el personal (horario, con quién coordinar, etc.). */
   notas?: string;
   activo: boolean;
+  /** true si el punto es aproximado y falta confirmarlo en el mapa (Central › Lugares y puntos fijos). */
+  estimado?: boolean;
 }
 
 /** Puntos fijos iniciales entregados por el municipio (26-11-2026). Los sin dirección quedan para marcarlos en el mapa. */
-const INICIALES: { id: string; nombre: string; direccion: string; ubicarCon?: string }[] = [
+const INICIALES: { id: string; nombre: string; direccion: string; ubicarCon?: string; uvAproximada?: number }[] = [
   { id: "pf-metro-conchali", nombre: "Metro Conchalí", direccion: "Av. Independencia con Av. Dorsal" },
   { id: "pf-metro-vivaceta", nombre: "Metro Vivaceta", direccion: "Av. Independencia con Av. Los Zapadores" },
   { id: "pf-metro-cardenal-caro", nombre: "Metro Cardenal Caro", direccion: "Av. Independencia con Av. Cardenal José María Caro" },
-  { id: "pf-paso-bajo-nivel", nombre: "Paso Bajo Nivel", direccion: "" },
-  // Informado el 28-11-2026: «Módulo de Prevención Pasarela Mall», UV 10, Barrio Sur. Falta marcar el punto exacto.
-  { id: "pf-pasarela", nombre: "Pasarela Mall (Módulo de Prevención)", direccion: "Módulo de Prevención Pasarela Mall · UV 10, Barrio Sur" },
+  // Sin dirección exacta todavía: se ubica aproximado (Independencia con Américo Vespucio) hasta confirmarlo.
+  { id: "pf-paso-bajo-nivel", nombre: "Paso Bajo Nivel", direccion: "Paso bajo nivel (ubicación por confirmar)", ubicarCon: "Independencia con Americo Vespucio" },
+  // Informado el 28-11-2026: «Módulo de Prevención Pasarela Mall», UV 10, Barrio Sur. Punto aproximado al centro de la UV 10.
+  { id: "pf-pasarela", nombre: "Pasarela Mall", direccion: "Módulo de Prevención Pasarela Mall · UV 10, Barrio Sur", uvAproximada: 10 },
 ];
 
 const CLAVE = "plataforma.puntos-fijos.v1";
@@ -42,14 +45,28 @@ function conUV(p: Omit<PuntoFijo, "unidadVecinal">): PuntoFijo {
   return { ...p, unidadVecinal: p.ubicacion ? unidadVecinalCercana(p.ubicacion)?.uv ?? null : null };
 }
 
+function inicial(i: (typeof INICIALES)[number]): PuntoFijo {
+  const exacta = i.ubicarCon ? null : ubicar(i.direccion);
+  const aprox = exacta ?? (i.ubicarCon ? ubicar(i.ubicarCon) : null) ?? (i.uvAproximada ? centroideUV(i.uvAproximada) : null);
+  return conUV({ id: i.id, nombre: i.nombre, direccion: i.direccion, ubicacion: aprox, activo: true, estimado: !exacta && !!aprox });
+}
+
 function iniciales(): PuntoFijo[] {
-  return INICIALES.map((i) => conUV({ id: i.id, nombre: i.nombre, direccion: i.direccion, ubicacion: ubicar(i.ubicarCon ?? i.direccion), activo: true }));
+  return INICIALES.map(inicial);
 }
 
 export function leerPuntosFijos(): PuntoFijo[] {
   try {
     const g = JSON.parse(localStorage.getItem(CLAVE) ?? "null") as PuntoFijo[] | null;
-    if (Array.isArray(g)) return g;
+    if (Array.isArray(g)) {
+      // Los puntos iniciales que quedaron guardados sin ubicación reciben la aproximada (y el nombre actualizado).
+      return g.map((p) => {
+        const i = INICIALES.find((x) => x.id === p.id);
+        if (!i || p.ubicacion) return p;
+        const n = inicial(i);
+        return { ...p, nombre: n.nombre, direccion: p.direccion || n.direccion, ubicacion: n.ubicacion, unidadVecinal: n.unidadVecinal, estimado: n.estimado };
+      });
+    }
   } catch {
     /* sin almacenamiento */
   }
@@ -69,7 +86,8 @@ function escribir(lista: PuntoFijo[]) {
 export function guardarPuntoFijo(p: Omit<PuntoFijo, "unidadVecinal" | "id"> & { id?: string }): PuntoFijo {
   const lista = leerPuntosFijos();
   const id = p.id ?? `pf-${Date.now().toString(36)}`;
-  const nuevo = conUV({ ...p, id, nombre: p.nombre.trim(), direccion: p.direccion.trim() });
+  // Guardado desde la Central: el punto queda confirmado.
+  const nuevo = conUV({ ...p, id, nombre: p.nombre.trim(), direccion: p.direccion.trim(), estimado: false });
   escribir(lista.some((x) => x.id === id) ? lista.map((x) => (x.id === id ? nuevo : x)) : [...lista, nuevo]);
   return nuevo;
 }

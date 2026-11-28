@@ -79,7 +79,8 @@ export function PantallaIngreso({ puntos, destino }: { puntos: string[]; destino
     }
     entrar(r.sesion);
     const desde = (ubicacion.state as { desde?: string } | null)?.desde;
-    navegar(desde && desde !== "/ingreso" ? desde : destino(r.sesion), { replace: true });
+    // En Halcones siempre se elige cómo iniciar (Central o patrullero), aunque la sesión anterior quedara en otra pantalla.
+    navegar(!esHalcones && desde && desde !== "/ingreso" ? desde : destino(r.sesion), { replace: true });
   }
 
   return (

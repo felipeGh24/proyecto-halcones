@@ -33,7 +33,7 @@ export function Patrulla() {
   const [pestana, setPestana] = useState<Pestana>("inicio");
   const [finalizando, setFinalizando] = useState(false);
   const [apoyo, setApoyo] = useState(false);
-  const [cerrando, setCerrando] = useState<null | "salir" | "cambiar">(null);
+  const [cerrando, setCerrando] = useState<null | "salir" | "cambiar" | "central">(null);
   const [enviando, setEnviando] = useState(false);
   const [reportar, setReportar] = useState(false);
   const [iniciando, setIniciando] = useState(false);
@@ -199,7 +199,7 @@ export function Patrulla() {
           />
         )}
         {pestana === "bitacora" && <PestanaBitacora turno={turno} />}
-        {pestana === "turno" && <PestanaTurno turno={turno} onCambiar={() => setCerrando("cambiar")} onCerrar={() => setCerrando("salir")} />}
+        {pestana === "turno" && <PestanaTurno turno={turno} onCambiar={() => setCerrando("cambiar")} onCentral={() => setCerrando("central")} onCerrar={() => setCerrando("salir")} />}
       </main>
 
       <nav className="patrulla__pestanas" aria-label="Secciones">

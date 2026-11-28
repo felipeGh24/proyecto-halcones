@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { accesoTotalActivo, esActivo, puede, turnoCentralAbierto, TURNOS, useDatos } from "@plataforma/datos";
+import { esActivo, puede, puedeIniciarComo, turnoCentralAbierto, TURNOS, useDatos } from "@plataforma/datos";
 import { Marco, useUsuario } from "@plataforma/ui";
 import { BarraTurnoCentral, PuertaCentral } from "./TurnoCentral";
 
@@ -36,8 +36,8 @@ export function MarcoCentral({ titulo, subtitulo, acciones, children }: { titulo
         { a: "/central/lugares", texto: "Lugares y puntos fijos", icono: "pin" },
         { a: "/central/claves", texto: "Claves (81)", icono: "filtro" },
         ...(puede(usuario.rol, "configurar") ? [{ a: "/central/ajustes", texto: "Ajustes de la demo", icono: "ajustes" as const }] : []),
-        // En la demo cualquiera puede probar la app del patrullero desde la Central.
-        ...(accesoTotalActivo() || usuario.rol === "administrador" ? [{ a: "/patrulla", texto: "App del patrullero", icono: "telefono" as const }] : []),
+        // Vuelve a «¿Cómo deseas iniciar?» para entrar como patrullero (si el rol lo permite).
+        ...(puedeIniciarComo(usuario.rol, "patrulla") ? [{ a: "/elegir", texto: "Cambiar a patrullero", icono: "telefono" as const }] : []),
       ]}
     >
       {children}

@@ -1,5 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import {
+  puedeIniciarComo,
   duracion,
   ESTADOS,
   fechaHora,
@@ -95,6 +97,11 @@ function InicioTurnoCentral() {
         </div>
         <span className="turno-central__acciones">
           <Insignia tono="demo">Demo</Insignia>
+          {puedeIniciarComo(usuario.rol, "patrulla") && (
+            <Link to="/elegir" className="ui-boton ui-boton--secundario">
+              Entrar como patrullero
+            </Link>
+          )}
           <Boton variante="fantasma" icono="salir" onClick={salir}>
             Salir
           </Boton>

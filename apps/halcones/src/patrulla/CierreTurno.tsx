@@ -9,7 +9,7 @@ import { FormularioChecklist, TextoParaCompartir } from "./ChecklistMovil";
  * estado del móvil, equipamiento, accesorios y novedades), listo para copiar o compartir. Sin móvil: solo novedades.
  * El turno queda en el historial y la Central lo ve en la bitácora.
  */
-export function CierreTurno({ movil, personal, bloqueado, modo = "salir", onCerrar }: { movil?: Movil; personal?: TurnoPersonal; bloqueado: boolean; modo?: "salir" | "cambiar"; onCerrar: () => void }) {
+export function CierreTurno({ movil, personal, bloqueado, modo = "salir", onCerrar }: { movil?: Movil; personal?: TurnoPersonal; bloqueado: boolean; modo?: "salir" | "cambiar" | "central"; onCerrar: () => void }) {
   const usuario = useUsuario();
   const { salir } = useSesion();
   const navegar = useNavigate();
@@ -54,6 +54,11 @@ export function CierreTurno({ movil, personal, bloqueado, modo = "salir", onCerr
         onCerrar();
         return;
       }
+      if (modo === "central") {
+        avisar("Turno cerrado y registrado: elige cómo seguir");
+        navegar("/elegir", { replace: true });
+        return;
+      }
       avisar("Turno cerrado y registrado");
       salir();
       navegar("/ingreso", { replace: true });
@@ -79,7 +84,7 @@ export function CierreTurno({ movil, personal, bloqueado, modo = "salir", onCerr
         <>
           <Boton onClick={onCerrar}>Volver</Boton>
           <Boton variante="primario" disabled={bloqueado || !kmValido} onClick={cerrar}>
-            {modo === "cambiar" ? "Cerrar bitácora y continuar" : "Cerrar turno y salir"}
+            {modo === "cambiar" ? "Cerrar bitácora y continuar" : modo === "central" ? "Cerrar turno y entrar como Central" : "Cerrar turno y salir"}
           </Boton>
         </>
       }

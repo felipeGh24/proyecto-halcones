@@ -160,6 +160,7 @@ export function Lugares() {
                       {!p.activo ? " · inactivo" : ""}
                     </span>
                     {!p.ubicacion && <span className="lugares__falta">Falta marcarlo en el mapa</span>}
+                    {p.ubicacion && p.estimado && <span className="lugares__falta">Ubicación aproximada: confírmala con «Editar»</span>}
                   </span>
                   <span className="lugares__botones">
                     {p.ubicacion && <Boton variante="fantasma" icono="pin" soloIcono aria-label={`Ver ${p.nombre} en el mapa`} onClick={() => setEnfoque({ ...p.ubicacion! })} />}

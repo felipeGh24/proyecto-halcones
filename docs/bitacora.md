@@ -219,3 +219,10 @@ Revisión de Halcones con las reglas del plugin UI/UX Pro Max (accesibilidad, ta
 - Entrada animada en fondo blanco, solo el logo y grande: barrido del ala, barrido del halcón, brillo del ojo y aparición de la palabra.
 - Ingreso: logo grande arriba y la vista de la Central más chica debajo; la cinta «MODO DEMOSTRACIÓN» sigue en el formulario.
 - Paleta «Grafito y acero» tomada del logo: menú lateral y cabecera del patrullero en grafito, superficies grises neutras, azul para acciones y cian para acentos. Logo en el menú, en «¿Cómo deseas iniciar?» y en la app del patrullero.
+
+## 14 · 28-11-2026 — Corrección del ingreso y cambio de modo; puntos estáticos completos
+
+- Falla reportada: tras entrar como Central y cerrar sesión, al entrar como patrullero el sistema volvía a la Central. Ahora en Halcones el ingreso siempre lleva a «¿Cómo deseas iniciar?».
+- Cambio de modo: «Cambiar a patrullero» en el menú de la Central y «Entrar como patrullero» en el inicio de turno de la Central; «Entrar como Central» en el inicio de turno del patrullero; «Cerrar turno y entrar como Central» en Mi turno. Solo se muestran si el rol lo permite.
+- Puntos estáticos: Metro Conchalí, Metro Vivaceta, Metro Cardenal Caro, Paso Bajo Nivel y Pasarela Mall. Los dos últimos con ubicación aproximada (marcada como tal en Lugares y puntos fijos) hasta confirmarla.
+- Pruebas: 60 unitarias y 16 de pantalla (nuevas: cerrar sesión y entrar con otro rol, supervisor cambia de modo).

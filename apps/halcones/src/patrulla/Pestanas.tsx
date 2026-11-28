@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ESTADOS, fechaHora, hora, obtenerClave, TIPOS_REPORTE, useDatos, type Reporte } from "@plataforma/datos";
+import { puedeIniciarComo, ESTADOS, fechaHora, hora, obtenerClave, TIPOS_REPORTE, useDatos, type Reporte } from "@plataforma/datos";
 import { Boton, Insignia, Vacio, VistaAdjuntos, useUsuario } from "@plataforma/ui";
 import { ComplementarReporte } from "./NuevoReporte";
 import { participo, type TurnoActual } from "./turnoActual";
@@ -198,7 +198,8 @@ export function PestanaBitacora({ turno }: { turno: TurnoActual }) {
 }
 
 /** Datos del turno y acciones: cambiar de móvil o modalidad (cierra la bitácora actual) o cerrar turno. */
-export function PestanaTurno({ turno, onCambiar, onCerrar }: { turno: TurnoActual; onCambiar: () => void; onCerrar: () => void }) {
+export function PestanaTurno({ turno, onCambiar, onCentral, onCerrar }: { turno: TurnoActual; onCambiar: () => void; onCentral: () => void; onCerrar: () => void }) {
+  const usuarioTurno = useUsuario();
   const t = turno.movil?.turno;
   return (
     <div className="pestana">
@@ -259,7 +260,12 @@ export function PestanaTurno({ turno, onCambiar, onCerrar }: { turno: TurnoActua
         <Boton grande bloque icono="actualizar" onClick={onCambiar}>
           Cambiar de móvil o modalidad
         </Boton>
-        <p className="pequeno texto-3">Cierra esta bitácora (con kilometraje si vas en móvil) y abre una nueva en otro móvil, en punto fijo o a pie.</p>
+        <p className="pequeno texto-3">Cierra esta bitácora (con kilometraje si vas en móvil) y abre una nueva en otro móvil, en punto estático u otro servicio.</p>
+        {puedeIniciarComo(usuarioTurno.rol, "central") && (
+          <Boton grande bloque icono="inicio" onClick={onCentral}>
+            Cerrar turno y entrar como Central
+          </Boton>
+        )}
         <Boton variante="fantasma" grande bloque icono="salir" onClick={onCerrar}>
           Cerrar turno y salir
         </Boton>

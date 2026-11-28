@@ -39,12 +39,11 @@ def test_cada_cuenta_entra_a_todo(pagina, correo):
     pagina.sin_errores()
 
 
-def test_patrullero_llega_a_su_app_y_puede_ir_a_la_central(pagina):
+def test_patrullero_llega_a_su_app_y_no_ve_el_paso_a_la_central(pagina):
     pagina.entrar("patrullero@demo.cl")
     assert "/patrulla" in pagina.page.url
-    pagina.page.click("text=Ir a la Central")
-    pagina.page.wait_for_timeout(800)
-    assert "Inicio de turno en la Central" in pagina.texto()
+    # Su rol no permite iniciar como Central: no se le ofrece el cambio.
+    assert pagina.page.locator("text=Entrar como Central").count() == 0
     pagina.sin_errores()
 
 

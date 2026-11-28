@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { pedirPermisoNotificaciones } from "./AvisoDespacho";
 import { useState } from "react";
-import { centroideUV, checklistInicial, COMBUSTIBLE, guardarPpu, leerPpu, novedadesChecklist, compararMoviles, leerPuntosFijos, leerPuntosInteres, obtenerCliente, UNIDADES_VECINALES, useDatos, type Modalidad, accesoTotalActivo } from "@plataforma/datos";
+import { centroideUV, checklistInicial, COMBUSTIBLE, guardarPpu, leerPpu, novedadesChecklist, compararMoviles, leerPuntosFijos, leerPuntosInteres, obtenerCliente, UNIDADES_VECINALES, useDatos, type Modalidad, puedeIniciarComo } from "@plataforma/datos";
 import { FormularioChecklist } from "./ChecklistMovil";
 import { avisar, Boton, Campo, Insignia, Segmentos, SelectorAdjuntos, useUsuario, LogoHalcones, IlustracionPatrulla } from "@plataforma/ui";
 import type { Adjunto } from "@plataforma/datos";
@@ -97,9 +97,9 @@ export function InicioTurno() {
           <div className="pequeno texto-3">Halcones · app del patrullero</div>
         </div>
         <span className="patrulla__cabeza-acciones">
-          {accesoTotalActivo() && (
-            <Link to="/central" className="patrulla__enlace">
-              Ir a la Central
+          {puedeIniciarComo(usuario.rol, "central") && (
+            <Link to="/elegir" className="patrulla__enlace">
+              Entrar como Central
             </Link>
           )}
           <Insignia tono="demo">Demo</Insignia>
