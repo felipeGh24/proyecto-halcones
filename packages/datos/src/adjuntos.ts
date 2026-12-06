@@ -1,4 +1,4 @@
-import type { Adjunto } from "./tipos";
+import type { Adjunto, Punto } from "./tipos";
 
 /**
  * Fotos y videos.
@@ -25,8 +25,8 @@ export const LADO_MAXIMO_FOTO = 1920;
  * Reduce una foto del celular (4–8 MB) a ~300–600 KB en JPEG.
  * Si el navegador no puede (formato raro, sin canvas), se guarda la original.
  */
-export async function comprimirFoto(f: File, lado = LADO_MAXIMO_FOTO, calidad = 0.82): Promise<Blob> {
-  if (!f.type.startsWith("image/") || f.type === "image/gif" || f.size < 400 * 1024) return f;
+export async function comprimirFoto(f: File, lado = LADO_MAXIMO_FOTO, calidad = 0.82, sello?: string[]): Promise<Blob> {
+  if (!f.type.startsWith("image/") || f.type === "image/gif" || (f.size < 400 * 1024 && !sello?.length)) return f;
   try {
     const bmp = await createImageBitmap(f, { imageOrientation: "from-image" } as ImageBitmapOptions);
     const k = Math.min(1, lado / Math.max(bmp.width, bmp.height));
@@ -35,20 +35,43 @@ export async function comprimirFoto(f: File, lado = LADO_MAXIMO_FOTO, calidad = 
     const lienzo = document.createElement("canvas");
     lienzo.width = w;
     lienzo.height = h;
-    lienzo.getContext("2d")!.drawImage(bmp, 0, 0, w, h);
+    const ctx = lienzo.getContext("2d")!;
+    ctx.drawImage(bmp, 0, 0, w, h);
     bmp.close();
+    if (sello?.length) estampar(ctx, w, h, sello);
     const blob = await new Promise<Blob | null>((ok) => lienzo.toBlob(ok, "image/jpeg", calidad));
-    return blob && blob.size < f.size ? blob : f;
+    // Con sello se guarda siempre la versión estampada, aunque pese algo más.
+    return blob && (sello?.length || blob.size < f.size) ? blob : f;
   } catch {
     return f;
   }
 }
 
-export async function guardarArchivo(original: File): Promise<Adjunto> {
+/** Franja inferior con el sello de evidencia: fecha y hora, halcón y dirección. */
+function estampar(ctx: CanvasRenderingContext2D, w: number, h: number, lineas: string[]) {
+  const t = Math.max(14, Math.round(Math.min(w, h) * 0.028));
+  const alto = Math.round(t * 1.45 * lineas.length + t * 0.9);
+  ctx.fillStyle = "rgba(22, 27, 34, 0.72)";
+  ctx.fillRect(0, h - alto, w, alto);
+  ctx.fillStyle = "#ffffff";
+  ctx.textBaseline = "top";
+  lineas.forEach((l, i) => {
+    ctx.font = `${i === 0 ? "700" : "500"} ${t}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+    ctx.fillText(l, Math.round(t * 0.7), h - alto + Math.round(t * 0.45) + Math.round(i * t * 1.45), w - t * 1.4);
+  });
+}
+
+export interface OpcionesArchivo {
+  /** Líneas del sello que se imprime en las fotos (fecha, halcón, dirección). */
+  sello?: string[];
+  ubicacion?: Punto;
+}
+
+export async function guardarArchivo(original: File, opciones: OpcionesArchivo = {}): Promise<Adjunto> {
   const tipo = original.type.startsWith("video/") ? "video" : original.type.startsWith("image/") ? "imagen" : null;
   if (!tipo) throw new Error(`«${original.name}» no es una foto ni un video.`);
   if (original.size > MAX_BYTES) throw new Error(`«${original.name}» pesa más de ${MAX_BYTES / 1024 / 1024} MB. Graba un video más corto.`);
-  const f = tipo === "imagen" ? await comprimirFoto(original) : original;
+  const f = tipo === "imagen" ? await comprimirFoto(original, LADO_MAXIMO_FOTO, 0.82, opciones.sello) : original;
   const id = `adj-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const db = await abrir();
   await new Promise<void>((ok, mal) => {
@@ -57,7 +80,17 @@ export async function guardarArchivo(original: File): Promise<Adjunto> {
     tx.oncomplete = () => ok();
     tx.onerror = () => mal(tx.error);
   });
-  return { id, nombre: original.name, tipo, bytes: f.size };
+  // Si el archivo tiene una fecha anterior a hace un minuto, vino de la galería: se respeta esa fecha.
+  const tomadaEn = new Date(original.lastModified && Date.now() - original.lastModified > 60_000 ? original.lastModified : Date.now()).toISOString();
+  return {
+    id,
+    nombre: original.name,
+    tipo,
+    bytes: f.size,
+    tomadaEn,
+    ...(opciones.ubicacion ? { ubicacion: opciones.ubicacion } : {}),
+    ...(tipo === "imagen" && opciones.sello?.length ? { sello: opciones.sello.join(" · ") } : {}),
+  };
 }
 
 const urls = new Map<string, string>();

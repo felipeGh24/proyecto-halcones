@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ESTADOS, hace, infoDeClave, obtenerClave, type Movil, type Procedimiento } from "@plataforma/datos";
-import { IlustracionTodoEnOrden, Insignia, Segmentos, Semaforo, Vacio } from "@plataforma/ui";
+import { Insignia, Segmentos, Semaforo } from "@plataforma/ui";
 
 /** Orden de la cola: semáforo, luego los no despachados, luego los más antiguos. */
 export function ordenarCola(procs: Procedimiento[]): Procedimiento[] {
@@ -28,7 +28,7 @@ export function Cola({ procedimientos, moviles, seleccionId, onSeleccionar }: { 
   return (
     <div className="cola">
       <header className="cola__cabeza">
-        <h2 style={{ fontSize: 15 }}>Cola de procedimientos</h2>
+        <h2 className="sr-solo">Cola de procedimientos</h2>
         <Segmentos<Filtro>
           etiqueta="Filtrar cola"
           valor={filtro}
@@ -43,9 +43,9 @@ export function Cola({ procedimientos, moviles, seleccionId, onSeleccionar }: { 
       <ul className="cola__lista" aria-label="Procedimientos activos">
         {lista.length === 0 && (
           <li>
-            <Vacio icono="check" ilustracion={<IlustracionTodoEnOrden className="ilustracion-vacia" />} titulo={filtro === "sin_despachar" ? "Todo despachado" : "Sin procedimientos activos"}>
-              Los nuevos procedimientos aparecen aquí al instante.
-            </Vacio>
+            <p className="cola__vacia">
+              <strong>{filtro === "sin_despachar" ? "Todo despachado." : "Sin procedimientos activos."}</strong> Los nuevos aparecen aquí al instante.
+            </p>
           </li>
         )}
         {lista.map((p) => {

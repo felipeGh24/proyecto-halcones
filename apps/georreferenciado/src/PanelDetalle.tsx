@@ -1,4 +1,4 @@
-import { ESTADOS, ESTADOS_MOVIL, hace, hora, movilesCercanos, obtenerClave, obtenerCliente, puede, useDatos } from "@plataforma/datos";
+import { describirSenal, ESTADOS, ESTADOS_MOVIL, hora, movilesCercanos, obtenerClave, obtenerCliente, puede, useDatos } from "@plataforma/datos";
 import type { Seleccion } from "@plataforma/mapa";
 import { avisar, Boton, Insignia, Semaforo, useUsuario } from "@plataforma/ui";
 
@@ -25,9 +25,11 @@ export function PanelDetalle({ seleccion, onCerrar, onSeleccionar }: { seleccion
             {ESTADOS_MOVIL[m.estado].etiqueta}
           </Insignia>
           <p>{m.turno ? <><strong>{m.turno.patrullero}</strong>{m.turno.acompanante ? ` y ${m.turno.acompanante}` : ""}</> : "Sin patrullero en turno"}</p>
-          <p className="pequeno texto-3">
-            {m.tipo} · última señal {hace(m.ultimaSenal)}
-          </p>
+          <p className="pequeno texto-3">{m.tipo}</p>
+          {(() => {
+            const s = describirSenal({ ...m, ubicacionEnVivo: m.turno?.ubicacionEnVivo });
+            return <p className={`senal-gps senal-gps--${s.tipo}`}>{s.texto}</p>;
+          })()}
           {p ? (
             <Boton onClick={() => onSeleccionar({ tipo: "procedimiento", id: p.id })}>
               Ver {p.claveNumero} · {obtenerClave(p.claveNumero)?.nombre}

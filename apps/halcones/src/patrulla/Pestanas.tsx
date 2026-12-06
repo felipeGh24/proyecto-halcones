@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { puedeIniciarComo, ESTADOS, fechaHora, hora, obtenerClave, TIPOS_REPORTE, useDatos, type Reporte } from "@plataforma/datos";
+import type { UbicacionEnVivo } from "./ubicacionEnVivo";
 import { Boton, Insignia, Vacio, VistaAdjuntos, useUsuario } from "@plataforma/ui";
 import { ComplementarReporte } from "./NuevoReporte";
 import { participo, type TurnoActual } from "./turnoActual";
@@ -198,7 +199,21 @@ export function PestanaBitacora({ turno }: { turno: TurnoActual }) {
 }
 
 /** Datos del turno y acciones: cambiar de móvil o modalidad (cierra la bitácora actual) o cerrar turno. */
-export function PestanaTurno({ turno, onCambiar, onCentral, onCerrar }: { turno: TurnoActual; onCambiar: () => void; onCentral: () => void; onCerrar: () => void }) {
+export function PestanaTurno({
+  turno,
+  gps,
+  pantalla,
+  onCambiar,
+  onCentral,
+  onCerrar,
+}: {
+  turno: TurnoActual;
+  gps: UbicacionEnVivo;
+  pantalla: { soportado: boolean; activa: boolean; cambiar: (v: boolean) => void };
+  onCambiar: () => void;
+  onCentral: () => void;
+  onCerrar: () => void;
+}) {
   const usuarioTurno = useUsuario();
   const t = turno.movil?.turno;
   return (
@@ -256,6 +271,25 @@ export function PestanaTurno({ turno, onCambiar, onCentral, onCerrar }: { turno:
           {(t.adjuntosGenerales?.length ?? 0) > 0 && <VistaAdjuntos adjuntos={t.adjuntosGenerales!} />}
         </section>
       )}
+      <section className="ui-tarjeta gps-turno" aria-labelledby="gps-turno-t">
+        <h3 id="gps-turno-t">Ubicación en tiempo real</h3>
+        <p className="pequeno texto-2">
+          {gps.estado === "activa"
+            ? `La Central te ve en el mapa${gps.ultimoEnvio ? ` · último envío ${hora(new Date(gps.ultimoEnvio).toISOString())}` : ""}${gps.precision ? ` · ± ${gps.precision} m` : ""}.`
+            : gps.estado === "buscando"
+              ? "Buscando señal de GPS…"
+              : gps.estado === "denegada"
+                ? "No diste permiso de ubicación: la Central ve el último lugar conocido. Actívalo en el navegador y toca «Reintentar»."
+                : "El GPS no está disponible en este equipo o vista."}
+        </p>
+        {gps.estado !== "activa" && gps.estado !== "buscando" && <Boton onClick={gps.reintentar}>Reintentar</Boton>}
+        <p className="pequeno texto-3">Se comparte solo mientras tu turno está abierto. Al cerrarlo se deja de enviar y se borra tu recorrido.</p>
+        {pantalla.soportado && (
+          <label className="gps-turno__pantalla">
+            <input type="checkbox" checked={pantalla.activa} onChange={(e) => pantalla.cambiar(e.target.checked)} /> Mantener la pantalla encendida durante el turno (gasta más batería)
+          </label>
+        )}
+      </section>
       <div style={{ display: "grid", gap: 8 }}>
         <Boton grande bloque icono="actualizar" onClick={onCambiar}>
           Cambiar de móvil o modalidad

@@ -1,4 +1,4 @@
-import { ESTADOS, ESTADOS_MOVIL, hace, hora, obtenerClave, obtenerCliente, puede, useDatos, type EstadoMovil, type Movil, compararMoviles } from "@plataforma/datos";
+import { describirSenal, ESTADOS, ESTADOS_MOVIL, hora, obtenerClave, obtenerCliente, puede, useDatos, type EstadoMovil, type Movil, compararMoviles } from "@plataforma/datos";
 import { avisar, Boton, Insignia, useUsuario } from "@plataforma/ui";
 import { MarcoCentral } from "./MarcoCentral";
 
@@ -103,7 +103,8 @@ export function Moviles() {
                             {m.turno.acompanante && <span className="texto-2"> y {m.turno.acompanante}</span>}
                           </p>
                           <p className="pequeno texto-3">
-                            Turno desde {hora(m.turno.iniciadoEn)} · señal {hace(m.ultimaSenal)}
+                            Turno desde {hora(m.turno.iniciadoEn)} ·{" "}
+                            <span className={`senal-gps senal-gps--${describirSenal({ ...m, ubicacionEnVivo: m.turno.ubicacionEnVivo }).tipo}`}>{describirSenal({ ...m, ubicacionEnVivo: m.turno.ubicacionEnVivo }).texto}</span>
                             {m.turno.observaciones.length > 0 && ` · checklist: ${m.turno.observaciones.join(", ")}`}
                           </p>
                         </>

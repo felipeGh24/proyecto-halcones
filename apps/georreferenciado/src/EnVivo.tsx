@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { analizarPatrones, esActivo, leerPuntosInteres, ubicarPunto, normalizar, obtenerClave, TIPOS_REPORTE, useDatos, type PuntoInteres, type Punto } from "@plataforma/datos";
+import { describirSenal, analizarPatrones, esActivo, leerPuntosInteres, ubicarPunto, normalizar, obtenerClave, TIPOS_REPORTE, useDatos, type PuntoInteres, type Punto } from "@plataforma/datos";
 import { CAPAS_INICIALES, EscalaCoropleta, LeyendaBarrios, LeyendaMapa, Mapa, type Capas, type MarcaMapa, type Seleccion } from "@plataforma/mapa";
 import { avisar, Icono, Insignia, Semaforo, useUsuario } from "@plataforma/ui";
 import { MarcoGeo } from "./MarcoGeo";
@@ -34,7 +34,7 @@ const NOMBRES_EXTRAS: { clave: keyof Extras; texto: string }[] = [
 const LETRA_REPORTE = { patrullaje_preventivo: "PP", procedimiento: "PR", punto_estatico: "PE" } as const;
 
 export function EnVivo() {
-  const { procedimientos, moviles, personal, reportes } = useDatos();
+  const { procedimientos, moviles, personal, reportes, recorridos } = useDatos();
   const [capas, setCapas] = useState<Capas>(CAPAS_INICIALES);
   const [puntos, setPuntos] = useState<PuntoInteres[]>(() => leerPuntosInteres());
   const [verPuntos, setVerPuntos] = useState(true);
@@ -160,6 +160,7 @@ export function EnVivo() {
           <Mapa
             procedimientos={procedimientos}
             moviles={moviles}
+            rastros={recorridos}
             calor={calor}
             capas={capas}
             seleccion={seleccion}
@@ -168,7 +169,7 @@ export function EnVivo() {
             coropleta={coropleta}
             etiquetas={{ barrios: extras.barrios, uvs: extras.uvs }}
             marcas={[
-              ...(capas.moviles ? personal.map((p) => ({ id: p.id, punto: p.ubicacion, tipo: "personal" as const, texto: p.modalidad === "punto_fijo" ? "PF" : "A pie", titulo: `${p.patrullero} · ${p.lugar}` })) : []),
+              ...(capas.moviles ? personal.map((p) => ({ id: p.id, punto: p.ubicacion, tipo: "personal" as const, texto: p.modalidad === "punto_fijo" ? "PE" : "OS", titulo: `${p.patrullero} · ${p.lugar} · ${describirSenal(p).texto}` })) : []),
               ...marcas,
               ...(extras.reportes
                 ? reportes

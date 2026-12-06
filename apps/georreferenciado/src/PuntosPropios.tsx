@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { geocodificadorActivo, GRUPOS_PUNTO, guardarPuntosPropios, ubicarPunto, ubicarRecintosAutomaticamente, leerCsvPuntos, PLANTILLA_CSV, puntosACsv, type GrupoPunto, type PuntoInteres } from "@plataforma/datos";
-import { avisar, Boton, Insignia } from "@plataforma/ui";
+import { ImportarKml, avisar, Boton, Insignia } from "@plataforma/ui";
 
 function descargar(nombre: string, contenido: string) {
   const a = document.createElement("a");
@@ -33,6 +33,7 @@ export function PuntosPropios({
   onRecargar: () => void;
 }) {
   const archivo = useRef<HTMLInputElement>(null);
+  const [importandoKml, setImportandoKml] = useState(false);
   const [errores, setErrores] = useState<string[]>([]);
   const faltan = puntos.filter((p) => !p.ubicacion).length;
   const [auto, setAuto] = useState<{ hechos: number; total: number } | null>(null);
@@ -119,7 +120,13 @@ export function PuntosPropios({
           </div>
         );
       })}
+      {importandoKml && <ImportarKml onCerrar={() => setImportandoKml(false)} />}
       <div className="geo__acciones">
+        {puedeEditar && (
+          <Boton icono="descargar" onClick={() => setImportandoKml(true)}>
+            Importar de Google My Maps
+          </Boton>
+        )}
         {puedeEditar && (
           <Boton icono="descargar" onClick={() => archivo.current?.click()}>
             Cargar planilla

@@ -47,6 +47,8 @@ export interface PuntoInteres {
   /** true si el punto lo calculó el sistema (esquina o número estimado) y nadie lo ha confirmado en el mapa. */
   estimado?: boolean;
   unidadVecinal: number | null;
+  /** Capa de origen (por ejemplo, la carpeta del mapa de Google My Maps importado). */
+  capa?: string;
 }
 
 type Semilla = Omit<PuntoInteres, "ubicacion" | "unidadVecinal" | "estimado">;

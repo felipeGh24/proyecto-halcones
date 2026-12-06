@@ -1,6 +1,5 @@
-import { Link } from "react-router-dom";
 import { useState } from "react";
-import { ESTADOS, SIGUIENTE, hace, infoDeClave, obtenerClave, obtenerCliente, procedimientoDeUnidad, unidadesActivas, useDatos, type EstadoProcedimiento, type EstadoUnidad, accesoTotalActivo } from "@plataforma/datos";
+import { ESTADOS, SIGUIENTE, hace, infoDeClave, obtenerClave, obtenerCliente, procedimientoDeUnidad, unidadesActivas, useDatos, type EstadoProcedimiento, type EstadoUnidad } from "@plataforma/datos";
 import { AvisoDespacho } from "./AvisoDespacho";
 import { avisar, Boton, Icono, Insignia, Modal, Semaforo, useUsuario, type NombreIcono, LogoHalcones, IlustracionPatrulla } from "@plataforma/ui";
 import { CierreTurno } from "./CierreTurno";
@@ -9,6 +8,7 @@ import { NuevoReporte } from "./NuevoReporte";
 import { IniciarProcedimiento } from "./IniciarProcedimiento";
 import { PestanaBitacora, PestanaReportes, PestanaTurno } from "./Pestanas";
 import { posicionActual, useTurnoActual } from "./turnoActual";
+import { usePantallaEncendida, useUbicacionEnVivo, type UbicacionEnVivo } from "./ubicacionEnVivo";
 
 const TEXTO_BOTON: Partial<Record<EstadoProcedimiento, string>> = {
   en_desplazamiento: "Voy en camino",
@@ -30,6 +30,9 @@ export function Patrulla() {
   const usuario = useUsuario();
   const { procedimientos } = useDatos();
   const turno = useTurnoActual(usuario);
+  // Ubicación en tiempo real y pantalla encendida: solo con el turno abierto.
+  const gps = useUbicacionEnVivo(turno?.unidadId ?? null, usuario);
+  const pantalla = usePantallaEncendida(!!turno);
   const [pestana, setPestana] = useState<Pestana>("inicio");
   const [finalizando, setFinalizando] = useState(false);
   const [apoyo, setApoyo] = useState(false);
@@ -83,7 +86,7 @@ export function Patrulla() {
         <div className="patrulla__cabeza-texto">
           <strong className="patrulla__titulo">
             {turno.halcon ? `Halcón ${turno.halcon} · ` : ""}
-            {turno.movil ? turno.movil.nombre : turno.puesto?.modalidad === "punto_fijo" ? "Punto fijo" : "A pie"}
+            {turno.movil ? turno.movil.nombre : turno.puesto?.modalidad === "punto_fijo" ? "Punto estático" : "Otro servicio"}
           </strong>
           <div className="pequeno texto-3">
             {turno.patrullero}
@@ -91,11 +94,7 @@ export function Patrulla() {
           </div>
         </div>
         <span className="patrulla__cabeza-acciones">
-          {accesoTotalActivo() && (
-            <Link to="/central" className="patrulla__enlace">
-              Ir a la Central
-            </Link>
-          )}
+          <IndicadorGps gps={gps} />
           <Insignia tono="demo">Demo</Insignia>
         </span>
       </header>
@@ -199,7 +198,7 @@ export function Patrulla() {
           />
         )}
         {pestana === "bitacora" && <PestanaBitacora turno={turno} />}
-        {pestana === "turno" && <PestanaTurno turno={turno} onCambiar={() => setCerrando("cambiar")} onCentral={() => setCerrando("central")} onCerrar={() => setCerrando("salir")} />}
+        {pestana === "turno" && <PestanaTurno turno={turno} gps={gps} pantalla={pantalla} onCambiar={() => setCerrando("cambiar")} onCentral={() => setCerrando("central")} onCerrar={() => setCerrando("salir")} />}
       </main>
 
       <nav className="patrulla__pestanas" aria-label="Secciones">
@@ -297,5 +296,27 @@ function Finalizar({ onCerrar, onConfirmar }: { onCerrar: () => void; onConfirma
         <textarea className="ui-entrada" placeholder="Otro resultado o detalle" value={opciones.includes(resultado) ? "" : resultado} onChange={(e) => setResultado(e.target.value)} />
       </div>
     </Modal>
+  );
+}
+
+/** Estado de la ubicación en la cabecera: verde si la Central recibe la posición. */
+function IndicadorGps({ gps }: { gps: UbicacionEnVivo }) {
+  const reciente = gps.ultimoEnvio != null && Date.now() - gps.ultimoEnvio < 120_000;
+  if (gps.estado === "activa" && reciente)
+    return (
+      <span className="gps-chip gps-chip--ok" title={gps.precision ? `Precisión ± ${gps.precision} m` : undefined}>
+        <span className="gps-chip__punto" aria-hidden="true" /> GPS en vivo
+      </span>
+    );
+  if (gps.estado === "buscando" || gps.estado === "activa")
+    return (
+      <span className="gps-chip" aria-live="polite">
+        <span className="gps-chip__punto" aria-hidden="true" /> Buscando GPS…
+      </span>
+    );
+  return (
+    <button type="button" className="gps-chip gps-chip--mal" onClick={gps.reintentar}>
+      <span className="gps-chip__punto" aria-hidden="true" /> {gps.estado === "denegada" ? "Ubicación desactivada" : "Sin GPS"} · reintentar
+    </button>
   );
 }

@@ -188,7 +188,7 @@ export function NuevoReporte({ turno, procedimientoInicial, onCerrar }: { turno:
             </button>
           ))}
         </div>
-        <SelectorAdjuntos adjuntos={adjuntos} onCambio={setAdjuntos} />
+        <SelectorAdjuntos adjuntos={adjuntos} onCambio={setAdjuntos} sello={() => ({ lineas: lineasSello(turno, direccion), ubicacion: ubicacion ?? undefined })} />
         <details className="vista-previa">
           <summary>Ver cómo queda el reporte</summary>
           <pre className="texto-compartir__texto">{vistaPrevia}</pre>
@@ -201,6 +201,7 @@ export function NuevoReporte({ turno, procedimientoInicial, onCerrar }: { turno:
 /** Añadir texto, fotos o videos a un reporte ya enviado. */
 export function ComplementarReporte({ reporteId, folio, onCerrar }: { reporteId: string; folio: string; onCerrar: () => void }) {
   const usuario = useUsuario();
+  const reporte = useDatos().reportes.find((r) => r.id === reporteId);
   const [texto, setTexto] = useState("");
   const [adjuntos, setAdjuntos] = useState<Adjunto[]>([]);
   return (
@@ -229,8 +230,24 @@ export function ComplementarReporte({ reporteId, folio, onCerrar }: { reporteId:
         <Campo etiqueta="Qué agregas" htmlFor="comp">
           <textarea id="comp" className="ui-entrada" value={texto} onChange={(e) => setTexto(e.target.value)} />
         </Campo>
-        <SelectorAdjuntos adjuntos={adjuntos} onCambio={setAdjuntos} />
+        <SelectorAdjuntos adjuntos={adjuntos} onCambio={setAdjuntos} sello={() => ({ lineas: selloDeReporte(reporte), ubicacion: reporte?.ubicacion ?? undefined })} />
       </div>
     </Modal>
   );
+}
+
+/** Sello de evidencia en las fotos: «06-12-2026 19:40 · HALCÓN 07 · MÓVIL 07» y la dirección. */
+function lineasSello(turno: TurnoActual, direccion: string): string[] {
+  const f = new Date();
+  const dd = (n: number) => String(n).padStart(2, "0");
+  const cuando = `${dd(f.getDate())}-${dd(f.getMonth() + 1)}-${f.getFullYear()} ${dd(f.getHours())}:${dd(f.getMinutes())}`;
+  const quien = [turno.halcon ? `HALCÓN ${turno.halcon}` : turno.patrullero.toUpperCase(), turno.unidad.toUpperCase()].join(" · ");
+  return [`${cuando} · ${quien}`, ...(direccion.trim() ? [direccion.trim().toUpperCase()] : []), "HALCONES · CONCHALÍ"];
+}
+
+function selloDeReporte(r: Reporte | undefined): string[] {
+  const f = new Date();
+  const dd = (n: number) => String(n).padStart(2, "0");
+  const cuando = `${dd(f.getDate())}-${dd(f.getMonth() + 1)}-${f.getFullYear()} ${dd(f.getHours())}:${dd(f.getMinutes())}`;
+  return [`${cuando} · ${r ? `${r.folio} · ${r.unidad.toUpperCase()}` : "HALCONES"}`, ...(r?.direccion ? [r.direccion.toUpperCase()] : []), "HALCONES · CONCHALÍ"];
 }

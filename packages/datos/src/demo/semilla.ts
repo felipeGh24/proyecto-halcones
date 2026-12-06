@@ -112,6 +112,8 @@ export interface DatosDemo {
   reportes: Reporte[];
   auditoria: RegistroAccion[];
   turnosCentral: TurnoCentral[];
+  /** Últimos puntos de cada unidad en turno (máximo 60), para dibujar su recorrido. */
+  recorridos?: Record<string, import("../tipos").PuntoRecorrido[]>;
   secuencia: number;
   secuenciaReportes: number;
 }

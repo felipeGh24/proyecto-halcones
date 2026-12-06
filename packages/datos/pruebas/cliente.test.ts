@@ -1,6 +1,7 @@
 /** Reglas de operación del cliente de datos (modo demostración). */
 import { obtenerCliente } from "../src/cliente";
 import { USUARIOS_DEMO } from "../src/auth";
+import { describirSenal } from "../src/senal";
 
 const operador = USUARIOS_DEMO.find((u) => u.rol === "operador")!;
 const patrullero = USUARIOS_DEMO.find((u) => u.rol === "patrullero")!;
@@ -211,5 +212,47 @@ describe("procedimiento iniciado en terreno", () => {
 
   it("no permite iniciar otro mientras hay uno activo", () => {
     expect(() => c.iniciarEnTerreno({ claveNumero: 2, descripcion: "", direccion: "Otra", ubicacion: punto }, "MOVIL-05", patrullero)).toThrow(/activo/);
+  });
+});
+
+describe("ubicación en tiempo real", () => {
+  const c = obtenerCliente();
+  const inicio = { lat: -33.385, lng: -70.672 };
+  const nuevo = { lat: -33.39, lng: -70.668 };
+  const intruso = { id: "u-otro", nombre: "Otra persona", correo: "otra@demo.cl", rol: "patrullero" as const };
+
+  let id = "";
+  it("solo el dueño del turno mueve su móvil y queda el recorrido", () => {
+    c.reiniciar("vacio");
+    id = c.instantanea().moviles.find((x) => x.estado === "sin_turno")!.id;
+    c.iniciarTurno(id, { patrullero: "Patrullero Demo", acompanante: "", kmInicial: 1, combustible: "FULL", observaciones: [], ubicacionEnVivo: "activa" }, patrullero, inicio);
+    c.reportarUbicacion(id, nuevo, 12, intruso);
+    let m = c.instantanea().moviles.find((x) => x.id === id)!;
+    expect(m.posicion).toEqual(inicio);
+    c.reportarUbicacion(id, nuevo, 12, patrullero);
+    m = c.instantanea().moviles.find((x) => x.id === id)!;
+    expect(m.posicion).toEqual(nuevo);
+    expect(m.fuentePosicion).toBe("gps");
+    expect(m.precision).toBe(12);
+    expect(c.instantanea().recorridos[id]).toHaveLength(1);
+    expect(describirSenal({ ...m, ubicacionEnVivo: m.turno?.ubicacionEnVivo }).tipo).toBe("vivo");
+  });
+
+  it("la simulación no mueve a quien comparte su GPS", () => {
+    c.simularPaso();
+    const m = c.instantanea().moviles.find((x) => x.id === id)!;
+    expect(m.posicion).toEqual(nuevo);
+  });
+
+  it("si el patrullero niega el permiso, la Central lo ve como posición estimada", () => {
+    c.estadoUbicacion(id, "denegada", patrullero);
+    const m = c.instantanea().moviles.find((x) => x.id === id)!;
+    expect(m.fuentePosicion).toBe("estimada");
+    expect(describirSenal({ ...m, ubicacionEnVivo: m.turno?.ubicacionEnVivo }).texto).toMatch(/no dio permiso/);
+  });
+
+  it("al cerrar el turno se borra el recorrido", () => {
+    c.cerrarTurno(id, patrullero, {});
+    expect(c.instantanea().recorridos[id]).toBeUndefined();
   });
 });

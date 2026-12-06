@@ -3,6 +3,8 @@ import { pedirPermisoNotificaciones } from "./AvisoDespacho";
 import { useState } from "react";
 import { centroideUV, checklistInicial, COMBUSTIBLE, guardarPpu, leerPpu, novedadesChecklist, compararMoviles, leerPuntosFijos, leerPuntosInteres, obtenerCliente, UNIDADES_VECINALES, useDatos, type Modalidad, puedeIniciarComo } from "@plataforma/datos";
 import { FormularioChecklist } from "./ChecklistMovil";
+import { pedirUbicacion } from "./ubicacionEnVivo";
+import type { EstadoUbicacionEnVivo, Punto } from "@plataforma/datos";
 import { avisar, Boton, Campo, Insignia, Segmentos, SelectorAdjuntos, useUsuario, LogoHalcones, IlustracionPatrulla } from "@plataforma/ui";
 import type { Adjunto } from "@plataforma/datos";
 
@@ -17,6 +19,7 @@ export function InicioTurno() {
   const usuario = useUsuario();
   const { moviles } = useDatos();
   const [recintos] = useState(() => leerPuntosInteres().filter((p) => p.ubicacion && p.grupo === "recintos_municipales"));
+  const [gps, setGps] = useState<{ estado: EstadoUbicacionEnVivo | "pidiendo"; punto?: Punto; precision?: number } | null>(null);
   const [fijos] = useState(() => leerPuntosFijos().filter((p) => p.activo && p.ubicacion));
   const [modalidad, setModalidad] = useState<Modalidad>("movil");
   const [movilId, setMovilId] = useState("");
@@ -41,10 +44,20 @@ export function InicioTurno() {
   // Orden de la flota: Móvil 01 a 17, Alpha y RAM (los ocupados quedan en su lugar, deshabilitados).
   const ordenados = [...moviles].sort(compararMoviles);
 
-  function iniciar() {
+  async function permitirUbicacion() {
+    setGps({ estado: "pidiendo" });
+    const r = await pedirUbicacion();
+    setGps(r);
+    return r;
+  }
+
+  async function iniciar() {
     setError("");
     // Para que los avisos de despacho lleguen aunque el celular tenga la app en segundo plano.
     pedirPermisoNotificaciones();
+    // Si no pasó por el paso de ubicación, se pide ahora (no bloquea: se puede iniciar sin GPS).
+    const ubic = gps && gps.estado !== "pidiendo" ? gps : await permitirUbicacion();
+    const enVivo = ubic.estado === "pidiendo" ? "no_disponible" : ubic.estado;
     try {
       if (conMovil) {
         obtenerCliente().iniciarTurno(
@@ -59,8 +72,10 @@ export function InicioTurno() {
             adjuntosGenerales: generales,
             ppu: ppu.trim().toUpperCase(),
             checklist,
+            ubicacionEnVivo: enVivo,
           },
           usuario,
+          ubic.punto,
         );
         if (ppu.trim()) guardarPpu(movilId, ppu);
       } else {
@@ -78,6 +93,7 @@ export function InicioTurno() {
             lugar: fijo ? fijo.nombre : recinto ? `${recinto.codigo ? `${recinto.codigo} · ` : ""}${recinto.nombre}` : `UV ${String(uv).padStart(2, "0")}`,
             puntoId: fijo?.id ?? recinto?.id,
             ubicacion,
+            ubicacionEnVivo: enVivo,
           },
           usuario,
         );
@@ -218,6 +234,40 @@ export function InicioTurno() {
             </fieldset>
           </>
         )}
+        <section className={`gps-paso gps-paso--${gps?.estado ?? "nuevo"}`} aria-labelledby="gps-titulo">
+          <div className="gps-paso__cabeza">
+            <span className="gps-paso__icono" aria-hidden="true" />
+            <div>
+              <h2 id="gps-titulo">Ubicación en tiempo real</h2>
+              <p className="pequeno texto-2">La Central te verá en el mapa <strong>solo mientras dure tu turno</strong>. Al cerrarlo se deja de compartir.</p>
+            </div>
+          </div>
+          {!gps && (
+            <Boton variante="primario" bloque icono="pin" onClick={() => void permitirUbicacion()}>
+              Permitir ubicación
+            </Boton>
+          )}
+          {gps?.estado === "pidiendo" && <p className="gps-paso__estado" aria-live="polite">Esperando el permiso del celular…</p>}
+          {gps?.estado === "activa" && (
+            <p className="gps-paso__estado" aria-live="polite">
+              <Insignia tono="ok">Ubicación activa</Insignia> {gps.precision ? `precisión ± ${gps.precision} m` : ""}
+            </p>
+          )}
+          {gps?.estado === "denegada" && (
+            <div className="gps-paso__estado" aria-live="polite">
+              <Insignia tono="alerta">Permiso negado</Insignia>
+              <p className="pequeno texto-2">Puedes iniciar igual, pero la Central no te verá. Para activarlo: toca el candado junto a la dirección del navegador › Ubicación › Permitir, y vuelve a intentar.</p>
+              <Boton onClick={() => void permitirUbicacion()}>Volver a intentar</Boton>
+            </div>
+          )}
+          {gps?.estado === "no_disponible" && (
+            <div className="gps-paso__estado" aria-live="polite">
+              <Insignia tono="neutro">GPS no disponible</Insignia>
+              <p className="pequeno texto-2">Revisa que la ubicación del celular esté encendida. En esta vista de demostración puede que el navegador no la permita.</p>
+              <Boton onClick={() => void permitirUbicacion()}>Volver a intentar</Boton>
+            </div>
+          )}
+        </section>
       </main>
       <footer className="patrulla__pie">
         {!listo && (
@@ -225,7 +275,7 @@ export function InicioTurno() {
             Falta: {faltan.join(", ")}.
           </p>
         )}
-        <Boton variante="primario" grande bloque disabled={!listo} onClick={iniciar} aria-describedby={listo ? undefined : "inicio-falta"}>
+        <Boton variante="primario" grande bloque disabled={!listo} onClick={() => void iniciar()} aria-describedby={listo ? undefined : "inicio-falta"}>
           Iniciar turno
         </Boton>
       </footer>

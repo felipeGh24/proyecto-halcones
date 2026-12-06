@@ -101,6 +101,20 @@ export interface TurnoMovil {
   ppu?: string;
   /** Checklist completo con el formato oficial del municipio. */
   checklist?: import("./formatos-terreno").ChecklistMovil;
+  /** Ubicación en tiempo real del celular del patrullero. */
+  ubicacionEnVivo?: EstadoUbicacionEnVivo;
+}
+
+/**
+ * Estado de la ubicación en tiempo real del celular durante el turno.
+ * activa: el patrullero dio permiso y se envía su posición; denegada: no dio permiso;
+ * no_disponible: el equipo o la vista no permite GPS. Solo se usa mientras el turno está abierto (Ley 21.719).
+ */
+export type EstadoUbicacionEnVivo = "activa" | "denegada" | "no_disponible";
+
+/** Punto del recorrido reciente de una unidad (para el mapa de Georreferenciado). */
+export interface PuntoRecorrido extends Punto {
+  en: string;
 }
 
 /** Foto o video. El archivo vive en el almacenamiento (en la demo, en el navegador); aquí solo su referencia. */
@@ -109,6 +123,12 @@ export interface Adjunto {
   nombre: string;
   tipo: "imagen" | "video";
   bytes: number;
+  /** Cuándo se tomó (o la fecha del archivo si vino de la galería). */
+  tomadaEn?: string;
+  /** Dónde estaba el celular al adjuntarla, si compartía ubicación. */
+  ubicacion?: Punto;
+  /** Texto del sello impreso en la foto (fecha, halcón, dirección). */
+  sello?: string;
 }
 
 export type TipoReporte = "patrullaje_preventivo" | "procedimiento" | "punto_estatico";
@@ -151,6 +171,10 @@ export interface Movil {
   posicion: Punto;
   /** ISO 8601 de la última posición recibida. */
   ultimaSenal: string;
+  /** Precisión del GPS en metros, cuando la posición viene del celular. */
+  precision?: number;
+  /** De dónde viene la posición: GPS del celular o estimada (último lugar conocido). */
+  fuentePosicion?: "gps" | "estimada";
   procedimientoId: string | null;
   turno: TurnoMovil | null;
 }
@@ -193,6 +217,10 @@ export interface TurnoPersonal {
   iniciadoEn: string;
   /** Procedimiento al que fue enviado (a cargo o de apoyo). */
   procedimientoId?: string | null;
+  ubicacionEnVivo?: EstadoUbicacionEnVivo;
+  /** Última posición recibida del celular (ISO 8601) y su precisión en metros. */
+  ultimaSenal?: string;
+  precision?: number;
 }
 
 /** Turno ya cerrado, para la bitácora y el análisis de dotación. */

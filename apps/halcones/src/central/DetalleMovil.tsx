@@ -1,4 +1,4 @@
-import { ESTADOS_MOVIL, hace, obtenerClave, type Movil, type Procedimiento } from "@plataforma/datos";
+import { describirSenal, ESTADOS_MOVIL, obtenerClave, type Movil, type Procedimiento } from "@plataforma/datos";
 import { Boton, Insignia } from "@plataforma/ui";
 
 export function DetalleMovil({ movil: m, procedimientos, onVerProcedimiento }: { movil: Movil; procedimientos: Procedimiento[]; onVerProcedimiento: (id: string) => void }) {
@@ -24,7 +24,10 @@ export function DetalleMovil({ movil: m, procedimientos, onVerProcedimiento }: {
         ) : (
           <p className="texto-2">Sin patrullero en turno</p>
         )}
-        <p className="pequeno texto-3">Última señal {hace(m.ultimaSenal)}</p>
+        {(() => {
+          const s = describirSenal({ ...m, ubicacionEnVivo: m.turno?.ubicacionEnVivo });
+          return <p className={`senal-gps senal-gps--${s.tipo}`}>{s.texto}</p>;
+        })()}
       </header>
       <div className="detalle__bloque">
         <h3>Procedimiento</h3>

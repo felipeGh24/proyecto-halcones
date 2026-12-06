@@ -6,7 +6,7 @@ import { distanciaMetros, unidadVecinalDe } from "./geo";
 import { accesoTotalActivo } from "./auth";
 import { ESTADOS } from "./estados";
 import { resumirTurnoCentral } from "./turno-central";
-import type { Adjunto, CierreTurno, EstadoUnidad, UnidadAsignada, EstadoMovil, EstadoProcedimiento, Movil, Procedimiento, Punto, RegistroAccion, RegistroTurno, Reporte, TipoAccion, TipoReporte, Turno, TurnoCentral, TurnoMovil, TurnoPersonal, Usuario } from "./tipos";
+import type { Adjunto, CierreTurno, EstadoUnidad, UnidadAsignada, EstadoMovil, EstadoProcedimiento, Movil, Procedimiento, Punto, PuntoRecorrido, EstadoUbicacionEnVivo, RegistroAccion, RegistroTurno, Reporte, TipoAccion, TipoReporte, Turno, TurnoCentral, TurnoMovil, TurnoPersonal, Usuario } from "./tipos";
 
 /**
  * Cliente de datos de la plataforma.
@@ -30,6 +30,7 @@ export interface Instantanea {
   reportes: Reporte[];
   auditoria: RegistroAccion[];
   turnosCentral: TurnoCentral[];
+  recorridos: Record<string, PuntoRecorrido[]>;
   actualizadoEn: number;
 }
 
@@ -95,6 +96,10 @@ export interface ClienteDatos {
   /** Turno de punto fijo o a pie (sin móvil). */
   iniciarTurnoPersonal(datos: Omit<TurnoPersonal, "id" | "usuarioId" | "iniciadoEn">, por: Usuario): TurnoPersonal;
   cerrarTurnoPersonal(id: string, por: Usuario, cierre?: CierreTurno): void;
+  /** El celular del patrullero envía su posición (solo de su propio turno abierto). */
+  reportarUbicacion(unidadId: string, punto: Punto, precision: number | undefined, por: Usuario): void;
+  /** El celular informa si comparte la ubicación (permiso dado, denegado o no disponible). */
+  estadoUbicacion(unidadId: string, estado: EstadoUbicacionEnVivo, por: Usuario): void;
   /** El patrullero envía un reporte a la Central. */
   enviarReporte(r: NuevoReporte, por: Usuario): Reporte;
   /** Añade texto, fotos o videos a un reporte ya enviado. */
@@ -173,6 +178,7 @@ class ClienteDemo implements ClienteDatos {
       personal: this.datos.personal ?? [],
       historialTurnos: this.datos.historialTurnos ?? [],
       reportes: this.datos.reportes ?? [],
+      recorridos: this.datos.recorridos ?? {},
       actualizadoEn: this.datos.actualizadoEn,
     };
   }
@@ -220,6 +226,13 @@ class ClienteDemo implements ClienteDatos {
 
   private actualizarProc(id: string, fn: (p: Procedimiento) => Procedimiento) {
     this.datos.procedimientos = this.datos.procedimientos.map((p) => (p.id === id ? fn(p) : p));
+  }
+
+  /** Al cerrar el turno se deja de guardar la ubicación de esa persona: se borra su recorrido. */
+  private olvidarRecorrido(id: string) {
+    if (!this.datos.recorridos?.[id]) return;
+    const { [id]: _borrado, ...resto } = this.datos.recorridos;
+    this.datos.recorridos = resto;
   }
 
   private actualizarMovil(id: string | null, cambios: Partial<Movil>) {
@@ -528,6 +541,34 @@ class ClienteDemo implements ClienteDatos {
     this.confirmar();
   }
 
+  reportarUbicacion(unidadId: string, punto: Punto, precision: number | undefined, por: Usuario) {
+    const ahora = new Date().toISOString();
+    const m = this.datos.moviles.find((x) => x.id === unidadId);
+    const t = (this.datos.personal ?? []).find((x) => x.id === unidadId);
+    // Solo el dueño del turno abierto puede mover su unidad; sin turno no se guarda nada.
+    if (m?.turno?.usuarioId === por.id) {
+      this.actualizarMovil(unidadId, { posicion: punto, ultimaSenal: ahora, precision, fuentePosicion: "gps", turno: { ...m.turno, ubicacionEnVivo: "activa" } });
+    } else if (t?.usuarioId === por.id) {
+      this.datos.personal = (this.datos.personal ?? []).map((x) => (x.id === unidadId ? { ...x, ubicacion: punto, ultimaSenal: ahora, precision, ubicacionEnVivo: "activa" } : x));
+    } else return;
+    const previo = this.datos.recorridos?.[unidadId] ?? [];
+    this.datos.recorridos = { ...(this.datos.recorridos ?? {}), [unidadId]: [...previo, { ...punto, en: ahora }].slice(-60) };
+    this.confirmar();
+  }
+
+  estadoUbicacion(unidadId: string, estado: EstadoUbicacionEnVivo, por: Usuario) {
+    const m = this.datos.moviles.find((x) => x.id === unidadId);
+    if (m?.turno?.usuarioId === por.id) {
+      if (m.turno.ubicacionEnVivo === estado) return;
+      this.actualizarMovil(unidadId, { turno: { ...m.turno, ubicacionEnVivo: estado }, ...(estado !== "activa" ? { fuentePosicion: "estimada" as const } : {}) });
+    } else {
+      const t = (this.datos.personal ?? []).find((x) => x.id === unidadId);
+      if (t?.usuarioId !== por.id || t.ubicacionEnVivo === estado) return;
+      this.datos.personal = (this.datos.personal ?? []).map((x) => (x.id === unidadId ? { ...x, ubicacionEnVivo: estado } : x));
+    }
+    this.confirmar();
+  }
+
   cerrarTurno(movilId: string, por: Usuario, cierre: CierreTurno = {}) {
     const m = this.datos.moviles.find((x) => x.id === movilId);
     if (!m?.turno) return;
@@ -549,7 +590,8 @@ class ClienteDemo implements ClienteDatos {
       combustibleInicial: m.turno.combustible,
       ...cierre,
     });
-    this.actualizarMovil(movilId, { estado: "sin_turno", turno: null, procedimientoId: null });
+    this.actualizarMovil(movilId, { estado: "sin_turno", turno: null, procedimientoId: null, fuentePosicion: "estimada", precision: undefined });
+    this.olvidarRecorrido(movilId);
     this.anotar(por, "turno_movil", `Cierra turno de ${m.nombre}${cierre.kmFinal != null ? ` · km ${cierre.kmFinal}` : ""}${cierre.novedadesChecklist?.length ? ` · novedades: ${cierre.novedadesChecklist.join(", ")}` : ""}`);
     this.confirmar();
   }
@@ -573,6 +615,7 @@ class ClienteDemo implements ClienteDatos {
     this.anotar(por, "turno_personal", `Cierra turno · ${t.lugar}`);
     this.registrar({ usuarioId: t.usuarioId, patrullero: t.patrullero, acompanante: t.acompanante, modalidad: t.modalidad, unidad: t.lugar, iniciadoEn: t.iniciadoEn, kmInicial: null, ...cierre });
     this.datos.personal = (this.datos.personal ?? []).filter((p) => p.id !== id);
+    this.olvidarRecorrido(id);
     this.confirmar();
   }
 
@@ -606,6 +649,8 @@ class ClienteDemo implements ClienteDatos {
     // 1) Los móviles en camino se acercan a su destino; los disponibles se mueven un poco.
     this.datos.moviles = this.datos.moviles.map((m) => {
       if (m.estado === "fuera_de_servicio" || m.estado === "sin_turno") return m;
+      // La posición de quien comparte su GPS la entrega su celular, no la simulación.
+      if (m.turno?.ubicacionEnVivo === "activa") return m;
       const proc = m.procedimientoId ? this.datos.procedimientos.find((p) => p.id === m.procedimientoId) : null;
       if (proc && m.estado === "asignado") {
         const f = 0.35;

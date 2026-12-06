@@ -3,17 +3,19 @@ import { analizarPatrones, duracion, esActivo, infoDeClave, obtenerCliente, pued
 import { FiltrosMapa, Mapa, puntosVisibles, useFiltros, useLugares, type Seleccion } from "@plataforma/mapa";
 import { useNavigate } from "react-router-dom";
 import type { Punto } from "@plataforma/datos";
-import { Boton, Indicador, useUsuario } from "@plataforma/ui";
+import { Boton, useUsuario } from "@plataforma/ui";
 import { Cola, ordenarCola } from "./Cola";
 import { Detalle } from "./Detalle";
 import { DetalleMovil } from "./DetalleMovil";
+import { Flota } from "./Flota";
 import { MarcoCentral } from "./MarcoCentral";
 import { NuevoProcedimiento } from "./NuevoProcedimiento";
 
 const DOCE_HORAS = 12 * 3600 * 1000;
 
 export function Tablero() {
-  const { procedimientos, moviles, personal, reportes } = useDatos();
+  const { procedimientos, moviles, personal, reportes, recorridos } = useDatos();
+  const [pestana, setPestana] = useState<"cola" | "flota">("cola");
   const usuario = useUsuario();
   const [seleccion, setSeleccion] = useState<Seleccion>(null);
   const [creando, setCreando] = useState(false);
@@ -29,6 +31,7 @@ export function Tablero() {
   const urgentesSinDespacho = activos.filter((p) => p.estado === "recibido" && infoDeClave(p.claveNumero).semaforo === "rojo").length;
   const disponibles = moviles.filter((m) => m.estado === "disponible").length;
   const enTurno = moviles.filter((m) => m.turno).length;
+  const conGps = moviles.filter((m) => m.turno?.ubicacionEnVivo === "activa").length + personal.filter((p) => p.ubicacionEnVivo === "activa").length;
   const turno = useMemo(() => {
     const desde = Date.now() - DOCE_HORAS;
     return resumen(procedimientos.filter((p) => new Date(p.creadoEn).getTime() >= desde));
@@ -64,7 +67,7 @@ export function Tablero() {
       subtitulo="Turno en curso"
       acciones={
         <>
-          <Boton variante={simular ? "primario" : "fantasma"} icono="actualizar" onClick={() => setSimular((s) => !s)} title="Solo demo: mueve los móviles y avanza procedimientos">
+          <Boton variante={simular ? "secundario" : "fantasma"} icono="actualizar" onClick={() => setSimular((s) => !s)} title="Solo demo: mueve los móviles y avanza procedimientos">
             {simular ? "Simulación activa" : "Simular operación"}
           </Boton>
           {puedeCrear && (
@@ -75,31 +78,63 @@ export function Tablero() {
         </>
       }
     >
-      <div className="tablero">
-        <div className="tablero__indicadores ui-tarjeta">
-          <Indicador etiqueta="Procedimientos activos" valor={activos.length} detalle={`${activos.filter((p) => p.estado === "recibido").length} sin despachar`} icono="lista" />
-          <Indicador etiqueta="Rojos sin despachar" valor={urgentesSinDespacho} alerta={urgentesSinDespacho > 0} detalle={urgentesSinDespacho ? "Requieren despacho inmediato" : "Todo despachado"} icono="alerta" />
-          <Indicador etiqueta="Móviles libres" valor={`${disponibles} / ${enTurno}`} detalle={`con patrullero en turno · ${personal.length} a pie o en punto fijo`} icono="auto" alerta={enTurno > 0 && disponibles === 0} />
-          <Indicador etiqueta="Despacho (mediana, 12 h)" valor={duracion(turno.despachoMediana)} detalle="de recibido a asignado" icono="reloj" />
-          <Indicador etiqueta="Respuesta (mediana, 12 h)" valor={duracion(turno.respuestaMediana)} detalle="de recibido a en el lugar" icono="navegar" />
-        </div>
+      <div className="consola">
+        <dl className="consola__estado" aria-label="Estado del turno">
+          <div>
+            <dt>Activos</dt>
+            <dd>{activos.length}</dd>
+          </div>
+          <div className={activos.some((p) => p.estado === "recibido") ? "consola__dato--aviso" : ""}>
+            <dt>Sin despachar</dt>
+            <dd>{activos.filter((p) => p.estado === "recibido").length}</dd>
+          </div>
+          <div className={urgentesSinDespacho ? "consola__dato--alerta" : ""}>
+            <dt>Rojos sin despachar</dt>
+            <dd>{urgentesSinDespacho}</dd>
+          </div>
+          <div className={enTurno > 0 && disponibles === 0 ? "consola__dato--aviso" : ""}>
+            <dt>Móviles libres</dt>
+            <dd>
+              {disponibles}
+              <small>/{enTurno}</small>
+            </dd>
+          </div>
+          <div>
+            <dt>A pie / punto estático</dt>
+            <dd>{personal.length}</dd>
+          </div>
+          <div>
+            <dt>Con GPS en vivo</dt>
+            <dd>
+              {conGps}
+              <small>/{enTurno + personal.length}</small>
+            </dd>
+          </div>
+          <div>
+            <dt>Despacho · 12 h</dt>
+            <dd>{duracion(turno.despachoMediana)}</dd>
+          </div>
+          <div>
+            <dt>Llegada · 12 h</dt>
+            <dd>{duracion(turno.respuestaMediana)}</dd>
+          </div>
+        </dl>
 
-        <section className="tablero__cola ui-tarjeta" aria-label="Cola de procedimientos">
-          <Cola procedimientos={activos} moviles={moviles} seleccionId={procSel?.id ?? null} onSeleccionar={(id) => setSeleccion({ tipo: "procedimiento", id })} />
-        </section>
-
-        <section className="tablero__mapa ui-tarjeta" aria-label="Mapa operativo">
+        <section className="consola__mapa" aria-label="Mapa operativo">
           <Mapa
             procedimientos={procedimientos}
             moviles={moviles}
+            rastros={recorridos}
             seleccion={seleccion}
-            onSeleccionar={setSeleccion}
+            onSeleccionar={(s) => {
+              setSeleccion(s);
+            }}
             enfocar={enfoqueLugar ?? procSel?.ubicacion ?? movilSel?.posicion ?? null}
             etiquetas={{ barrios: true }}
             puntosInteres={puntosVisibles(puntos, filtros)}
             puntosFijos={filtros.fijos ? fijos : []}
             resaltado={resaltado}
-            marcas={personal.map((p) => ({ id: p.id, punto: p.ubicacion, tipo: "personal" as const, texto: p.modalidad === "punto_fijo" ? "PF" : "A pie", titulo: `${p.patrullero} · ${p.lugar}` }))}
+            marcas={personal.map((p) => ({ id: p.id, punto: p.ubicacion, tipo: "personal" as const, texto: p.modalidad === "punto_fijo" ? "PE" : "OS", titulo: `${p.patrullero} · ${p.lugar}` }))}
           />
           <FiltrosMapa
             puntos={puntos}
@@ -115,24 +150,40 @@ export function Tablero() {
           />
         </section>
 
-        <section className="tablero__detalle ui-tarjeta" aria-label="Detalle">
-          {procSel ? (
-            <Detalle procedimiento={procSel} moviles={moviles} procedimientos={procedimientos} />
-          ) : movilSel ? (
-            <DetalleMovil movil={movilSel} procedimientos={procedimientos} onVerProcedimiento={(id) => setSeleccion({ tipo: "procedimiento", id })} />
+        <aside className="consola__lado" aria-label={procSel || movilSel ? "Detalle" : "Cola y flota"}>
+          {procSel || movilSel ? (
+            <>
+              <button type="button" className="consola__volver" onClick={() => setSeleccion(null)}>
+                ‹ Volver a {pestana === "cola" ? "la cola" : "la flota"}
+              </button>
+              <div className="consola__detalle">
+                {procSel ? (
+                  <Detalle procedimiento={procSel} moviles={moviles} procedimientos={procedimientos} />
+                ) : (
+                  <DetalleMovil movil={movilSel!} procedimientos={procedimientos} onVerProcedimiento={(id) => setSeleccion({ tipo: "procedimiento", id })} />
+                )}
+              </div>
+            </>
           ) : (
-            <div className="detalle-vacio">
-              <h3>Selecciona un procedimiento</h3>
-              <p className="texto-2 pequeno">Elige uno en la cola o en el mapa para ver su línea de tiempo y despacharlo al móvil más cercano.</p>
-              {puedeCrear && (
-                <p className="pequeno texto-3">
-                  Atajo: tecla <kbd>N</kbd> para crear uno nuevo.
-                </p>
-              )}
-              {sugerencias.length > 0 && (
-                <div className="sugerencias">
-                  <h3>Sugerencias para el turno</h3>
-                  <p className="pequeno texto-3">Del motor de patrones, según las últimas 12 semanas.</p>
+            <>
+              <div className="consola__pestanas" role="tablist" aria-label="Panel lateral">
+                <button type="button" role="tab" aria-selected={pestana === "cola"} onClick={() => setPestana("cola")}>
+                  Cola <span>{activos.length}</span>
+                </button>
+                <button type="button" role="tab" aria-selected={pestana === "flota"} onClick={() => setPestana("flota")}>
+                  Flota en turno <span>{enTurno + personal.length}</span>
+                </button>
+              </div>
+              <div className="consola__contenido" role="tabpanel">
+                {pestana === "cola" ? (
+                  <Cola procedimientos={activos} moviles={moviles} seleccionId={null} onSeleccionar={(id) => setSeleccion({ tipo: "procedimiento", id })} />
+                ) : (
+                  <Flota moviles={moviles} personal={personal} seleccionId={null} onMovil={(id) => setSeleccion({ tipo: "movil", id })} onPersonal={(p) => setEnfoqueLugar({ ...p })} />
+                )}
+              </div>
+              {sugerencias.length > 0 && pestana === "cola" && (
+                <details className="consola__sugerencias">
+                  <summary>Sugerencias para el turno ({sugerencias.length})</summary>
                   <ul>
                     {sugerencias.map((s) => (
                       <li key={s.id}>
@@ -141,11 +192,11 @@ export function Tablero() {
                       </li>
                     ))}
                   </ul>
-                </div>
+                </details>
               )}
-            </div>
+            </>
           )}
-        </section>
+        </aside>
       </div>
       {creando && (
         <NuevoProcedimiento

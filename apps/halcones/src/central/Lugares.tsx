@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { direccionDe, eliminarPuntoFijo, guardarPuntoFijo, GRUPOS_PUNTO, ubicarPunto, unidadVecinalCercana, type Punto, type PuntoFijo } from "@plataforma/datos";
 import { Mapa, useLugares } from "@plataforma/mapa";
-import { avisar, Boton, Campo, EntradaDireccion, Segmentos, Vacio } from "@plataforma/ui";
+import { ImportarKml, avisar, Boton, Campo, EntradaDireccion, Segmentos, Vacio } from "@plataforma/ui";
 import { MarcoCentral } from "./MarcoCentral";
 
 type Vista = "fijos" | "lugares";
@@ -69,10 +69,12 @@ export function Lugares() {
   }
 
   const uvBorrador = borrador?.ubicacion ? unidadVecinalCercana(borrador.ubicacion) : null;
+  const [importando, setImportando] = useState(false);
   const editandoMapa = !!borrador || !!ubicando;
 
   return (
     <MarcoCentral titulo="Lugares y puntos fijos" subtitulo="Lo que se ve en el mapa y dónde puede apostarse el personal">
+      {importando && <ImportarKml onCerrar={() => setImportando(false)} />}
       <div className="pagina lugares">
         <section className="ui-tarjeta lugares__lista">
           <div className="lugares__cabeza">
@@ -94,6 +96,9 @@ export function Lugares() {
                 Agregar punto fijo
               </Boton>
             )}
+            <Boton icono="descargar" onClick={() => setImportando(true)}>
+              Importar de Google My Maps
+            </Boton>
           </div>
 
           {vista === "fijos" && borrador && (

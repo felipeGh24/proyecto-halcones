@@ -421,3 +421,33 @@ select.ui-entrada { padding-right: 32px; appearance: none; background-image: url
 .ingreso-h .vista-h__celular { width: 112px; height: 196px; bottom: -14px; }
 .ingreso-h .vista-h__mapa { min-height: 120px; }
 .ingreso-h .ingreso-h__logo { max-height: 46vh; width: auto; }
+
+/* Señal de GPS de una unidad (Central y Georreferenciado). */
+.senal-gps { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.senal-gps::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #94a3b8; }
+.senal-gps--vivo::before { background: #22c55e; }
+.senal-gps--sin::before { background: #f59e0b; }
+
+/* ===== Adjuntos: progreso y visor a pantalla completa ===== */
+.adjuntos__progreso { position: relative; display: block; padding-bottom: 6px; }
+.adjuntos__barra { position: absolute; left: 0; bottom: 0; height: 3px; border-radius: 3px; background: var(--primario); transition: width 200ms ease; }
+.adjuntos__mini { position: relative; padding: 0; border: 0; cursor: pointer; }
+.adjuntos__mini video { width: 100%; height: 100%; object-fit: cover; }
+.adjuntos__play { position: absolute; inset: auto 6px 6px auto; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: rgb(22 27 34 / .75); color: #fff; }
+.visor { position: fixed; inset: 0; z-index: 2000; display: grid; grid-template-rows: auto 1fr; background: #0b0e13; color: #fff; }
+.visor__barra { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px; padding-top: calc(10px + env(safe-area-inset-top)); font-size: 14px; }
+.visor__acciones { display: flex; gap: 8px; }
+.visor__boton { min-height: 44px; padding: 0 16px; display: inline-flex; align-items: center; border-radius: 999px; border: 1px solid rgb(255 255 255 / .3); background: rgb(255 255 255 / .08); color: #fff; font: inherit; text-decoration: none; cursor: pointer; }
+.visor__cuerpo { display: grid; place-items: center; padding: 8px; min-height: 0; }
+.visor__cuerpo img, .visor__cuerpo video { max-width: 100%; max-height: calc(100vh - 90px); border-radius: 8px; }
+.visor__flecha { position: absolute; top: 50%; transform: translateY(-50%); width: 48px; height: 64px; border: 0; border-radius: 12px; background: rgb(255 255 255 / .12); color: #fff; font-size: 34px; cursor: pointer; }
+.visor__flecha--izq { left: 10px; } .visor__flecha--der { right: 10px; }
+
+/* ===== Importar KML ===== */
+.kml { display: grid; gap: 14px; }
+.kml__pasos { margin: 0; padding-left: 20px; display: grid; gap: 4px; color: var(--texto-2); }
+.kml__archivo { position: relative; justify-self: start; }
+.kml__archivo input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.kml__archivo input:focus-visible + span { outline: 2px solid var(--primario); outline-offset: 2px; }
+.kml__tabla select { min-width: 220px; }
+.kml-resultado ul { margin: 0 0 8px; padding-left: 20px; display: grid; gap: 4px; }

@@ -1,3 +1,4 @@
+import { colorCapa } from "./FiltrosMapa";
 import { useEffect, useRef, useState } from "react";
 import {
   Map as MapaGL,
@@ -127,6 +128,8 @@ interface PropsMapa {
   colorBarrios?: boolean;
   /** Puntos de interés propios del municipio (edificios municipales, sedes, etc.). */
   puntosInteres?: PuntoInteres[];
+  /** Recorrido reciente por GPS de cada unidad (id → puntos), dibujado como línea continua. */
+  rastros?: Record<string, { lat: number; lng: number }[]>;
   /** Nombre de la calle más cercana al punto tocado. */
   onCalle?: (nombre: string | null) => void;
   /** Puntos fijos del municipio (personal apostado). */
@@ -183,13 +186,14 @@ function fcMoviles(moviles: Movil[], seleccionId: string | null) {
     // Los móviles sin turno están en el cuartel: no se dibujan.
     features: moviles.filter((m) => m.estado !== "sin_turno").map((m) => {
       const sinSenal = ahora - new Date(m.ultimaSenal).getTime() > 2 * 60000;
+      const gps = m.turno?.ubicacionEnVivo === "activa" && !sinSenal;
       return {
         type: "Feature" as const,
         properties: {
           id: m.id,
           color: sinSenal ? "#98A2B3" : COLOR_MOVIL[m.estado],
           sel: m.id === seleccionId ? 1 : 0,
-          titulo: `${m.nombre}${m.turno ? ` (${m.turno.patrullero})` : ""} · ${ESTADOS_MOVIL[m.estado].etiqueta}${sinSenal ? " · sin señal reciente" : ""}`,
+          titulo: `${m.nombre}${m.turno ? ` (${m.turno.patrullero})` : ""} · ${ESTADOS_MOVIL[m.estado].etiqueta}${sinSenal ? " · sin señal reciente" : gps ? ` · GPS en vivo${m.precision ? ` ± ${m.precision} m` : ""}` : ""}`,
           ocupado: m.estado === "asignado" || m.estado === "en_procedimiento" ? 1 : 0,
         },
         geometry: { type: "Point" as const, coordinates: [m.posicion.lng, m.posicion.lat] },
@@ -242,6 +246,7 @@ export function Mapa({
   puntosFijos = [],
   resaltado = null,
   conSatelite,
+  rastros,
 }: PropsMapa) {
   const contenedor = useRef<HTMLDivElement>(null);
   const mapa = useRef<MapaGL | null>(null);
@@ -325,6 +330,9 @@ export function Mapa({
           "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"], 0, "rgba(29,78,216,0)", 0.2, "#c7d7fe", 0.45, "#84adff", 0.7, "#2970ff", 1, "#1d2b6b"],
         },
       });
+
+      m.addSource("rastros", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+      m.addLayer({ id: "rastros", type: "line", source: "rastros", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#0e7490", "line-width": 3, "line-opacity": 0.55 } });
 
       m.addSource("recorridos", { type: "geojson", data: fcRecorridos([], []) });
       m.addLayer({ id: "recorridos", type: "line", source: "recorridos", paint: { "line-color": "#1D4ED8", "line-width": 2, "line-dasharray": [2, 2], "line-opacity": 0.8 } });
@@ -421,6 +429,16 @@ export function Mapa({
     (m.getSource("calor") as GeoJSONSource).setData(fcCalor(calor));
   }, [listo, procedimientos, moviles, calor, selProc, selMovil]);
 
+  // Recorrido por GPS de las unidades que comparten su ubicación.
+  useEffect(() => {
+    const m = mapa.current;
+    if (!m || !listo) return;
+    const features = Object.entries(rastros ?? {})
+      .filter(([, pts]) => pts.length > 1)
+      .map(([id, pts]) => ({ type: "Feature" as const, properties: { id }, geometry: { type: "LineString" as const, coordinates: pts.map((p) => [p.lng, p.lat]) } }));
+    (m.getSource("rastros") as GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features });
+  }, [listo, rastros]);
+
   // Mapa coroplético: cada UV con el color de su valor.
   useEffect(() => {
     const m = mapa.current;
@@ -516,6 +534,7 @@ export function Mapa({
     m.setLayoutProperty("moviles", "visibility", vis(capas.moviles));
     m.setLayoutProperty("calor", "visibility", vis(capas.calor));
     m.setLayoutProperty("recorridos", "visibility", vis(capas.recorridos));
+    m.setLayoutProperty("rastros", "visibility", vis(capas.moviles));
     if (m.getLayer("avenidas")) m.setLayoutProperty("avenidas", "visibility", vis(capas.avenidas));
     for (const t of Object.keys(LUGARES) as TipoLugar[]) {
       if (!m.getLayer(`lugar-${t}`)) continue;
@@ -537,8 +556,9 @@ export function Mapa({
     puntosHtml.current = conUbicacion.map((p) => {
       const el = document.createElement("span");
       el.className = `mapa-poi mapa-poi--${p.tipo} ${p.estimado ? "mapa-poi--estimado" : ""} ${p.id === resaltado ? "mapa-poi--resaltado" : ""}`;
-      el.textContent = p.corto ?? TIPOS_PUNTO_LETRA[p.tipo];
-      const titulo = `${p.codigo ? `${p.codigo} · ` : ""}${p.nombre}${p.direccion ? ` · ${p.direccion}` : ""}${p.horario ? ` · ${p.horario}` : ""}${p.estimado ? " · ubicación calculada, confírmala" : ""}`;
+      el.textContent = p.corto ?? (p.capa ? p.capa.trim().charAt(0).toUpperCase() : TIPOS_PUNTO_LETRA[p.tipo]);
+      if (p.capa) el.style.background = colorCapa(p.capa);
+      const titulo = `${p.capa ? `${p.capa}: ` : ""}${p.codigo ? `${p.codigo} · ` : ""}${p.nombre}${p.direccion ? ` · ${p.direccion}` : ""}${p.horario ? ` · ${p.horario}` : ""}${p.estimado ? " · ubicación calculada, confírmala" : ""}`;
       el.title = titulo;
       const mk = new Marker({ element: el }).setLngLat([p.ubicacion!.lng, p.ubicacion!.lat]).addTo(m);
       mk.getElement().setAttribute("aria-label", titulo);

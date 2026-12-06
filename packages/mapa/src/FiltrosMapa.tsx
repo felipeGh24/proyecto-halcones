@@ -5,9 +5,18 @@ import { leerPuntosFijos, leerPuntosInteres, type Punto, type PuntoFijo, type Pu
  * Módulo de filtros del mapa: qué lugares se muestran (GAMA, salud de urgencia, Carabineros, bomberos, metro,
  * puntos fijos) y lista de cada grupo para ir directo a uno. Al tocar un lugar, el mapa lo centra y lo destaca.
  */
-export type GrupoFiltro = "gama" | "salud" | "policia" | "bomberos" | "metro" | "fijos" | "otros";
+export type GrupoFijo = "gama" | "salud" | "policia" | "bomberos" | "metro" | "fijos" | "otros";
+/** Los grupos fijos más una capa por cada carpeta importada desde Google My Maps («capa:Ferias libres»). */
+export type GrupoFiltro = GrupoFijo | `capa:${string}`;
 
-export const GRUPOS_FILTRO: { id: GrupoFiltro; nombre: string; color: string; letra: string }[] = [
+interface DefGrupo {
+  id: GrupoFiltro;
+  nombre: string;
+  color: string;
+  letra: string;
+}
+
+export const GRUPOS_FILTRO: DefGrupo[] = [
   { id: "gama", nombre: "Recintos municipales (GAMA)", color: "#0F766E", letra: "G" },
   { id: "salud", nombre: "SAPU y SAR", color: "#6941C6", letra: "S" },
   { id: "policia", nombre: "Carabineros", color: "#155B75", letra: "C" },
@@ -17,10 +26,33 @@ export const GRUPOS_FILTRO: { id: GrupoFiltro; nombre: string; color: string; le
   { id: "otros", nombre: "Otros puntos cargados", color: "#475467", letra: "•" },
 ];
 
-export type Filtros = Record<GrupoFiltro, boolean>;
+/** Encendido o apagado por grupo; las capas importadas que no están en la lista se muestran (encendidas). */
+export type Filtros = Record<string, boolean>;
 export const FILTROS_INICIALES: Filtros = { gama: true, salud: true, policia: true, bomberos: true, metro: true, fijos: true, otros: false };
 
+const COLORES_CAPA = ["#B54708", "#027A48", "#5925DC", "#C4320A", "#0086C9", "#9E165F", "#4E5BA6", "#3F621A"];
+
+/** Color estable para una capa importada (el mismo en el mapa y en el panel de filtros). */
+export function colorCapa(nombre: string): string {
+  let h = 0;
+  for (const c of nombre) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return COLORES_CAPA[h % COLORES_CAPA.length];
+}
+
+/** Grupos para el panel: los fijos más las capas importadas que tienen lugares. */
+export function gruposDe(puntos: PuntoInteres[]): DefGrupo[] {
+  const capas = [...new Set(puntos.map((p) => p.capa).filter(Boolean) as string[])].sort((a, b) => a.localeCompare(b, "es"));
+  return [
+    ...GRUPOS_FILTRO.filter((g) => g.id !== "otros"),
+    ...capas.map((c) => ({ id: `capa:${c}` as GrupoFiltro, nombre: c, color: colorCapa(c), letra: c.trim().charAt(0).toUpperCase() || "•" })),
+    GRUPOS_FILTRO.find((g) => g.id === "otros")!,
+  ];
+}
+
+export const filtroActivo = (filtros: Filtros, id: GrupoFiltro) => filtros[id] ?? id.startsWith("capa:");
+
 export function grupoDe(p: PuntoInteres): GrupoFiltro {
+  if (p.capa) return `capa:${p.capa}`;
   if (p.grupo === "recintos_municipales") return "gama";
   if (p.tipo === "salud") return "salud";
   if (p.tipo === "policia") return "policia";
@@ -52,7 +84,7 @@ const CLAVE = "plataforma.filtros-mapa.v1";
 export function useFiltros(): [Filtros, (f: Filtros) => void] {
   const [f, setF] = useState<Filtros>(() => {
     try {
-      return { ...FILTROS_INICIALES, ...(JSON.parse(localStorage.getItem(CLAVE) ?? "{}") as Partial<Filtros>) };
+      return { ...FILTROS_INICIALES, ...(JSON.parse(localStorage.getItem(CLAVE) ?? "{}") as Filtros) };
     } catch {
       return FILTROS_INICIALES;
     }
@@ -84,7 +116,8 @@ interface Props {
 export function FiltrosMapa({ puntos, fijos, filtros, onFiltros, resaltado, onElegir, onUbicar }: Props) {
   const [abierto, setAbierto] = useState(false);
   const [grupoAbierto, setGrupoAbierto] = useState<GrupoFiltro | null>("gama");
-  const activos = GRUPOS_FILTRO.filter((g) => filtros[g.id]).length;
+  const grupos = gruposDe(puntos);
+  const activos = grupos.filter((g) => filtroActivo(filtros, g.id)).length;
   const items = (g: GrupoFiltro) =>
     g === "fijos"
       ? fijos.filter((p) => p.activo).map((p) => ({ id: p.id, titulo: p.nombre, sub: p.direccion || "Sin dirección", punto: p.ubicacion, estimado: false, corto: "PF" }))
@@ -105,7 +138,7 @@ export function FiltrosMapa({ puntos, fijos, filtros, onFiltros, resaltado, onEl
             <span className="pequeno texto-3">Toca un lugar para ubicarlo.</span>
           </div>
           <ul className="filtros-mapa__grupos">
-            {GRUPOS_FILTRO.map((g) => {
+            {grupos.map((g) => {
               const lista = items(g.id);
               if (g.id === "otros" && !lista.length) return null;
               const abiertoG = grupoAbierto === g.id;
@@ -113,7 +146,7 @@ export function FiltrosMapa({ puntos, fijos, filtros, onFiltros, resaltado, onEl
                 <li key={g.id}>
                   <div className="filtros-mapa__fila">
                     <label className="filtros-mapa__interruptor">
-                      <input type="checkbox" checked={filtros[g.id]} onChange={(e) => onFiltros({ ...filtros, [g.id]: e.target.checked })} />
+                      <input type="checkbox" checked={filtroActivo(filtros, g.id)} onChange={(e) => onFiltros({ ...filtros, [g.id]: e.target.checked })} />
                       <span className="filtros-mapa__icono" style={{ background: g.color }} aria-hidden="true">
                         {g.letra}
                       </span>
@@ -134,7 +167,7 @@ export function FiltrosMapa({ puntos, fijos, filtros, onFiltros, resaltado, onEl
                               type="button"
                               aria-pressed={resaltado === x.id}
                               onClick={() => {
-                                if (!filtros[g.id]) onFiltros({ ...filtros, [g.id]: true });
+                                if (!filtroActivo(filtros, g.id)) onFiltros({ ...filtros, [g.id]: true });
                                 onElegir(resaltado === x.id ? null : x.id, resaltado === x.id ? null : x.punto);
                                 // Se cierra para que el lugar elegido quede a la vista en el mapa.
                                 if (resaltado !== x.id) setAbierto(false);
@@ -174,5 +207,5 @@ export function FiltrosMapa({ puntos, fijos, filtros, onFiltros, resaltado, onEl
 
 /** Puntos de interés que se ven con los filtros actuales. */
 export function puntosVisibles(puntos: PuntoInteres[], filtros: Filtros) {
-  return puntos.filter((p) => filtros[grupoDe(p)]);
+  return puntos.filter((p) => filtroActivo(filtros, grupoDe(p)));
 }
