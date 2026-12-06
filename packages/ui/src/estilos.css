@@ -451,3 +451,5 @@ select.ui-entrada { padding-right: 32px; appearance: none; background-image: url
 .kml__archivo input:focus-visible + span { outline: 2px solid var(--primario); outline-offset: 2px; }
 .kml__tabla select { min-width: 220px; }
 .kml-resultado ul { margin: 0 0 8px; padding-left: 20px; display: grid; gap: 4px; }
+.adjuntos__botones { flex-wrap: wrap; } .adjuntos__botones > span { flex: 1 1 auto; } .adjuntos__boton { width: 100%; justify-content: center; }
+@media (max-width: 600px) { .adjuntos__botones { grid-template-columns: repeat(3, minmax(0, 1fr)); } .adjuntos__botones .ui-boton { white-space: normal; line-height: 1.15; gap: 4px; } }
