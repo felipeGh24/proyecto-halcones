@@ -38,7 +38,7 @@ def test_flujo_patrulla_y_central(pagina, foto):
     pagina.entrar("patrullero@demo.cl")
     assert "67 · Robo" in pagina.texto()
     assert "Te despacharon" in pagina.texto(), "Debe aparecer el aviso de despacho"
-    p.click("text=Entendido")
+    p.click("text=Solo entendido")
     p.wait_for_timeout(400)
     assert "Te despacharon" not in pagina.texto()
     for t in ["Voy en camino", "Llegué al lugar", "Iniciar procedimiento"]:

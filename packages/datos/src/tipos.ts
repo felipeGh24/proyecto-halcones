@@ -112,6 +112,14 @@ export interface TurnoMovil {
  */
 export type EstadoUbicacionEnVivo = "activa" | "denegada" | "no_disponible";
 
+/** Suscripción push de un celular (Web Push): adónde mandar las alertas con la app cerrada. */
+export interface SuscripcionPush {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  dispositivo?: string;
+}
+
 /** Punto del recorrido reciente de una unidad (para el mapa de Georreferenciado). */
 export interface PuntoRecorrido extends Punto {
   en: string;

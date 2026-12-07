@@ -56,7 +56,7 @@ def test_despacho_a_varias_unidades_y_avisos(pagina):
     pagina.ir("/halcones/patrulla", 800)
     assert "Te enviaron de apoyo" in pagina.texto(), pagina.texto()[:600]
     assert "Móvil 03" in pagina.texto()
-    p.click("text=Entendido")
+    p.click("text=Solo entendido")
     p.wait_for_timeout(300)
     assert "De apoyo" in pagina.texto()
     for t in ["Voy en camino", "Llegué al lugar", "Terminé mi apoyo"]:
@@ -67,7 +67,7 @@ def test_despacho_a_varias_unidades_y_avisos(pagina):
     # Móvil 03: aviso a cargo.
     pagina.entrar("patrullero@demo.cl")
     assert "Te despacharon" in pagina.texto() and "vas a cargo" in pagina.texto()
-    p.click("text=Entendido")
+    p.click("text=Solo entendido")
     p.wait_for_timeout(300)
     assert "A cargo" in pagina.texto()
 

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { puedeIniciarComo, ESTADOS, fechaHora, hora, obtenerClave, TIPOS_REPORTE, useDatos, type Reporte } from "@plataforma/datos";
 import type { UbicacionEnVivo } from "./ubicacionEnVivo";
+import { InstalarApp } from "./InstalarApp";
 import { Boton, Insignia, Vacio, VistaAdjuntos, useUsuario } from "@plataforma/ui";
 import { ComplementarReporte } from "./NuevoReporte";
 import { participo, type TurnoActual } from "./turnoActual";
@@ -271,6 +272,7 @@ export function PestanaTurno({
           {(t.adjuntosGenerales?.length ?? 0) > 0 && <VistaAdjuntos adjuntos={t.adjuntosGenerales!} />}
         </section>
       )}
+      <InstalarApp />
       <section className="ui-tarjeta gps-turno" aria-labelledby="gps-turno-t">
         <h3 id="gps-turno-t">Ubicación en tiempo real</h3>
         <p className="pequeno texto-2">

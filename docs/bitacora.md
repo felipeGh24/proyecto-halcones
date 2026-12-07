@@ -234,3 +234,11 @@ Revisión de Halcones con las reglas del plugin UI/UX Pro Max (accesibilidad, ta
 - **KML de Google My Maps:** «Importar de Google My Maps» en Lugares (Central) y en Puntos de interés (Georreferenciado). Cada carpeta del mapa se asigna a GAMA, SAPU/SAR, Carabineros, bomberos, metro, puntos fijos o capa propia; los lugares existentes quedan con la ubicación exacta (reemplaza las estimadas); las capas nuevas aparecen como filtros con color propio. Reimportar no duplica. Líneas y áreas (cuadrantes) se informan y quedan para una próxima versión.
 - **Consola de la Central:** barra de estado en una línea (activos, sin despachar, rojos, móviles libres, personal, con GPS, tiempos), mapa como protagonista y una columna con pestañas «Cola» y «Flota en turno» (estado y GPS de cada unidad); el detalle se abre en la misma columna con «Volver». Sin ilustraciones de relleno.
 - Pruebas: 68 unitarias y 20 de pantalla (nuevas: GPS en vivo, sin permiso, fotos selladas y visor, importar KML).
+
+## 16 · 06-12-2026 — App instalable en el celular y alerta de despacho estilo bomberos
+
+- **App instalable (PWA):** manifest con el logo (íconos normales, adaptables y monocromo), service worker (abre sin señal; no guarda datos de personas), botón «Instalar Halcones» en Android e instrucciones para iPhone. Abre directo en la app del patrullero.
+- **Alerta de despacho:** pantalla completa con banda roja, tono tipo sirena y vibración cada 4 s hasta responder (máx. 2 min), «Silenciar», distancia al punto, mini mapa, botones Waze y Google Maps, «Entendido · voy en camino» y «Solo entendido». Con la app en segundo plano llega además como notificación fija del sistema con «Entendido» y «Cómo llegar» (vía service worker, que es lo que funciona en Android).
+- **Mi turno › Deja tu celular listo:** estado de instalación, permiso de alertas y «Probar alerta» (llega a los 5 s).
+- **Push con la app cerrada (preparado, sin activar):** migración `0005_alertas_push.sql`, función `supabase/functions/enviar-alerta`, suscripción del celular con `VITE_VAPID_PUBLIC_KEY`. Pasos en `docs/alertas-push.md`. Se activa cuando se autorice Supabase.
+- Pruebas: 68 unitarias y 24 de pantalla (nuevas: manifest e íconos, service worker, alerta y «voy en camino», notificación del sistema con botones).

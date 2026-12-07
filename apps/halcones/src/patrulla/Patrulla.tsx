@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ESTADOS, SIGUIENTE, hace, infoDeClave, obtenerClave, obtenerCliente, procedimientoDeUnidad, unidadesActivas, useDatos, type EstadoProcedimiento, type EstadoUnidad } from "@plataforma/datos";
 import { AvisoDespacho } from "./AvisoDespacho";
 import { avisar, Boton, Icono, Insignia, Modal, Semaforo, useUsuario, type NombreIcono, LogoHalcones, IlustracionPatrulla } from "@plataforma/ui";
@@ -8,6 +8,7 @@ import { NuevoReporte } from "./NuevoReporte";
 import { IniciarProcedimiento } from "./IniciarProcedimiento";
 import { PestanaBitacora, PestanaReportes, PestanaTurno } from "./Pestanas";
 import { posicionActual, useTurnoActual } from "./turnoActual";
+import { useClickEnAlerta } from "../appInstalable";
 import { usePantallaEncendida, useUbicacionEnVivo, type UbicacionEnVivo } from "./ubicacionEnVivo";
 
 const TEXTO_BOTON: Partial<Record<EstadoProcedimiento, string>> = {
@@ -33,6 +34,21 @@ export function Patrulla() {
   // Ubicación en tiempo real y pantalla encendida: solo con el turno abierto.
   const gps = useUbicacionEnVivo(turno?.unidadId ?? null, usuario);
   const pantalla = usePantallaEncendida(!!turno);
+  // Si el patrullero tocó «Entendido» en la notificación del sistema, se confirma el aviso aquí.
+  const confirmarDesdeNotificacion = useCallback(
+    (procedimientoId: string, accion: string) => {
+      if (accion !== "entendido" || !turno) return;
+      const e = procedimientoDeUnidad(obtenerCliente().instantanea().procedimientos, turno.unidadId);
+      if (e && e.procedimiento.id === procedimientoId && !e.unidad.recibidoEn) obtenerCliente().confirmarAviso(procedimientoId, turno.unidadId, usuario);
+    },
+    [turno, usuario],
+  );
+  useClickEnAlerta(confirmarDesdeNotificacion);
+  useEffect(() => {
+    // Abierta desde la notificación con la app cerrada: /patrulla?aviso=ID&entendido=1
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("entendido") === "1" && q.get("aviso")) confirmarDesdeNotificacion(q.get("aviso")!, "entendido");
+  }, [confirmarDesdeNotificacion]);
   const [pestana, setPestana] = useState<Pestana>("inicio");
   const [finalizando, setFinalizando] = useState(false);
   const [apoyo, setApoyo] = useState(false);
@@ -210,7 +226,14 @@ export function Patrulla() {
         ))}
       </nav>
 
-      {envio && !envio.unidad.recibidoEn && <AvisoDespacho procedimiento={envio.procedimiento} unidad={envio.unidad} />}
+      {envio && !envio.unidad.recibidoEn && (
+        <AvisoDespacho
+          procedimiento={envio.procedimiento}
+          unidad={envio.unidad}
+          desde={turno.movil?.posicion ?? turno.puesto?.ubicacion ?? null}
+          onVoyEnCamino={() => (deApoyo ? avanzarApoyo("en_camino") : void avanzar("en_desplazamiento"))}
+        />
+      )}
       {reportar && (
         <NuevoReporte
           turno={turno}

@@ -6,7 +6,7 @@ import { distanciaMetros, unidadVecinalDe } from "./geo";
 import { accesoTotalActivo } from "./auth";
 import { ESTADOS } from "./estados";
 import { resumirTurnoCentral } from "./turno-central";
-import type { Adjunto, CierreTurno, EstadoUnidad, UnidadAsignada, EstadoMovil, EstadoProcedimiento, Movil, Procedimiento, Punto, PuntoRecorrido, EstadoUbicacionEnVivo, RegistroAccion, RegistroTurno, Reporte, TipoAccion, TipoReporte, Turno, TurnoCentral, TurnoMovil, TurnoPersonal, Usuario } from "./tipos";
+import type { Adjunto, CierreTurno, EstadoUnidad, UnidadAsignada, EstadoMovil, EstadoProcedimiento, Movil, Procedimiento, Punto, PuntoRecorrido, SuscripcionPush, EstadoUbicacionEnVivo, RegistroAccion, RegistroTurno, Reporte, TipoAccion, TipoReporte, Turno, TurnoCentral, TurnoMovil, TurnoPersonal, Usuario } from "./tipos";
 
 /**
  * Cliente de datos de la plataforma.
@@ -98,6 +98,8 @@ export interface ClienteDatos {
   cerrarTurnoPersonal(id: string, por: Usuario, cierre?: CierreTurno): void;
   /** El celular del patrullero envía su posición (solo de su propio turno abierto). */
   reportarUbicacion(unidadId: string, punto: Punto, precision: number | undefined, por: Usuario): void;
+  /** Guarda la suscripción push de este celular para recibir alertas con la app cerrada. */
+  guardarSuscripcionPush(s: SuscripcionPush, por: Usuario): void;
   /** El celular informa si comparte la ubicación (permiso dado, denegado o no disponible). */
   estadoUbicacion(unidadId: string, estado: EstadoUbicacionEnVivo, por: Usuario): void;
   /** El patrullero envía un reporte a la Central. */
@@ -554,6 +556,18 @@ class ClienteDemo implements ClienteDatos {
     const previo = this.datos.recorridos?.[unidadId] ?? [];
     this.datos.recorridos = { ...(this.datos.recorridos ?? {}), [unidadId]: [...previo, { ...punto, en: ahora }].slice(-60) };
     this.confirmar();
+  }
+
+  guardarSuscripcionPush(s: SuscripcionPush, por: Usuario) {
+    // En la demo no hay servidor que envíe: se guarda solo en este equipo para mostrar el estado.
+    try {
+      const clave = "plataforma.suscripciones-push.v1";
+      const previas = JSON.parse(localStorage.getItem(clave) ?? "[]") as (SuscripcionPush & { usuarioId: string })[];
+      const resto = previas.filter((x) => x.endpoint !== s.endpoint);
+      localStorage.setItem(clave, JSON.stringify([...resto, { ...s, usuarioId: por.id }]));
+    } catch {
+      /* sin almacenamiento */
+    }
   }
 
   estadoUbicacion(unidadId: string, estado: EstadoUbicacionEnVivo, por: Usuario) {

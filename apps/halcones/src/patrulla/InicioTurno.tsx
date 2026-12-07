@@ -4,6 +4,7 @@ import { useState } from "react";
 import { centroideUV, checklistInicial, COMBUSTIBLE, guardarPpu, leerPpu, novedadesChecklist, compararMoviles, leerPuntosFijos, leerPuntosInteres, obtenerCliente, UNIDADES_VECINALES, useDatos, type Modalidad, puedeIniciarComo } from "@plataforma/datos";
 import { FormularioChecklist } from "./ChecklistMovil";
 import { pedirUbicacion } from "./ubicacionEnVivo";
+import { InstalarApp } from "./InstalarApp";
 import type { EstadoUbicacionEnVivo, Punto } from "@plataforma/datos";
 import { avisar, Boton, Campo, Insignia, Segmentos, SelectorAdjuntos, useUsuario, LogoHalcones, IlustracionPatrulla } from "@plataforma/ui";
 import type { Adjunto } from "@plataforma/datos";
@@ -234,6 +235,7 @@ export function InicioTurno() {
             </fieldset>
           </>
         )}
+        <InstalarApp compacta />
         <section className={`gps-paso gps-paso--${gps?.estado ?? "nuevo"}`} aria-labelledby="gps-titulo">
           <div className="gps-paso__cabeza">
             <span className="gps-paso__icono" aria-hidden="true" />
