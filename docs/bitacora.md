@@ -306,3 +306,9 @@ Revisión de Halcones con las reglas del plugin UI/UX Pro Max (accesibilidad, ta
 - El supervisor ya no puede iniciar como patrullero. El operador ahora puede cancelar procedimientos (falsas alarmas o duplicados; queda en la auditoría). La jefatura ve la Central pero no despacha.
 - Nueva cuenta de ejemplo `patrullero2@demo.cl` para probar dos patrulleros. En el ingreso, cada cuenta de ejemplo muestra a qué módulos entra.
 - Pruebas: matriz de acceso por rol (módulos abiertos y bloqueados en la pantalla de elegir y en cada ruta).
+
+## 25 · Unidades vecinales oficiales desde el KML del usuario (07-12-2026)
+
+- El usuario envió «Unidades vecinales Conchalí.kml» (48 UV con su barrio). Se guardó en `packages/datos/src/geo/fuente/` como fuente oficial y se regeneraron los límites de `unidades-vecinales.json` desde él.
+- Coincidía con lo que ya usaba la plataforma: 42 UV idénticas y 6 (UV 05, 20, 28, 30, 33 y 44) con diferencias de hasta ~3,5 m en algunos vértices, ahora corregidas.
+- Este archivo trae solo las unidades vecinales; las demás capas de My Maps (si las hay) siguen pendientes.
