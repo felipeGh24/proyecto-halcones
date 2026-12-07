@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { analizarPatrones, duracion, esActivo, infoDeClave, obtenerCliente, puede, resumen, TIPOS_RECOMENDACION, useDatos } from "@plataforma/datos";
 import { FiltrosMapa, Mapa, puntosVisibles, useFiltros, useLugares, type Seleccion } from "@plataforma/mapa";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import type { Punto } from "@plataforma/datos";
 import { Boton, useUsuario } from "@plataforma/ui";
 import { Cola, ordenarCola } from "./Cola";
 import { Detalle } from "./Detalle";
 import { DetalleMovil } from "./DetalleMovil";
 import { Flota } from "./Flota";
+import { AvisoAFlota } from "./AlertasCentral";
 import { MarcoCentral } from "./MarcoCentral";
 import { NuevoProcedimiento } from "./NuevoProcedimiento";
 
@@ -17,7 +18,14 @@ export function Tablero() {
   const { procedimientos, moviles, personal, reportes, recorridos } = useDatos();
   const [pestana, setPestana] = useState<"cola" | "flota">("cola");
   const usuario = useUsuario();
+  // «?proc=ID» abre ese procedimiento (por ejemplo, desde la alerta de pánico).
   const [seleccion, setSeleccion] = useState<Seleccion>(null);
+  const ubicacionRuta = useLocation();
+  useEffect(() => {
+    const id = new URLSearchParams(ubicacionRuta.search).get("proc");
+    if (id) setSeleccion({ tipo: "procedimiento", id });
+  }, [ubicacionRuta.search]);
+  const [avisoFlota, setAvisoFlota] = useState(false);
   const [creando, setCreando] = useState(false);
   const [simular, setSimular] = useState(false);
   const { puntos, fijos } = useLugares();
@@ -68,8 +76,13 @@ export function Tablero() {
       acciones={
         <>
           <Boton variante={simular ? "secundario" : "fantasma"} icono="actualizar" onClick={() => setSimular((s) => !s)} title="Solo demo: mueve los móviles y avanza procedimientos">
-            {simular ? "Simulación activa" : "Simular operación"}
+            {simular ? "Simulando" : "Simular"}
           </Boton>
+          {puedeCrear && (
+            <Boton icono="megafono" onClick={() => setAvisoFlota(true)}>
+              Aviso a flota
+            </Boton>
+          )}
           {puedeCrear && (
             <Boton variante="primario" icono="mas" onClick={() => setCreando(true)} title="Atajo: tecla N">
               Nuevo procedimiento
@@ -198,6 +211,7 @@ export function Tablero() {
           )}
         </aside>
       </div>
+      {avisoFlota && <AvisoAFlota onCerrar={() => setAvisoFlota(false)} />}
       {creando && (
         <NuevoProcedimiento
           onCerrar={() => setCreando(false)}

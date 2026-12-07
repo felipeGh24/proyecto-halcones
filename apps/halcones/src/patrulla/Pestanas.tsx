@@ -2,7 +2,8 @@ import { useMemo, useState } from "react";
 import { puedeIniciarComo, ESTADOS, fechaHora, hora, obtenerClave, TIPOS_REPORTE, useDatos, type Reporte } from "@plataforma/datos";
 import type { UbicacionEnVivo } from "./ubicacionEnVivo";
 import { InstalarApp } from "./InstalarApp";
-import { Boton, Insignia, Vacio, VistaAdjuntos, useUsuario } from "@plataforma/ui";
+import type { PreferenciaNoche } from "./Herramientas";
+import { Boton, Insignia, Vacio, VistaAdjuntos, useUsuario , Segmentos } from "@plataforma/ui";
 import { ComplementarReporte } from "./NuevoReporte";
 import { participo, type TurnoActual } from "./turnoActual";
 
@@ -204,6 +205,7 @@ export function PestanaTurno({
   turno,
   gps,
   pantalla,
+  noche,
   onCambiar,
   onCentral,
   onCerrar,
@@ -211,6 +213,7 @@ export function PestanaTurno({
   turno: TurnoActual;
   gps: UbicacionEnVivo;
   pantalla: { soportado: boolean; activa: boolean; cambiar: (v: boolean) => void };
+  noche: { pref: PreferenciaNoche; cambiar: (p: PreferenciaNoche) => void };
   onCambiar: () => void;
   onCentral: () => void;
   onCerrar: () => void;
@@ -273,6 +276,20 @@ export function PestanaTurno({
         </section>
       )}
       <InstalarApp />
+      <section className="ui-tarjeta gps-turno" aria-labelledby="noche-t">
+        <h3 id="noche-t">Modo noche</h3>
+        <p className="pequeno texto-2">Pantalla oscura para no encandilarte dentro del móvil. En automático se activa de 20:00 a 07:00.</p>
+        <Segmentos<PreferenciaNoche>
+          etiqueta="Modo noche"
+          valor={noche.pref}
+          onCambio={noche.cambiar}
+          opciones={[
+            { valor: "auto", texto: "Automático" },
+            { valor: "siempre", texto: "Siempre" },
+            { valor: "nunca", texto: "Nunca" },
+          ]}
+        />
+      </section>
       <section className="ui-tarjeta gps-turno" aria-labelledby="gps-turno-t">
         <h3 id="gps-turno-t">Ubicación en tiempo real</h3>
         <p className="pequeno texto-2">

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ChatProcedimiento } from "../comun/ChatProcedimiento";
 import {
   ESTADOS,
   SIGUIENTE,
@@ -85,7 +86,7 @@ export function Detalle({ procedimiento: p, moviles, procedimientos }: { procedi
     <div className="detalle">
       <header className="detalle__cabeza">
         <div className="detalle__fila">
-          <Semaforo claveNumero={p.claveNumero} />
+          {p.apoyoDe ? <Insignia tono="peligro">Pide apoyo · {p.apoyoDe.unidad}</Insignia> : <Semaforo claveNumero={p.claveNumero} />}
           <Insignia tono={activo ? (p.estado === "recibido" ? "peligro" : "info") : "neutro"} punto>
             {ESTADOS[p.estado].etiqueta}
           </Insignia>
@@ -114,7 +115,7 @@ export function Detalle({ procedimiento: p, moviles, procedimientos }: { procedi
         <div className="detalle__bloque">
           <h3>Despachar unidades</h3>
           <p className="pequeno texto-3">Marca una o varias: la primera va a cargo y las demás de apoyo. A cada una le llega el aviso en su app.</p>
-          <SelectorUnidades punto={p.ubicacion} moviles={moviles} personal={personal} procedimientos={procedimientos} seleccion={eleccion} onCambio={setEleccion} />
+          <SelectorUnidades punto={p.ubicacion} moviles={moviles} personal={personal} procedimientos={procedimientos} seleccion={eleccion} onCambio={setEleccion} excluir={p.apoyoDe ? [p.apoyoDe.unidadId] : []} />
           <Boton variante="primario" icono="enviar" disabled={!eleccion.length} onClick={() => enviar(eleccion)}>
             {eleccion.length > 1 ? `Despachar ${eleccion.length} unidades` : "Despachar"}
           </Boton>
@@ -169,6 +170,12 @@ export function Detalle({ procedimiento: p, moviles, procedimientos }: { procedi
               </Boton>
             )}
           </div>
+        </div>
+      )}
+
+      {esActivo(p.estado) && (
+        <div className="detalle__bloque">
+          <ChatProcedimiento procedimientoId={p.id} deCentral abierto onEnviar={(texto) => obtenerCliente().enviarMensaje({ procedimientoId: p.id, texto }, usuario, true)} />
         </div>
       )}
 
@@ -253,7 +260,7 @@ export function Detalle({ procedimiento: p, moviles, procedimientos }: { procedi
             </>
           }
         >
-          <SelectorUnidades punto={p.ubicacion} moviles={moviles} personal={personal} procedimientos={procedimientos} seleccion={paraAgregar} onCambio={setParaAgregar} excluir={unidades.map((u) => u.id)} conACargo={false} />
+          <SelectorUnidades punto={p.ubicacion} moviles={moviles} personal={personal} procedimientos={procedimientos} seleccion={paraAgregar} onCambio={setParaAgregar} excluir={[...unidades.map((u) => u.id), ...(p.apoyoDe ? [p.apoyoDe.unidadId] : [])]} conACargo={false} />
         </Modal>
       )}
       {reasignando && (

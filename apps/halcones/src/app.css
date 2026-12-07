@@ -469,3 +469,146 @@ kbd { font-family: var(--fuente); font-size: 11px; border: 1px solid var(--borde
 @keyframes alerta-pulso { 70% { box-shadow: 0 0 0 10px rgb(255 255 255 / 0); } 100% { box-shadow: 0 0 0 0 rgb(255 255 255 / 0); } }
 @media (prefers-reduced-motion: reduce) { .alerta__banda, .alerta__pulso { animation: none; } }
 @media (min-width: 700px) { .alerta { inset: 24px; margin: auto; max-width: 560px; border-radius: 18px; overflow: hidden; box-shadow: 0 30px 80px rgb(0 0 0 / .35); } }
+
+/* =====================================================================
+   App del patrullero · rediseño 06-12-2026
+   Pantalla principal operativa: estado, acciones grandes, resumen, avisos y SOS.
+   ===================================================================== */
+.patrulla { background: var(--superficie); }
+.patrulla__cuerpo { padding: 14px 14px 24px; gap: 14px; }
+.patrulla__inicio { display: grid; gap: 14px; }
+
+/* Estado de la unidad (sin ilustraciones) */
+.estado-unidad { display: flex; gap: 14px; align-items: center; padding: 16px; border-radius: 16px; background: var(--fondo); border: 1px solid var(--borde); }
+.estado-unidad h1 { margin: 0; font-size: 22px; }
+.estado-unidad p { margin: 2px 0 0; color: var(--texto-2); font-size: 14px; }
+.estado-unidad__punto { flex: none; width: 14px; height: 14px; border-radius: 50%; background: #16a34a; box-shadow: 0 0 0 5px rgb(22 163 74 / .15); }
+
+/* Acciones en grilla: botones grandes, fáciles con guantes */
+.acciones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.accion { display: grid; gap: 4px; align-content: start; justify-items: start; min-height: 112px; padding: 14px; border-radius: 16px; border: 1px solid var(--borde); background: var(--fondo); color: var(--texto); font: inherit; text-align: left; cursor: pointer; transition: transform 120ms ease, border-color 120ms ease; }
+.accion:active { transform: scale(.98); }
+.accion:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
+.accion svg { color: var(--primario); }
+.accion strong { font-size: 16px; line-height: 1.2; }
+.accion span { font-size: 13px; color: var(--texto-2); line-height: 1.3; }
+.accion--principal { grid-column: 1 / -1; min-height: 88px; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 12px; align-items: center; background: var(--primario); border-color: var(--primario); color: #fff; }
+.accion--principal svg { grid-row: 1 / 3; color: #fff; }
+.accion--principal span { color: rgb(255 255 255 / .85); }
+.accion--apoyo svg { color: #b42318; }
+
+/* Resumen del turno */
+.resumen-turno { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); background: var(--fondo); border: 1px solid var(--borde); border-radius: 16px; overflow: hidden; }
+.resumen-turno > div { padding: 10px 12px; border-right: 1px solid var(--borde); }
+.resumen-turno > div:last-child { border-right: 0; }
+.resumen-turno dt { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--texto-3); }
+.resumen-turno dd { margin: 2px 0 0; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.resumen-turno dd small { font-size: 13px; font-weight: 500; color: var(--texto-3); }
+
+/* Avisos de la Central */
+.avisos-recientes { background: var(--fondo); border: 1px solid var(--borde); border-radius: 16px; padding: 12px 14px; }
+.avisos-recientes h2 { margin: 0 0 6px; font-size: 14px; color: var(--texto-2); }
+.avisos-recientes ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
+.avisos-recientes--urgente { color: #b42318; font-weight: 600; }
+.aviso-flota { display: grid; gap: 8px; padding: 14px; border-radius: 16px; background: #fffbeb; border: 2px solid #f59e0b; }
+.aviso-flota--urgente { background: #fef2f2; border-color: #dc2626; }
+.aviso-flota__de { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; letter-spacing: .04em; color: #92400e; }
+.aviso-flota--urgente .aviso-flota__de { color: #b91c1c; }
+.aviso-flota__texto { margin: 0; font-size: 17px; font-weight: 600; }
+
+/* Batería baja y conexión */
+.bateria-baja { margin: 0; display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 12px; background: #fffbeb; border: 1px solid #fcd34d; color: #78350f; font-size: 14px; }
+.conexion { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 8px 14px; border: 0; background: #78350f; color: #fff; font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; position: sticky; top: 0; z-index: 3; }
+.conexion--enviando { background: #0e7490; }
+.conexion__punto { width: 8px; height: 8px; border-radius: 50%; background: #fcd34d; flex: none; }
+.pendientes-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pendientes-lista li { display: grid; padding: 10px 12px; border-radius: 10px; background: var(--superficie); }
+
+/* Dictado por voz */
+.dictar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dictar__boton { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--borde-fuerte); background: var(--fondo); color: var(--texto); font: inherit; font-size: 14px; cursor: pointer; }
+.dictar__boton--activo { background: #fef2f2; border-color: #dc2626; color: #b91c1c; }
+.dictar__error { color: #b42318; }
+
+/* Reporte rápido */
+.rapido__tipos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.rapido__tipo { min-height: 52px; border-radius: 12px; border: 2px solid var(--borde); background: var(--fondo); color: var(--texto); font: inherit; font-weight: 600; cursor: pointer; }
+.rapido__tipo[aria-checked="true"] { border-color: var(--primario); background: var(--primario-suave); color: var(--primario); }
+
+/* Chat del procedimiento */
+.chat { border-top: 1px solid var(--borde); margin-top: 4px; padding-top: 6px; }
+.chat__cabeza { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: var(--texto); font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
+.chat__contador { padding: 0 8px; border-radius: 999px; background: var(--superficie-2); font-size: 12px; }
+.chat__ultimo { margin-left: auto; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; font-size: 13px; color: var(--texto-2); }
+.chat__lista { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 6px; max-height: 240px; overflow: auto; }
+.chat__vacio { color: var(--texto-3); font-size: 14px; }
+.chat__msg { justify-self: start; max-width: 85%; padding: 8px 12px; border-radius: 14px 14px 14px 4px; background: var(--superficie); font-size: 15px; }
+.chat__msg--mio { justify-self: end; border-radius: 14px 14px 4px 14px; background: var(--primario); color: #fff; }
+.chat__quien { display: block; font-size: 11px; opacity: .75; margin-bottom: 2px; }
+.chat__frases { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+.chat__frase { flex: none; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--borde-fuerte); background: var(--fondo); color: var(--texto); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.chat__form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 6px; }
+
+/* Tarjeta del procedimiento asignado */
+.patrulla__proc { border-radius: 16px; }
+
+/* =====================================================================
+   Modo noche (app del patrullero)
+   ===================================================================== */
+:root[data-tema="noche"] {
+  --fondo: #11161d;
+  --superficie: #0b0f14;
+  --superficie-2: #1c232d;
+  --borde: #26303c;
+  --borde-fuerte: #3a4553;
+  --texto: #e6edf3;
+  --texto-2: #b3bdc8;
+  --texto-3: #8c97a4;
+  --primario: #3b82f6;
+  --primario-hover: #2563eb;
+  --primario-suave: #172554;
+  color-scheme: dark;
+}
+:root[data-tema="noche"] body { background: #0b0f14; }
+:root[data-tema="noche"] .patrulla { background: #0b0f14; }
+:root[data-tema="noche"] .ui-entrada, :root[data-tema="noche"] select, :root[data-tema="noche"] textarea { background: #0b0f14; color: var(--texto); border-color: var(--borde-fuerte); }
+:root[data-tema="noche"] .ui-modal { background: var(--fondo); color: var(--texto); }
+:root[data-tema="noche"] .ui-boton--secundario { background: var(--superficie-2); color: var(--texto); border-color: var(--borde-fuerte); }
+:root[data-tema="noche"] .instalar, :root[data-tema="noche"] .gps-paso, :root[data-tema="noche"] .ui-tarjeta, :root[data-tema="noche"] .alerta, :root[data-tema="noche"] .alerta__pie { background: var(--fondo); color: var(--texto); }
+:root[data-tema="noche"] .patrulla__pestanas { background: #0b0f14; border-color: var(--borde); }
+:root[data-tema="noche"] .aviso-flota { background: #2a1f05; }
+:root[data-tema="noche"] .aviso-flota--urgente { background: #2a0b0b; }
+:root[data-tema="noche"] .bateria-baja { background: #2a1f05; color: #fde68a; border-color: #78350f; }
+:root[data-tema="noche"] .ui-segmentos { background: var(--superficie-2); border-color: var(--borde); }
+:root[data-tema="noche"] .ui-segmentos button[aria-pressed="true"] { background: var(--fondo); color: #93c5fd; }
+:root[data-tema="noche"] .proc-reporte, :root[data-tema="noche"] .vista-previa { background: var(--superficie-2); }
+
+.aviso-urgente { display: flex; gap: 10px; align-items: center; min-height: 44px; font-weight: 600; }
+.aviso-urgente input { width: 22px; height: 22px; }
+.bateria-chip { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--texto-2); }
+.bateria-chip--baja { color: #b42318; font-weight: 700; }
+/* Cabecera del patrullero: nombre en una línea, chips debajo, SOS a la derecha */
+.patrulla--con-pestanas .patrulla__cabeza { align-items: center; gap: 12px; padding: 10px 14px; padding-top: calc(10px + env(safe-area-inset-top)); }
+.patrulla__cabeza-texto { display: grid; gap: 2px; min-width: 0; }
+.patrulla__cabeza .patrulla__titulo { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 16px; }
+.patrulla__meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.patrulla__chips { display: flex; gap: 6px; align-items: center; margin-top: 2px; }
+.patrulla__chips .gps-chip { min-height: 26px; }
+.accion--apoyo { grid-column: 1 / -1; min-height: 64px; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 12px; align-items: center; border-color: #fecaca; }
+.accion--apoyo svg { grid-row: 1 / 3; }
+:root[data-tema="noche"] .accion--apoyo { border-color: #7f1d1d; }
+:root[data-tema="noche"] .accion--principal { background: #1d4ed8; border-color: #1d4ed8; }
+.resumen-turno dt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acciones, .resumen-turno { scroll-margin-bottom: 110px; }
+
+/* ===== Central: solicitudes de apoyo de los patrulleros ===== */
+.apoyo-central { position: sticky; top: 0; z-index: 50; display: grid; gap: 1px; background: #7c2d12; }
+.apoyo-central__fila { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; padding: 12px 18px; background: #c2410c; color: #fff; }
+.apoyo-central__icono { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: rgb(255 255 255 / .15); flex: none; }
+.apoyo-central__texto { display: grid; flex: 1 1 260px; min-width: 0; }
+.apoyo-central__texto strong { font-size: 16px; }
+.apoyo-central__texto span { font-size: 14px; opacity: .92; }
+.apoyo-central__acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.apoyo-central .ui-boton { background: #fff; color: #9a3412; border-color: #fff; font-weight: 700; }
+.apoyo-central .ui-boton:disabled { opacity: .55; }
+.apoyo-central .ui-boton--fantasma { background: transparent; color: #fff; border-color: rgb(255 255 255 / .6); }

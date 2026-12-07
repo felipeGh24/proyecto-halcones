@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { esActivo, puede, puedeIniciarComo, turnoCentralAbierto, TURNOS, useDatos } from "@plataforma/datos";
 import { Marco, useUsuario } from "@plataforma/ui";
 import { BarraTurnoCentral, PuertaCentral } from "./TurnoCentral";
+import { ApoyoEnCentral } from "./AlertasCentral";
 
 /**
  * Marco común de la Central con la navegación y los contadores en vivo.
@@ -40,6 +41,7 @@ export function MarcoCentral({ titulo, subtitulo, acciones, children }: { titulo
         ...(puedeIniciarComo(usuario.rol, "patrulla") ? [{ a: "/elegir", texto: "Cambiar a patrullero", icono: "telefono" as const }] : []),
       ]}
     >
+      <ApoyoEnCentral />
       {children}
     </Marco>
     </PuertaCentral>

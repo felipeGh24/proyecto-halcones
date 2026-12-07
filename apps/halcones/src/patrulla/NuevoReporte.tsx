@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { enviarOGuardar } from "./colaEnvios";
+import { BotonDictar } from "./Herramientas";
 import {
   direccionDe,
   esActivo,
@@ -38,6 +40,7 @@ export function NuevoReporte({ turno, procedimientoInicial, onCerrar }: { turno:
   const [adjuntos, setAdjuntos] = useState<Adjunto[]>([]);
   const ahora = useMemo(() => new Date(), []);
   const [enviado, setEnviado] = useState<Reporte | null>(null);
+  const [guardadoSinSenal, setGuardadoSinSenal] = useState(false);
 
   // Procedimientos de este turno que se pueden adjuntar al reporte.
   const mios = procedimientos.filter((p) => participo(p, turno.unidadId) && new Date(p.creadoEn) >= new Date(turno.iniciadoEn)).reverse();
@@ -67,13 +70,32 @@ export function NuevoReporte({ turno, procedimientoInicial, onCerrar }: { turno:
   const valido = direccion.trim().length >= 3 && (tipo !== "procedimiento" || !!procId || observaciones.trim().length >= 5);
 
   function enviar() {
-    const r = obtenerCliente().enviarReporte(
-      { tipo, halcon: turno.halcon, unidad: turno.unidad, patrullero: turno.patrullero, direccion, ubicacion, procedimientoId: procId || null, observaciones, adjuntos },
-      usuario,
-    );
-    avisar(`Reporte ${r.folio} enviado a la Central`);
-    setEnviado(r);
+    const datos = { tipo, halcon: turno.halcon, unidad: turno.unidad, patrullero: turno.patrullero, direccion, ubicacion, procedimientoId: procId || null, observaciones, adjuntos };
+    const r = enviarOGuardar<Reporte>({ tipo: "reporte", datos }, usuario, `Reporte ${TIPOS_REPORTE[tipo].toLowerCase()} · ${direccion}`);
+    if (r.enviado) {
+      avisar(`Reporte ${r.resultado.folio} enviado a la Central`);
+      setEnviado(r.resultado);
+    } else {
+      avisar("Sin señal: el reporte quedó guardado y se enviará solo");
+      setGuardadoSinSenal(true);
+    }
   }
+
+  if (guardadoSinSenal)
+    return (
+      <Modal
+        titulo="Reporte guardado sin señal"
+        subtitulo="Quedó en tu celular y se envía solo apenas vuelva la conexión. No cierres sesión hasta que se envíe."
+        onCerrar={onCerrar}
+        pie={
+          <Boton variante="primario" onClick={onCerrar}>
+            Listo
+          </Boton>
+        }
+      >
+        <TextoParaCompartir titulo="Reporte con el formato del equipo" texto={vistaPreviaTexto()} />
+      </Modal>
+    );
 
   if (enviado)
     return (
@@ -91,6 +113,9 @@ export function NuevoReporte({ turno, procedimientoInicial, onCerrar }: { turno:
       </Modal>
     );
 
+  function vistaPreviaTexto() {
+    return textoReporte({ tipo, creadoEn: ahora.toISOString(), halcon: turno.halcon, patrullero: turno.patrullero, unidadVecinal: uv?.uv ?? null, barrio: uv?.barrio ?? null, direccion, observaciones });
+  }
   const vistaPrevia = textoReporte({ tipo, creadoEn: ahora.toISOString(), halcon: turno.halcon, patrullero: turno.patrullero, unidadVecinal: uv?.uv ?? null, barrio: uv?.barrio ?? null, direccion, observaciones });
 
   return (
@@ -181,6 +206,7 @@ export function NuevoReporte({ turno, procedimientoInicial, onCerrar }: { turno:
         <Campo etiqueta="Observaciones" htmlFor="obs-rep">
           <textarea id="obs-rep" className="ui-entrada" value={observaciones} onChange={(e) => setObservaciones(e.target.value)} placeholder="Qué viste o hiciste" />
         </Campo>
+        <BotonDictar onTexto={(t) => setObservaciones((x) => (x.trim() ? `${x.trim()} ${t}` : t))} />
         <div className="frases" aria-label="Frases frecuentes">
           {OBSERVACIONES_FRECUENTES[tipo].map((f) => (
             <button key={f} type="button" className="ui-boton ui-boton--secundario frases__boton" onClick={() => setObservaciones(f)}>

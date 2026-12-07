@@ -242,3 +242,16 @@ Revisión de Halcones con las reglas del plugin UI/UX Pro Max (accesibilidad, ta
 - **Mi turno › Deja tu celular listo:** estado de instalación, permiso de alertas y «Probar alerta» (llega a los 5 s).
 - **Push con la app cerrada (preparado, sin activar):** migración `0005_alertas_push.sql`, función `supabase/functions/enviar-alerta`, suscripción del celular con `VITE_VAPID_PUBLIC_KEY`. Pasos en `docs/alertas-push.md`. Se activa cuando se autorice Supabase.
 - Pruebas: 68 unitarias y 24 de pantalla (nuevas: manifest e íconos, service worker, alerta y «voy en camino», notificación del sistema con botones).
+
+## 17 · 06-12-2026 — Herramientas del patrullero y rediseño de su app
+
+- **Rediseño de la pantalla principal:** estado de la unidad sin ilustraciones, cabecera con nombre en una línea y chips (GPS, DEMO), acciones grandes en grilla (Iniciar procedimiento, Reporte rápido, Reporte con detalle, Pedir apoyo), resumen del turno (horas, atendidos, reportes, km por GPS) y avisos recientes de la Central.
+- **Sin señal:** cola de envíos en el celular (reportes, estados, apoyos, mensajes). Si no hay conexión queda guardado con aviso visible y se envía solo y en orden al volver la señal.
+- **Modo noche:** tema oscuro automático de 20:00 a 07:00, o siempre o nunca (Mi turno).
+- **Reporte rápido:** «sin novedad a la hora» con la dirección del GPS en tres toques. **Dictado por voz** en las observaciones (es-CL, donde el navegador lo permite).
+- **Batería:** el celular informa su nivel; bajo 15 % se avisa al patrullero y la Central lo ve en la flota.
+- **Mensajes por procedimiento** entre la Central y las unidades, con frases rápidas. **Aviso a la flota** desde la Central (normal o urgente, que suena).
+- **Pedir apoyo mejorado:** la solicitud aparece destacada arriba en la Central con tono cada 5 s y botones «2 más cercanas», «3 más cercanas» y «Todas las libres»; la unidad que pidió apoyo no se cuenta. También en el selector de despacho («Las 2 / 3 más cercanas»).
+- **Botón de pánico: descartado** por decisión del usuario (riesgo de activarlo por error; se usa la radio). Se retiró del código.
+- Escanear patente con la cámara queda pendiente (requiere lector de texto pesado que no funciona sin conexión).
+- Pruebas: 71 unitarias y 27 de pantalla.

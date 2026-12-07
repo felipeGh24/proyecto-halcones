@@ -47,6 +47,12 @@ export function SelectorUnidades({
         <button type="button" className="ui-boton ui-boton--secundario" disabled={!libres.length} onClick={() => onCambio(libres.slice(0, 1).map((u) => u.id))}>
           Solo la más cercana
         </button>
+        <button type="button" className="ui-boton ui-boton--secundario" disabled={libres.length < 2} onClick={() => onCambio(libres.slice(0, 2).map((u) => u.id))}>
+          Las 2 más cercanas
+        </button>
+        <button type="button" className="ui-boton ui-boton--secundario" disabled={libres.length < 3} onClick={() => onCambio(libres.slice(0, 3).map((u) => u.id))}>
+          Las 3 más cercanas
+        </button>
         <button type="button" className="ui-boton ui-boton--secundario" disabled={!libres.length} onClick={() => onCambio(libres.filter((u) => u.tipo === "movil").map((u) => u.id))}>
           Todos los móviles libres ({libres.filter((u) => u.tipo === "movil").length})
         </button>

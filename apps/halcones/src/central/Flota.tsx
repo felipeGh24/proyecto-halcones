@@ -1,4 +1,4 @@
-import { compararMoviles, describirSenal, ESTADOS_MOVIL, type Movil, type Punto, type TurnoPersonal } from "@plataforma/datos";
+import { compararMoviles, describirSenal, ESTADOS_MOVIL, type Bateria, type Movil, type Punto, type TurnoPersonal } from "@plataforma/datos";
 
 /** Unidades en turno (móviles, puntos estáticos y otros servicios) con su estado y la señal de GPS. */
 export function Flota({
@@ -39,6 +39,7 @@ export function Flota({
               </span>
               <span className="flota__lado">
                 <span className="flota__etiqueta">{ESTADOS_MOVIL[m.estado].etiqueta}</span>
+                {m.turno?.bateria && <BateriaChip b={m.turno.bateria} />}
                 <span className={`senal-gps senal-gps--${s.tipo}`} title={s.texto}>
                   {s.tipo === "vivo" ? "GPS" : s.tipo === "sin" ? "Sin GPS" : "—"}
                 </span>
@@ -64,6 +65,7 @@ export function Flota({
               </span>
               <span className="flota__lado">
                 <span className="flota__etiqueta">{p.procedimientoId ? "En procedimiento" : "Disponible"}</span>
+                {p.bateria && <BateriaChip b={p.bateria} />}
                 <span className={`senal-gps senal-gps--${s.tipo}`} title={s.texto}>
                   {s.tipo === "vivo" ? "GPS" : s.tipo === "sin" ? "Sin GPS" : "—"}
                 </span>
@@ -73,5 +75,15 @@ export function Flota({
         );
       })}
     </ul>
+  );
+}
+
+/** Batería del celular de la unidad; en rojo bajo 15 % (puede quedar sin GPS). */
+function BateriaChip({ b }: { b: Bateria }) {
+  const baja = b.nivel <= 15 && !b.cargando;
+  return (
+    <span className={`bateria-chip${baja ? " bateria-chip--baja" : ""}`} title={b.cargando ? "Cargando" : undefined}>
+      {b.nivel}%{b.cargando ? " ⚡" : ""}
+    </span>
   );
 }

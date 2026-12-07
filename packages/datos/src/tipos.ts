@@ -56,6 +56,8 @@ export interface Procedimiento {
   resultado?: string;
   /** «central»: lo creó la Central; «terreno»: lo inició un patrullero en la calle sin despacho previo. */
   origen?: "central" | "terreno";
+  /** Solicitud de apoyo de un patrullero: la unidad que lo pidió (no se le ofrece ir a sí misma). */
+  apoyoDe?: { unidadId: string; unidad: string; patrullero: string };
   /** ISO 8601 de la recepción (primer evento). */
   creadoEn: string;
   eventos: EventoProcedimiento[];
@@ -103,6 +105,7 @@ export interface TurnoMovil {
   checklist?: import("./formatos-terreno").ChecklistMovil;
   /** Ubicación en tiempo real del celular del patrullero. */
   ubicacionEnVivo?: EstadoUbicacionEnVivo;
+  bateria?: Bateria;
 }
 
 /**
@@ -111,6 +114,28 @@ export interface TurnoMovil {
  * no_disponible: el equipo o la vista no permite GPS. Solo se usa mientras el turno está abierto (Ley 21.719).
  */
 export type EstadoUbicacionEnVivo = "activa" | "denegada" | "no_disponible";
+
+/** Mensaje corto: dentro de un procedimiento, o aviso de la Central a toda la flota (procedimientoId null). */
+export interface Mensaje {
+  id: string;
+  procedimientoId: string | null;
+  deCentral: boolean;
+  deUsuarioId: string;
+  deNombre: string;
+  /** Unidad que escribe (si es del patrullero). */
+  unidadId?: string;
+  texto: string;
+  en: string;
+  /** Aviso a la flota que suena como alerta (por ejemplo, vehículo robado). */
+  urgente?: boolean;
+}
+
+/** Batería del celular de la unidad: la Central sabe si puede quedar sin GPS. */
+export interface Bateria {
+  nivel: number;
+  cargando: boolean;
+  en: string;
+}
 
 /** Suscripción push de un celular (Web Push): adónde mandar las alertas con la app cerrada. */
 export interface SuscripcionPush {
@@ -226,6 +251,7 @@ export interface TurnoPersonal {
   /** Procedimiento al que fue enviado (a cargo o de apoyo). */
   procedimientoId?: string | null;
   ubicacionEnVivo?: EstadoUbicacionEnVivo;
+  bateria?: Bateria;
   /** Última posición recibida del celular (ISO 8601) y su precisión en metros. */
   ultimaSenal?: string;
   precision?: number;
@@ -267,6 +293,7 @@ export interface CierreTurno {
 /* ---------- Registro de acciones (auditoría visible) y turnos de la Central ---------- */
 
 export type TipoAccion =
+  | "aviso_flota"
   | "crear"
   | "despachar"
   | "estado"

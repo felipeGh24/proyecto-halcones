@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { ESTADOS, SIGUIENTE, hace, infoDeClave, obtenerClave, obtenerCliente, procedimientoDeUnidad, unidadesActivas, useDatos, type EstadoProcedimiento, type EstadoUnidad } from "@plataforma/datos";
+import { distanciaMetros, ESTADOS, SIGUIENTE, hace, hora, infoDeClave, obtenerClave, obtenerCliente, procedimientoDeUnidad, unidadesActivas, useDatos, type EstadoProcedimiento, type EstadoUnidad } from "@plataforma/datos";
 import { AvisoDespacho } from "./AvisoDespacho";
-import { avisar, Boton, Icono, Insignia, Modal, Semaforo, useUsuario, type NombreIcono, LogoHalcones, IlustracionPatrulla } from "@plataforma/ui";
+import { avisar, Boton, Icono, Insignia, Modal, Semaforo, useUsuario, type NombreIcono, LogoHalcones } from "@plataforma/ui";
+import { ChatProcedimiento } from "../comun/ChatProcedimiento";
+import { AvisoFlotaNuevo, BannerConexion, kmRecorridos, ReporteRapido, ResumenTurno, useAvisosFlota, useBateria, useModoNoche } from "./Herramientas";
 import { CierreTurno } from "./CierreTurno";
 import { InicioTurno } from "./InicioTurno";
 import { NuevoReporte } from "./NuevoReporte";
@@ -9,6 +11,7 @@ import { IniciarProcedimiento } from "./IniciarProcedimiento";
 import { PestanaBitacora, PestanaReportes, PestanaTurno } from "./Pestanas";
 import { posicionActual, useTurnoActual } from "./turnoActual";
 import { useClickEnAlerta } from "../appInstalable";
+import { enviarOGuardar, useColaEnvios } from "./colaEnvios";
 import { usePantallaEncendida, useUbicacionEnVivo, type UbicacionEnVivo } from "./ubicacionEnVivo";
 
 const TEXTO_BOTON: Partial<Record<EstadoProcedimiento, string>> = {
@@ -29,7 +32,7 @@ const PESTANAS: { id: Pestana; texto: string; icono: NombreIcono }[] = [
 /** App del patrullero (celular): inicio, reportes, bitácora y turno. */
 export function Patrulla() {
   const usuario = useUsuario();
-  const { procedimientos } = useDatos();
+  const { procedimientos, recorridos } = useDatos();
   const turno = useTurnoActual(usuario);
   // Ubicación en tiempo real y pantalla encendida: solo con el turno abierto.
   const gps = useUbicacionEnVivo(turno?.unidadId ?? null, usuario);
@@ -44,6 +47,18 @@ export function Patrulla() {
     [turno, usuario],
   );
   useClickEnAlerta(confirmarDesdeNotificacion);
+  // Sin señal: lo enviado se guarda y sale solo al volver la conexión.
+  const cola = useColaEnvios((n) => avisar(`Volvió la señal: ${n} envío${n === 1 ? "" : "s"} pendiente${n === 1 ? "" : "s"} enviado${n === 1 ? "" : "s"}`));
+  const noche = useModoNoche();
+  useEffect(() => {
+    document.documentElement.dataset.tema = noche.activo ? "noche" : "";
+    return () => {
+      document.documentElement.dataset.tema = "";
+    };
+  }, [noche.activo]);
+  const bateria = useBateria(turno?.unidadId ?? null, usuario);
+  const avisosFlota = useAvisosFlota(turno?.iniciadoEn ?? new Date().toISOString());
+  const [rapido, setRapido] = useState(false);
   useEffect(() => {
     // Abierta desde la notificación con la app cerrada: /patrulla?aviso=ID&entendido=1
     const q = new URLSearchParams(window.location.search);
@@ -61,6 +76,8 @@ export function Patrulla() {
 
   if (!turno) return <InicioTurno />;
 
+
+
   // A cargo o de apoyo: la Central puede enviar a varias unidades (móviles, puntos fijos o a pie) al mismo procedimiento.
   const envio = procedimientoDeUnidad(procedimientos, turno.unidadId);
   const asignado = envio?.procedimiento;
@@ -77,7 +94,8 @@ export function Patrulla() {
 
   function avanzarApoyo(estado: EstadoUnidad) {
     if (!asignado) return;
-    obtenerCliente().actualizarUnidad(asignado.id, turno!.unidadId, estado, usuario);
+    const r = enviarOGuardar({ tipo: "estado_unidad", procedimientoId: asignado.id, unidadId: turno!.unidadId, estado }, usuario, `Apoyo: ${estado === "liberado" ? "terminado" : estado === "en_camino" ? "en camino" : "en el lugar"}`);
+    if (!r.enviado) return avisar("Sin señal: el cambio quedó guardado y se enviará solo");
     avisar(estado === "liberado" ? "Apoyo terminado: quedas disponible" : estado === "en_camino" ? "En camino" : "En el lugar");
   }
 
@@ -85,8 +103,13 @@ export function Patrulla() {
     if (!asignado) return;
     setEnviando(true);
     const ubicacion = await posicionActual();
-    obtenerCliente().cambiarEstado(asignado.id, estado, usuario, { ubicacion, resultado, nota: ubicacion ? "Ubicación del celular registrada" : undefined });
+    const r = enviarOGuardar(
+      { tipo: "estado", procedimientoId: asignado.id, estado, extra: { ubicacion: ubicacion ?? undefined, resultado, nota: ubicacion ? "Ubicación del celular registrada" : undefined } },
+      usuario,
+      `Estado: ${ESTADOS[estado].etiqueta.toLowerCase()}`,
+    );
     setEnviando(false);
+    if (!r.enviado) return avisar("Sin señal: el estado quedó guardado y se enviará solo");
     avisar(`Estado: ${ESTADOS[estado].etiqueta}`);
     // Al finalizar, se abre el reporte del procedimiento ya completado con sus datos.
     if (estado === "finalizado" && !obtenerCliente().instantanea().reportes.some((r) => r.procedimientoId === asignado.id)) {
@@ -104,18 +127,25 @@ export function Patrulla() {
             {turno.halcon ? `Halcón ${turno.halcon} · ` : ""}
             {turno.movil ? turno.movil.nombre : turno.puesto?.modalidad === "punto_fijo" ? "Punto estático" : "Otro servicio"}
           </strong>
-          <div className="pequeno texto-3">
+          <div className="pequeno texto-3 patrulla__meta">
             {turno.patrullero}
             {turno.acompanante ? ` y ${turno.acompanante}` : ""} · desde {new Date(turno.iniciadoEn).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}
           </div>
+          <div className="patrulla__chips">
+            <IndicadorGps gps={gps} />
+            <Insignia tono="demo">Demo</Insignia>
+          </div>
         </div>
-        <span className="patrulla__cabeza-acciones">
-          <IndicadorGps gps={gps} />
-          <Insignia tono="demo">Demo</Insignia>
-        </span>
       </header>
+      <BannerConexion conexion={cola.conexion} pendientes={cola.pendientes} />
 
       <main className="patrulla__cuerpo">
+        {avisosFlota.nuevo && <AvisoFlotaNuevo aviso={avisosFlota.nuevo} onVisto={() => avisosFlota.marcarVisto(avisosFlota.nuevo!.id)} />}
+        {bateria && bateria.nivel <= 15 && !bateria.cargando && (
+          <p className="bateria-baja" role="status">
+            <Icono nombre="bateria" tamano={18} /> Batería al {bateria.nivel}%: conecta el cargador. La Central ya fue avisada.
+          </p>
+        )}
         {pestana === "inicio" && (
           <div className="patrulla__inicio">
             {asignado ? (
@@ -168,36 +198,72 @@ export function Patrulla() {
                 >
                   Completar reporte
                 </Boton>
+                <ChatProcedimiento
+                  procedimientoId={asignado.id}
+                  deCentral={false}
+                  onEnviar={(texto) => {
+                    const r = enviarOGuardar({ tipo: "mensaje", procedimientoId: asignado.id, texto, unidadId: turno.unidadId }, usuario, `Mensaje: ${texto}`);
+                    if (!r.enviado) avisar("Sin señal: el mensaje se enviará solo");
+                  }}
+                />
               </section>
             ) : (
-              <section className="patrulla__libre">
-                <IlustracionPatrulla className="patrulla__ilustracion" />
-                <h1>{turno.movil ? "Disponible" : "En servicio"}</h1>
-                <p className="texto-2">
-                  {turno.movil ? `La Central te ve como libre en ${turno.movil.nombre}. Cuando te despache, el procedimiento aparecerá aquí al instante.` : `La Central te ve en ${turno.puesto!.lugar}.`}
-                </p>
+              <section className="estado-unidad" aria-live="polite">
+                <span className="estado-unidad__punto" aria-hidden="true" />
+                <div>
+                  <h1>{turno.movil ? "Disponible" : "En servicio"}</h1>
+                  <p>{turno.movil ? `La Central te ve libre en ${turno.movil.nombre}. Si te despacha, suena la alerta.` : `La Central te ve en ${turno.puesto!.lugar}.`}</p>
+                </div>
               </section>
             )}
-            {!asignado && (
-              <Boton variante="primario" grande bloque icono="mas" onClick={() => setIniciando(true)}>
-                Iniciar procedimiento
-              </Boton>
+
+            <div className="acciones" role="group" aria-label="Acciones">
+              {!asignado && (
+                <button type="button" className="accion accion--principal" onClick={() => setIniciando(true)}>
+                  <Icono nombre="mas" tamano={26} />
+                  <strong>Iniciar procedimiento</strong>
+                  <span>Te salió algo en la calle</span>
+                </button>
+              )}
+              <button type="button" className="accion" onClick={() => setRapido(true)}>
+                <Icono nombre="check" tamano={26} />
+                <strong>Reporte rápido</strong>
+                <span>Sin novedad, con tu ubicación</span>
+              </button>
+              <button
+                type="button"
+                className="accion"
+                onClick={() => {
+                  setReporteDe(null);
+                  setReportar(true);
+                }}
+              >
+                <Icono nombre="documento" tamano={26} />
+                <strong>Reporte con detalle</strong>
+                <span>Observaciones, fotos y video</span>
+              </button>
+              <button type="button" className="accion accion--apoyo" onClick={() => setApoyo(true)}>
+                <Icono nombre="personas" tamano={26} />
+                <strong>Pedir apoyo</strong>
+                <span>Más unidades a tu ubicación</span>
+              </button>
+            </div>
+
+            <ResumenTurno unidadId={turno.unidadId} usuarioId={usuario.id} desde={turno.iniciadoEn} km={kmRecorridos(recorridos[turno.unidadId], distanciaMetros)} />
+
+            {avisosFlota.avisos.length > 0 && (
+              <section className="avisos-recientes" aria-labelledby="avisos-t">
+                <h2 id="avisos-t">Avisos de la Central</h2>
+                <ul>
+                  {avisosFlota.avisos.slice(0, 3).map((a) => (
+                    <li key={a.id} className={a.urgente ? "avisos-recientes--urgente" : ""}>
+                      <span className="pequeno texto-3">{hora(a.en)}</span> {a.texto}
+                    </li>
+                  ))}
+                </ul>
+              </section>
             )}
-            <Boton
-              variante="secundario"
-              grande
-              bloque
-              icono="documento"
-              onClick={() => {
-                setReporteDe(null);
-                setReportar(true);
-              }}
-            >
-              Reporte preventivo o punto estático
-            </Boton>
-            <Boton variante="peligro" grande bloque icono="sirena" onClick={() => setApoyo(true)}>
-              Solicitar apoyo
-            </Boton>
+
           </div>
         )}
         {pestana === "reportes" && (
@@ -214,7 +280,7 @@ export function Patrulla() {
           />
         )}
         {pestana === "bitacora" && <PestanaBitacora turno={turno} />}
-        {pestana === "turno" && <PestanaTurno turno={turno} gps={gps} pantalla={pantalla} onCambiar={() => setCerrando("cambiar")} onCentral={() => setCerrando("central")} onCerrar={() => setCerrando("salir")} />}
+        {pestana === "turno" && <PestanaTurno turno={turno} gps={gps} pantalla={pantalla} noche={noche} onCambiar={() => setCerrando("cambiar")} onCentral={() => setCerrando("central")} onCerrar={() => setCerrando("salir")} />}
       </main>
 
       <nav className="patrulla__pestanas" aria-label="Secciones">
@@ -265,8 +331,8 @@ export function Patrulla() {
       )}
       {apoyo && (
         <Modal
-          titulo="¿Solicitar apoyo?"
-          subtitulo="La Central recibe una alerta con tu ubicación."
+          titulo="¿Pedir apoyo?"
+          subtitulo="La Central recibe una alerta con tu ubicación y envía las unidades más cercanas."
           onCerrar={() => setApoyo(false)}
           pie={
             <>
@@ -275,19 +341,20 @@ export function Patrulla() {
                 variante="peligro"
                 onClick={async () => {
                   const pos = (await posicionActual()) ?? asignado?.ubicacion ?? turno.movil?.posicion ?? turno.puesto!.ubicacion;
-                  obtenerCliente().pedirApoyo(turno.movil?.id ?? "", usuario, pos);
+                  obtenerCliente().pedirApoyo(turno.unidadId, usuario, pos);
                   setApoyo(false);
                   avisar("Apoyo solicitado a la Central");
                 }}
               >
-                Solicitar apoyo
+                Pedir apoyo
               </Boton>
             </>
           }
         >
-          <p className="texto-2">Úsalo cuando necesites otro móvil en tu ubicación.</p>
+          <p className="texto-2">Úsalo cuando necesites más unidades en tu ubicación. La Central puede enviar las 2 o 3 más cercanas, o todas las disponibles, y a cada una le suena la alerta.</p>
         </Modal>
       )}
+      {rapido && <ReporteRapido turno={turno} por={usuario} onCerrar={() => setRapido(false)} />}
       {cerrando && <CierreTurno movil={turno.movil} personal={turno.puesto} bloqueado={!!asignado} modo={cerrando} onCerrar={() => setCerrando(null)} />}
     </div>
   );

@@ -7,8 +7,9 @@ export function ordenarCola(procs: Procedimiento[]): Procedimiento[] {
   return [...procs].sort((a, b) => {
     const pa = infoDeClave(a.claveNumero).orden;
     const pb = infoDeClave(b.claveNumero).orden;
-    const sa = infoDeClave(a.claveNumero).semaforo === "rojo" ? 0 : pa;
-    const sb = infoDeClave(b.claveNumero).semaforo === "rojo" ? 0 : pb;
+    // Las solicitudes de apoyo de un patrullero van primero; después los rojos.
+    const sa = a.apoyoDe ? -1 : infoDeClave(a.claveNumero).semaforo === "rojo" ? 0 : pa;
+    const sb = b.apoyoDe ? -1 : infoDeClave(b.claveNumero).semaforo === "rojo" ? 0 : pb;
     if (sa !== sb) return sa - sb;
     const da = a.estado === "recibido" ? 0 : 1;
     const db = b.estado === "recibido" ? 0 : 1;
@@ -57,11 +58,11 @@ export function Cola({ procedimientos, moviles, seleccionId, onSeleccionar }: { 
               <button
                 type="button"
                 aria-pressed={p.id === seleccionId}
-                className={`tarjeta-proc tarjeta-proc--${info.semaforo} ${p.id === seleccionId ? "tarjeta-proc--sel" : ""} ${esperando && info.semaforo === "rojo" ? "tarjeta-proc--urgente" : ""}`}
+                className={`tarjeta-proc tarjeta-proc--${p.apoyoDe ? "rojo" : info.semaforo} ${p.id === seleccionId ? "tarjeta-proc--sel" : ""} ${esperando && (p.apoyoDe || info.semaforo === "rojo") ? "tarjeta-proc--urgente" : ""}`}
                 onClick={() => onSeleccionar(p.id)}
               >
                 <span className="tarjeta-proc__fila">
-                  <Semaforo claveNumero={p.claveNumero} />
+                  {p.apoyoDe ? <Insignia tono="peligro">Pide apoyo · {p.apoyoDe.unidad}</Insignia> : <Semaforo claveNumero={p.claveNumero} />}
                   <span className="tarjeta-proc__tiempo num">{hace(p.creadoEn)}</span>
                 </span>
                 <strong className="tarjeta-proc__clave">

@@ -60,6 +60,7 @@ export const TEXTO_ACCION: Record<RegistroAccion["accion"], string> = {
   editar: "Modificó",
   cancelar: "Canceló",
   apoyo: "Pidió apoyo",
+  aviso_flota: "Aviso a la flota",
   turno_movil: "Turno de móvil",
   turno_personal: "Turno a pie / punto fijo",
   reporte: "Reporte",

@@ -10,7 +10,7 @@ def test_reporte_con_fotos_selladas_y_visor(pagina, foto, tmp_path):
     p.fill("#km", "800")
     p.click("text=Iniciar turno >> nth=-1")
     p.wait_for_timeout(1200)
-    p.click("text=Reporte preventivo o punto estático")
+    p.click("text=Reporte con detalle")
     p.wait_for_timeout(400)
     otra = tmp_path / "foto2.png"
     otra.write_bytes(open(foto, "rb").read())

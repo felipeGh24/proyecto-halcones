@@ -256,3 +256,31 @@ describe("ubicación en tiempo real", () => {
     expect(c.instantanea().recorridos[id]).toBeUndefined();
   });
 });
+
+describe("apoyo, mensajes y batería", () => {
+  const c = obtenerCliente();
+  const operador = { id: "u-op", nombre: "Operadora", correo: "op@demo.cl", rol: "operador" as const };
+  let id = "";
+  it("pedir apoyo crea el procedimiento en la ubicación y recuerda quién lo pidió", () => {
+    c.reiniciar("vacio");
+    id = c.instantanea().moviles.find((x) => x.estado === "sin_turno")!.id;
+    c.iniciarTurno(id, { patrullero: "Patrullero Demo", halcon: "07", acompanante: "", kmInicial: 1, combustible: "FULL", observaciones: [] }, patrullero, { lat: -33.385, lng: -70.672 });
+    const p = c.pedirApoyo(id, patrullero, { lat: -33.386, lng: -70.671 });
+    expect(p.apoyoDe).toEqual({ unidadId: id, unidad: expect.any(String), patrullero: "Patrullero Demo" });
+    expect(p.estado).toBe("recibido");
+  });
+
+  it("solo la Central manda avisos a toda la flota", () => {
+    expect(() => c.enviarMensaje({ procedimientoId: null, texto: "hola a todos" }, patrullero, false)).toThrow();
+    const m = c.enviarMensaje({ procedimientoId: null, texto: "Auto robado XX-XX-11", urgente: true }, operador, true);
+    expect(m.urgente).toBe(true);
+    expect(c.instantanea().mensajes.at(-1)?.texto).toBe("Auto robado XX-XX-11");
+  });
+
+  it("la batería solo la informa el dueño del turno", () => {
+    c.reportarBateria(id, 12, false, operador);
+    expect(c.instantanea().moviles.find((m) => m.id === id)!.turno!.bateria).toBeUndefined();
+    c.reportarBateria(id, 12, false, patrullero);
+    expect(c.instantanea().moviles.find((m) => m.id === id)!.turno!.bateria?.nivel).toBe(12);
+  });
+});

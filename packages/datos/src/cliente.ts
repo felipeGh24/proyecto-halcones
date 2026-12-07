@@ -6,7 +6,7 @@ import { distanciaMetros, unidadVecinalDe } from "./geo";
 import { accesoTotalActivo } from "./auth";
 import { ESTADOS } from "./estados";
 import { resumirTurnoCentral } from "./turno-central";
-import type { Adjunto, CierreTurno, EstadoUnidad, UnidadAsignada, EstadoMovil, EstadoProcedimiento, Movil, Procedimiento, Punto, PuntoRecorrido, SuscripcionPush, EstadoUbicacionEnVivo, RegistroAccion, RegistroTurno, Reporte, TipoAccion, TipoReporte, Turno, TurnoCentral, TurnoMovil, TurnoPersonal, Usuario } from "./tipos";
+import type { Adjunto, CierreTurno, EstadoUnidad, UnidadAsignada, EstadoMovil, EstadoProcedimiento, Movil, Procedimiento, Punto, PuntoRecorrido, SuscripcionPush, Mensaje, EstadoUbicacionEnVivo, RegistroAccion, RegistroTurno, Reporte, TipoAccion, TipoReporte, Turno, TurnoCentral, TurnoMovil, TurnoPersonal, Usuario } from "./tipos";
 
 /**
  * Cliente de datos de la plataforma.
@@ -31,6 +31,7 @@ export interface Instantanea {
   auditoria: RegistroAccion[];
   turnosCentral: TurnoCentral[];
   recorridos: Record<string, PuntoRecorrido[]>;
+  mensajes: Mensaje[];
   actualizadoEn: number;
 }
 
@@ -80,7 +81,8 @@ export interface ClienteDatos {
     por: Usuario,
     extra?: { nota?: string; resultado?: string; ubicacion?: Punto },
   ): void;
-  pedirApoyo(movilId: string, por: Usuario, ubicacion: Punto): Procedimiento;
+  /** Un patrullero pide apoyo: se crea un procedimiento en su ubicación para que la Central envíe las unidades más cercanas. */
+  pedirApoyo(unidadId: string, por: Usuario, ubicacion: Punto): Procedimiento;
   /** El patrullero se encuentra un procedimiento en la calle: lo crea, queda a cargo y en el lugar; la Central lo ve al instante. */
   iniciarEnTerreno(d: NuevoProcedimiento, unidadId: string, por: Usuario): Procedimiento;
   /** Corrige clave, dirección, descripción o punto. Queda registrado qué cambió y quién lo cambió. */
@@ -98,6 +100,10 @@ export interface ClienteDatos {
   cerrarTurnoPersonal(id: string, por: Usuario, cierre?: CierreTurno): void;
   /** El celular del patrullero envía su posición (solo de su propio turno abierto). */
   reportarUbicacion(unidadId: string, punto: Punto, precision: number | undefined, por: Usuario): void;
+  /** Mensaje en un procedimiento o aviso a toda la flota (procedimientoId null, solo la Central). */
+  enviarMensaje(m: { procedimientoId: string | null; texto: string; urgente?: boolean; unidadId?: string }, por: Usuario, deCentral: boolean): Mensaje;
+  /** El celular informa su batería (para avisar a la Central cuando está baja). */
+  reportarBateria(unidadId: string, nivel: number, cargando: boolean, por: Usuario): void;
   /** Guarda la suscripción push de este celular para recibir alertas con la app cerrada. */
   guardarSuscripcionPush(s: SuscripcionPush, por: Usuario): void;
   /** El celular informa si comparte la ubicación (permiso dado, denegado o no disponible). */
@@ -181,6 +187,7 @@ class ClienteDemo implements ClienteDatos {
       historialTurnos: this.datos.historialTurnos ?? [],
       reportes: this.datos.reportes ?? [],
       recorridos: this.datos.recorridos ?? {},
+      mensajes: this.datos.mensajes ?? [],
       actualizadoEn: this.datos.actualizadoEn,
     };
   }
@@ -461,13 +468,19 @@ class ClienteDemo implements ClienteDatos {
     return this.datos.procedimientos.find((x) => x.id === p.id)!;
   }
 
-  pedirApoyo(movilId: string, por: Usuario, ubicacion: Punto): Procedimiento {
-    const movil = this.datos.moviles.find((m) => m.id === movilId);
-    this.anotar(por, "apoyo", `Solicitud de apoyo desde ${movil?.nombre ?? por.nombre}`);
-    return this.crearProcedimiento(
-      { claveNumero: 57, descripcion: `Solicitud de apoyo desde ${movil?.nombre ?? por.nombre}.`, direccion: movil ? "Ubicación del móvil que solicita apoyo" : "Ubicación del patrullero que solicita apoyo", ubicacion },
+  pedirApoyo(unidadId: string, por: Usuario, ubicacion: Punto): Procedimiento {
+    const movil = this.datos.moviles.find((m) => m.id === unidadId);
+    const t = (this.datos.personal ?? []).find((x) => x.id === unidadId);
+    const unidad = movil ? movil.nombre : t ? (t.modalidad === "punto_fijo" ? `Punto estático · ${t.lugar}` : `Otro servicio · ${t.lugar}`) : por.nombre;
+    const patrullero = movil?.turno?.patrullero ?? t?.patrullero ?? por.nombre;
+    this.anotar(por, "apoyo", `Solicitud de apoyo desde ${unidad}`);
+    const p = this.crearProcedimiento(
+      { claveNumero: 57, descripcion: `Solicitud de apoyo desde ${unidad} (${patrullero}).`, direccion: `Ubicación de ${unidad} (pide apoyo)`, ubicacion },
       por,
     );
+    this.actualizarProc(p.id, (x) => ({ ...x, apoyoDe: { unidadId, unidad, patrullero } }));
+    this.confirmar();
+    return this.datos.procedimientos.find((x) => x.id === p.id)!;
   }
 
   editarProcedimiento(id: string, cambios: CambiosProcedimiento, por: Usuario, motivo = "") {
@@ -555,6 +568,31 @@ class ClienteDemo implements ClienteDatos {
     } else return;
     const previo = this.datos.recorridos?.[unidadId] ?? [];
     this.datos.recorridos = { ...(this.datos.recorridos ?? {}), [unidadId]: [...previo, { ...punto, en: ahora }].slice(-60) };
+    this.confirmar();
+  }
+
+  enviarMensaje(m: { procedimientoId: string | null; texto: string; urgente?: boolean; unidadId?: string }, por: Usuario, deCentral: boolean): Mensaje {
+    const texto = m.texto.trim().slice(0, 500);
+    if (!texto) throw new Error("Escribe el mensaje");
+    if (!m.procedimientoId && !deCentral) throw new Error("Solo la Central envía avisos a toda la flota");
+    const msg: Mensaje = { id: `msg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, procedimientoId: m.procedimientoId, deCentral, deUsuarioId: por.id, deNombre: por.nombre, unidadId: m.unidadId, texto, en: new Date().toISOString(), ...(m.urgente ? { urgente: true } : {}) };
+    this.datos.mensajes = [...(this.datos.mensajes ?? []), msg].slice(-500);
+    if (!m.procedimientoId) this.anotar(por, "aviso_flota", `Aviso a la flota: ${texto.slice(0, 80)}`);
+    this.confirmar();
+    return msg;
+  }
+
+  reportarBateria(unidadId: string, nivel: number, cargando: boolean, por: Usuario) {
+    const b = { nivel: Math.round(nivel), cargando, en: new Date().toISOString() };
+    const m = this.datos.moviles.find((x) => x.id === unidadId);
+    if (m?.turno?.usuarioId === por.id) {
+      if (m.turno.bateria && m.turno.bateria.nivel === b.nivel && m.turno.bateria.cargando === cargando) return;
+      this.actualizarMovil(unidadId, { turno: { ...m.turno, bateria: b } });
+    } else {
+      const t = (this.datos.personal ?? []).find((x) => x.id === unidadId);
+      if (t?.usuarioId !== por.id || (t.bateria && t.bateria.nivel === b.nivel && t.bateria.cargando === cargando)) return;
+      this.datos.personal = (this.datos.personal ?? []).map((x) => (x.id === unidadId ? { ...x, bateria: b } : x));
+    }
     this.confirmar();
   }
 
