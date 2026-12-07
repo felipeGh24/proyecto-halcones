@@ -3,6 +3,7 @@ import { distanciaMetros, ESTADOS, SIGUIENTE, hace, hora, infoDeClave, obtenerCl
 import { AvisoDespacho } from "./AvisoDespacho";
 import { avisar, Boton, Icono, Insignia, Modal, Semaforo, useUsuario, type NombreIcono, LogoHalcones } from "@plataforma/ui";
 import { ChatProcedimiento } from "../comun/ChatProcedimiento";
+import { PestanaLugares } from "./PestanaLugares";
 import { AvisoFlotaNuevo, BannerConexion, kmRecorridos, ReporteRapido, ResumenTurno, useAvisosFlota, useBateria, useModoNoche } from "./Herramientas";
 import { CierreTurno } from "./CierreTurno";
 import { InicioTurno } from "./InicioTurno";
@@ -21,9 +22,10 @@ const TEXTO_BOTON: Partial<Record<EstadoProcedimiento, string>> = {
   finalizado: "Finalizar procedimiento",
 };
 
-type Pestana = "inicio" | "reportes" | "bitacora" | "turno";
+type Pestana = "inicio" | "lugares" | "reportes" | "bitacora" | "turno";
 const PESTANAS: { id: Pestana; texto: string; icono: NombreIcono }[] = [
   { id: "inicio", texto: "Inicio", icono: "inicio" },
+  { id: "lugares", texto: "Lugares", icono: "pin" },
   { id: "reportes", texto: "Reportes", icono: "documento" },
   { id: "bitacora", texto: "Bitácora", icono: "reloj" },
   { id: "turno", texto: "Mi turno", icono: "auto" },
@@ -279,6 +281,7 @@ export function Patrulla() {
             }}
           />
         )}
+        {pestana === "lugares" && <PestanaLugares desde={turno.movil?.posicion ?? turno.puesto?.ubicacion ?? null} />}
         {pestana === "bitacora" && <PestanaBitacora turno={turno} />}
         {pestana === "turno" && <PestanaTurno turno={turno} gps={gps} pantalla={pantalla} noche={noche} onCambiar={() => setCerrando("cambiar")} onCentral={() => setCerrando("central")} onCerrar={() => setCerrando("salir")} />}
       </main>

@@ -29,6 +29,7 @@ import {
   type PuntoInteres,
   type Procedimiento,
   type Punto,
+  TIPOS_PUNTO,
 } from "@plataforma/datos";
 
 /**
@@ -42,7 +43,6 @@ export function configurarWorkerMapa(url: string) {
   setWorkerUrl(url);
 }
 
-const TIPOS_PUNTO_LETRA: Record<PuntoInteres["tipo"], string> = { municipal: "M", salud: "S", bomberos: "B", policia: "C", metro: "M", educacion: "E", seguridad: "P", otro: "•" };
 
 /** Zoom desde el cual se ocultan los nombres de barrio y aparecen los números de UV. */
 const ZOOM_CERCA = 14.3;
@@ -543,7 +543,8 @@ export function Mapa({
     }
   }, [listo, capas.unidadesVecinales, capas.procedimientos, capas.moviles, capas.calor, capas.recorridos, capas.avenidas, capas.salud, capas.bomberos, capas.policia, capas.municipal]);
 
-  // Puntos de interés del municipio (recintos GAMA, asistenciales, otros) que ya tienen ubicación.
+  // Puntos de interés: íconos chicos (cruz para SAPU/SAR, escudo para Carabineros, edificio para GAMA…);
+  // al tocarlos se abre una ficha con el nombre, la dirección y «Cómo llegar».
   // Una estación de metro que además es punto fijo se muestra una sola vez (como punto fijo).
   const conUbicacion = puntosInteres.filter(
     (p) => p.ubicacion && !(p.tipo === "metro" && puntosFijos.some((f) => f.activo && f.ubicacion && Math.abs(f.ubicacion.lat - p.ubicacion!.lat) < 0.0005 && Math.abs(f.ubicacion.lng - p.ubicacion!.lng) < 0.0005)),
@@ -554,15 +555,18 @@ export function Mapa({
     if (!m || !listo) return;
     puntosHtml.current.forEach((x) => x.remove());
     puntosHtml.current = conUbicacion.map((p) => {
-      const el = document.createElement("span");
-      el.className = `mapa-poi mapa-poi--${p.tipo} ${p.estimado ? "mapa-poi--estimado" : ""} ${p.id === resaltado ? "mapa-poi--resaltado" : ""}`;
-      el.textContent = p.corto ?? (p.capa ? p.capa.trim().charAt(0).toUpperCase() : TIPOS_PUNTO_LETRA[p.tipo]);
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = `mapa-icono mapa-icono--${p.tipo} ${p.estimado ? "mapa-icono--estimado" : ""} ${p.id === resaltado ? "mapa-icono--resaltado" : ""}`;
+      el.innerHTML = p.capa ? `<b>${escapar(p.capa.trim().charAt(0).toUpperCase())}</b>` : PICTOGRAMA[p.tipo] ?? PICTOGRAMA.otro;
       if (p.capa) el.style.background = colorCapa(p.capa);
-      const titulo = `${p.capa ? `${p.capa}: ` : ""}${p.codigo ? `${p.codigo} · ` : ""}${p.nombre}${p.direccion ? ` · ${p.direccion}` : ""}${p.horario ? ` · ${p.horario}` : ""}${p.estimado ? " · ubicación calculada, confírmala" : ""}`;
-      el.title = titulo;
-      const mk = new Marker({ element: el }).setLngLat([p.ubicacion!.lng, p.ubicacion!.lat]).addTo(m);
-      mk.getElement().setAttribute("aria-label", titulo);
-      if (p.id === resaltado) mk.setPopup(new Popup({ closeButton: false, offset: 16, className: "mapa-popup" }).setText(titulo)).togglePopup();
+      const numero = p.grupo === "recintos_municipales" ? p.codigo?.match(/\d+/)?.[0] : undefined;
+      if (numero) el.insertAdjacentHTML("beforeend", `<i>${numero}</i>`);
+      const titulo = `${p.capa ? `${p.capa}: ` : ""}${p.codigo ? `${p.codigo} · ` : ""}${p.nombre}`;
+      el.setAttribute("aria-label", `${titulo}${p.direccion ? ` · ${p.direccion}` : ""}`);
+      const ficha = fichaLugar(p.codigo ? `${p.codigo} · ${p.nombre}` : p.nombre, TIPOS_PUNTO[p.tipo], p.direccion, p.ubicacion!, p.estimado, p.horario);
+      const mk = new Marker({ element: el }).setLngLat([p.ubicacion!.lng, p.ubicacion!.lat]).setPopup(new Popup({ closeButton: true, offset: 16, className: "mapa-popup", maxWidth: "260px" }).setDOMContent(ficha)).addTo(m);
+      if (p.id === resaltado) mk.togglePopup();
       return mk;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -578,13 +582,14 @@ export function Mapa({
     fijosHtml.current = puntosFijos
       .filter((p) => p.ubicacion && p.activo)
       .map((p) => {
-        const el = document.createElement("span");
-        el.className = `mapa-pf ${p.id === resaltado ? "mapa-pf--resaltado" : ""}`;
-        el.innerHTML = `<b>PF</b><span></span>`;
-        (el.lastChild as HTMLElement).textContent = p.nombre;
-        el.title = `Punto fijo · ${p.nombre}${p.direccion ? ` · ${p.direccion}` : ""}`;
-        const mk = new Marker({ element: el, anchor: "left" }).setLngLat([p.ubicacion!.lng, p.ubicacion!.lat]).addTo(m);
-        mk.getElement().setAttribute("aria-label", el.title);
+        const el = document.createElement("button");
+        el.type = "button";
+        el.className = `mapa-icono mapa-icono--fijo ${p.estimado ? "mapa-icono--estimado" : ""} ${p.id === resaltado ? "mapa-icono--resaltado" : ""}`;
+        el.innerHTML = PICTOGRAMA.fijo;
+        el.setAttribute("aria-label", `Punto estático · ${p.nombre}${p.direccion ? ` · ${p.direccion}` : ""}`);
+        const ficha = fichaLugar(p.nombre, "Punto estático", p.direccion, p.ubicacion!, p.estimado);
+        const mk = new Marker({ element: el }).setLngLat([p.ubicacion!.lng, p.ubicacion!.lat]).setPopup(new Popup({ closeButton: true, offset: 16, className: "mapa-popup", maxWidth: "260px" }).setDOMContent(ficha)).addTo(m);
+        if (p.id === resaltado) mk.togglePopup();
         return mk;
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -637,4 +642,37 @@ export function Mapa({
       )}
     </div>
   );
+}
+
+/** Pictogramas blancos (24×24) para los lugares del mapa: se ven iguales en todos los equipos, a diferencia de los emoji. */
+const svg = (d: string, relleno = false) =>
+  `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" ${relleno ? 'fill="#fff"' : 'fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"'}><path d="${d}"/></svg>`;
+const PICTOGRAMA: Record<string, string> = {
+  // Recinto municipal (GAMA): edificio público con columnas.
+  municipal: svg("M3 9.5 12 4l9 5.5M5 10v8M9.7 10v8M14.3 10v8M19 10v8M3 20h18"),
+  // SAPU, SAR, salud: cruz.
+  salud: svg("M9.5 3.5h5v6h6v5h-6v6h-5v-6h-6v-5h6z", true),
+  // Carabineros / PDI: escudo con estrella.
+  policia: svg("M12 2.8 19.5 6v5.6c0 4.6-3.1 8-7.5 9.8-4.4-1.8-7.5-5.2-7.5-9.8V6zM12 8.2l1.2 2.5 2.7.3-2 1.9.6 2.7-2.5-1.4-2.5 1.4.6-2.7-2-1.9 2.7-.3z", true),
+  // Bomberos: llama.
+  bomberos: svg("M12 2.5c.6 3.2 4.8 5.3 4.8 10.2a4.8 4.8 0 0 1-9.6 0c0-2.4 1.2-3.7 2.4-4.8.1 1.9 1 3 2.2 3.3-.4-3.3-.6-5.8.2-8.7z", true),
+  // Metro: letra M.
+  metro: svg("M5 19V5.5l7 8 7-8V19"),
+  educacion: svg("M2.5 9 12 4.5 21.5 9 12 13.5zM6.5 11v4.5c1.5 1.5 3.4 2.3 5.5 2.3s4-.8 5.5-2.3V11"),
+  seguridad: svg("M12 3 19 6v5.5c0 4.5-3 8-7 9.5-4-1.5-7-5-7-9.5V6z"),
+  // Punto estático: banderín.
+  fijo: svg("M6.5 21V3.5M6.5 4.5h11l-2.6 4 2.6 4h-11"),
+  otro: svg("M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"),
+};
+
+function escapar(t: string) {
+  return t.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+}
+
+/** Ficha que se abre al tocar un lugar: nombre, tipo, dirección y «Cómo llegar» en Google Maps. */
+function fichaLugar(nombre: string, tipo: string, direccion: string | undefined, p: { lat: number; lng: number }, estimado?: boolean, horario?: string) {
+  const d = document.createElement("div");
+  d.className = "mapa-ficha";
+  d.innerHTML = `<span class="mapa-ficha__tipo">${escapar(tipo)}</span><strong>${escapar(nombre)}</strong>${direccion ? `<span>${escapar(direccion)}</span>` : ""}${horario ? `<span>${escapar(horario)}</span>` : ""}${estimado ? '<span class="mapa-ficha__aprox">Ubicación aproximada</span>' : ""}<a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}" target="_blank" rel="noreferrer noopener">Cómo llegar ›</a>`;
+  return d;
 }

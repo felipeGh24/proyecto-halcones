@@ -18,11 +18,11 @@ interface DefGrupo {
 
 export const GRUPOS_FILTRO: DefGrupo[] = [
   { id: "gama", nombre: "Recintos municipales (GAMA)", color: "#0F766E", letra: "G" },
-  { id: "salud", nombre: "SAPU y SAR", color: "#6941C6", letra: "S" },
+  { id: "salud", nombre: "SAPU y SAR", color: "#D92D20", letra: "+" },
   { id: "policia", nombre: "Carabineros", color: "#155B75", letra: "C" },
-  { id: "bomberos", nombre: "Bomberos", color: "#C11574", letra: "B" },
-  { id: "metro", nombre: "Metro Línea 3", color: "#E11D48", letra: "L3" },
-  { id: "fijos", nombre: "Puntos fijos", color: "#7C3AED", letra: "PF" },
+  { id: "bomberos", nombre: "Bomberos", color: "#C2410C", letra: "B" },
+  { id: "metro", nombre: "Metro Línea 3", color: "#E11D48", letra: "M" },
+  { id: "fijos", nombre: "Puntos estáticos", color: "#7C3AED", letra: "PE" },
   { id: "otros", nombre: "Otros puntos cargados", color: "#475467", letra: "•" },
 ];
 

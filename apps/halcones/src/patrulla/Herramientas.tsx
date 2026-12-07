@@ -43,6 +43,11 @@ export function BannerConexion({ conexion, pendientes }: { conexion: boolean; pe
 /* ------------------------------------------------------------------ */
 
 export type PreferenciaNoche = "auto" | "siempre" | "nunca";
+
+/** Noche automática de 20:00 a 07:00. */
+export function temaNocheActivo(pref: PreferenciaNoche, hora = new Date().getHours()) {
+  return pref === "siempre" || (pref === "auto" && (hora >= 20 || hora < 7));
+}
 const CLAVE_NOCHE = "plataforma.modo-noche.v1";
 
 /** Tema oscuro: automático de 20:00 a 07:00, siempre o nunca. */
@@ -59,11 +64,15 @@ export function useModoNoche() {
     const t = window.setInterval(() => setAhora(new Date().getHours()), 60_000);
     return () => window.clearInterval(t);
   }, []);
-  const activo = pref === "siempre" || (pref === "auto" && (ahora >= 20 || ahora < 7));
+  const activo = temaNocheActivo(pref, ahora);
   return {
     pref,
     activo,
     cambiar(p: PreferenciaNoche) {
+      // Transición suave solo durante el cambio.
+      const raiz = document.documentElement;
+      raiz.classList.add("tema-cambiando");
+      window.setTimeout(() => raiz.classList.remove("tema-cambiando"), 350);
       setPref(p);
       try {
         localStorage.setItem(CLAVE_NOCHE, p);

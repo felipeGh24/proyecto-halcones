@@ -22,10 +22,9 @@ export interface PuntoFijo {
   estimado?: boolean;
 }
 
-/** Puntos fijos iniciales entregados por el municipio (26-11-2026). Los sin dirección quedan para marcarlos en el mapa. */
+/** Puntos fijos (estáticos) del municipio. 07-12-2026: son 4; Metro Vivaceta dejó de ser punto estático (sigue en el mapa como estación). */
 const INICIALES: { id: string; nombre: string; direccion: string; ubicarCon?: string; uvAproximada?: number }[] = [
   { id: "pf-metro-conchali", nombre: "Metro Conchalí", direccion: "Av. Independencia con Av. Dorsal" },
-  { id: "pf-metro-vivaceta", nombre: "Metro Vivaceta", direccion: "Av. Independencia con Av. Los Zapadores" },
   { id: "pf-metro-cardenal-caro", nombre: "Metro Cardenal Caro", direccion: "Av. Independencia con Av. Cardenal José María Caro" },
   // Sin dirección exacta todavía: se ubica aproximado (Independencia con Américo Vespucio) hasta confirmarlo.
   { id: "pf-paso-bajo-nivel", nombre: "Paso Bajo Nivel", direccion: "Paso bajo nivel (ubicación por confirmar)", ubicarCon: "Independencia con Americo Vespucio" },
@@ -34,6 +33,8 @@ const INICIALES: { id: string; nombre: string; direccion: string; ubicarCon?: st
 ];
 
 const CLAVE = "plataforma.puntos-fijos.v1";
+/** Puntos que el municipio retiró: se quitan también de las listas ya guardadas en los equipos. */
+const RETIRADOS = new Set(["pf-metro-vivaceta"]);
 
 function ubicar(direccion: string): Punto | null {
   if (!direccion.trim()) return null;
@@ -60,7 +61,7 @@ export function leerPuntosFijos(): PuntoFijo[] {
     const g = JSON.parse(localStorage.getItem(CLAVE) ?? "null") as PuntoFijo[] | null;
     if (Array.isArray(g)) {
       // Los puntos iniciales que quedaron guardados sin ubicación reciben la aproximada (y el nombre actualizado).
-      return g.map((p) => {
+      return g.filter((p) => !RETIRADOS.has(p.id)).map((p) => {
         const i = INICIALES.find((x) => x.id === p.id);
         if (!i || p.ubicacion) return p;
         const n = inicial(i);

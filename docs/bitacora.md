@@ -255,3 +255,11 @@ Revisión de Halcones con las reglas del plugin UI/UX Pro Max (accesibilidad, ta
 - **Botón de pánico: descartado** por decisión del usuario (riesgo de activarlo por error; se usa la radio). Se retiró del código.
 - Escanear patente con la cámara queda pendiente (requiere lector de texto pesado que no funciona sin conexión).
 - Pruebas: 71 unitarias y 27 de pantalla.
+
+## 18 · 07-12-2026 — Lugares para el patrullero, íconos en el mapa y tema claro/oscuro
+
+- **Puntos estáticos: 4** (Metro Conchalí, Metro Cardenal Caro, Paso Bajo Nivel, Pasarela Mall). Metro Vivaceta deja de ser punto estático; sigue en el mapa como estación. Se quita también de las listas guardadas en los equipos.
+- **Pestaña «Lugares» en la app del patrullero:** buscar «13», «gama 13», «G13», Metro, SAPU, etc.; filtros por tipo; las GAMA aparecen siempre como «GAMA N · nombre». Cada lugar tiene «Google Maps» (ruta) y «Waze», con la distancia desde la unidad.
+- **Mapa de la Central:** los letreros grandes se reemplazan por íconos chicos (cruz para SAPU/SAR, escudo para Carabineros, edificio con el número para GAMA, llama para bomberos, M para metro, banderín para puntos estáticos). Al tocar uno se abre la ficha con nombre, tipo, dirección y «Cómo llegar». Ubicación aproximada = anillo ámbar. Se usaron íconos dibujados en vez de emoji para que se vean iguales en todos los computadores.
+- **Tema claro/oscuro:** paleta noche revisada (contraste AA), cambio suave de 300 ms solo al cambiar, sin destello al abrir de noche, mapas oscurecidos de noche, barra inferior con 5 pestañas en una fila y avisos flotantes legibles.
+- Pruebas: 71 unitarias y 28 de pantalla.

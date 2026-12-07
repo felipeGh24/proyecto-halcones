@@ -612,3 +612,85 @@ kbd { font-family: var(--fuente); font-size: 11px; border: 1px solid var(--borde
 .apoyo-central .ui-boton { background: #fff; color: #9a3412; border-color: #fff; font-weight: 700; }
 .apoyo-central .ui-boton:disabled { opacity: .55; }
 .apoyo-central .ui-boton--fantasma { background: transparent; color: #fff; border-color: rgb(255 255 255 / .6); }
+
+/* ===== Pestaña Lugares (GAMA, puntos estáticos y otros) ===== */
+.lugares-p { display: grid; gap: 12px; }
+.lugares-p__buscar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 14px; border-radius: 14px; background: var(--fondo); border: 2px solid var(--borde-fuerte); color: var(--texto-2); }
+.lugares-p__buscar:focus-within { border-color: var(--primario); }
+.lugares-p__buscar input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--texto); font: inherit; font-size: 17px; }
+.lugares-p__filtros { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.lugares-p__filtro { flex: none; min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--borde-fuerte); background: var(--fondo); color: var(--texto); font: inherit; font-size: 14px; cursor: pointer; }
+.lugares-p__filtro[aria-pressed="true"] { background: var(--grafito); border-color: var(--grafito); color: #fff; }
+.lugares-p__lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.lugar-p { display: grid; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--fondo); border: 1px solid var(--borde); border-left: 4px solid var(--acero); }
+.lugar-p--gama { border-left-color: #0f766e; }
+.lugar-p--estatico { border-left-color: #6d28d9; }
+.lugar-p--salud { border-left-color: #b42318; }
+.lugar-p--policia { border-left-color: #027a48; }
+.lugar-p--bomberos { border-left-color: #c2410c; }
+.lugar-p__texto { display: grid; gap: 2px; min-width: 0; }
+.lugar-p__texto strong { font-size: 16px; }
+.lugar-p__tipo { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--texto-3); }
+.lugar-p__aprox { color: #b45309; }
+.lugar-p__ir { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.lugar-p__ir .ui-boton { justify-content: center; min-height: 46px; text-decoration: none; }
+:root[data-tema="noche"] .lugares-p__filtro[aria-pressed="true"] { background: #e6edf3; border-color: #e6edf3; color: #0b0f14; }
+
+/* =====================================================================
+   Tema claro / oscuro (07-12-2026): cambio suave, sin destellos y parejo en todas las pantallas
+   ===================================================================== */
+/* Solo mientras cambia el tema: transición de colores en 300 ms (no afecta los demás movimientos). */
+:root.tema-cambiando, :root.tema-cambiando *, :root.tema-cambiando *::before, :root.tema-cambiando *::after {
+  transition: background-color 300ms ease, color 300ms ease, border-color 300ms ease, fill 300ms ease, box-shadow 300ms ease !important;
+}
+@media (prefers-reduced-motion: reduce) { :root.tema-cambiando * { transition: none !important; } }
+
+/* Barra inferior: 5 pestañas en una fila */
+.patrulla__pestanas { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.patrulla__pestanas button { font-size: 11px; padding: 8px 2px 10px; }
+.patrulla__pestanas button[aria-current="page"] svg { padding: 3px 10px; }
+
+/* Paleta noche: grafito profundo, superficies escalonadas, texto con buen contraste (AA) */
+:root[data-tema="noche"] {
+  --fondo: #141a22;
+  --superficie: #0c1117;
+  --superficie-2: #1d2530;
+  --borde: #273140;
+  --borde-fuerte: #3a4656;
+  --texto: #e8edf2;
+  --texto-2: #b6c0cc;
+  --texto-3: #8e9aa8;
+  --primario: #4c8dff;
+  --primario-hover: #6a9fff;
+  --primario-suave: #13254a;
+  --acero: #8e9aa8;
+}
+:root[data-tema="noche"] body, :root[data-tema="noche"] .patrulla { background: var(--superficie); color: var(--texto); }
+:root[data-tema="noche"] .patrulla__pie, :root[data-tema="noche"] .patrulla__pestanas { background: #0c1117; border-color: var(--borde); }
+:root[data-tema="noche"] .patrulla__pestanas button { color: var(--texto-3); }
+:root[data-tema="noche"] .patrulla__pestanas button[aria-current="page"] { color: #9cc0ff; }
+:root[data-tema="noche"] .patrulla__pestanas button[aria-current="page"] svg { background: var(--primario-suave); }
+:root[data-tema="noche"] .patrulla__bienvenida { background: linear-gradient(135deg, #172031, #121a26); border-color: var(--borde); }
+:root[data-tema="noche"] .patrulla__bienvenida strong { color: var(--texto); }
+:root[data-tema="noche"] .ui-boton--primario:disabled, :root[data-tema="noche"] .ui-boton--primario[aria-disabled="true"] { background: #23324c; border-color: #23324c; color: #8fa3c4; }
+:root[data-tema="noche"] .ui-boton--fantasma { color: var(--texto-2); }
+:root[data-tema="noche"] .ui-insignia--neutro { background: var(--superficie-2); color: var(--texto-2); }
+:root[data-tema="noche"] .ui-campo__ayuda { color: var(--texto-3); }
+:root[data-tema="noche"] .estado-unidad, :root[data-tema="noche"] .accion, :root[data-tema="noche"] .resumen-turno, :root[data-tema="noche"] .avisos-recientes, :root[data-tema="noche"] .lugar-p, :root[data-tema="noche"] .lugares-p__buscar, :root[data-tema="noche"] .lugares-p__filtro, :root[data-tema="noche"] .rapido__tipo, :root[data-tema="noche"] .dictar__boton, :root[data-tema="noche"] .chat__frase { background: var(--fondo); color: var(--texto); border-color: var(--borde); }
+:root[data-tema="noche"] .accion--principal { background: #2f6fe4; border-color: #2f6fe4; color: #fff; }
+:root[data-tema="noche"] .chat__msg { background: var(--superficie-2); }
+:root[data-tema="noche"] .chat__msg--mio { background: #2f6fe4; }
+:root[data-tema="noche"] .ui-aviso { background: #e8edf2; color: #0c1117; }
+:root[data-tema="noche"] .ui-aviso svg { color: #0c1117; }
+:root[data-tema="noche"] .alerta, :root[data-tema="noche"] .alerta__pie { background: var(--fondo); }
+:root[data-tema="noche"] .alerta__clave { background: #e8edf2; color: #0c1117; }
+:root[data-tema="noche"] .alerta__distancia { background: #3b2a06; color: #fde68a; }
+:root[data-tema="noche"] .gps-paso--activa { background: #0f2a1a; border-color: #166534; }
+:root[data-tema="noche"] .gps-paso--denegada { background: #2a2006; border-color: #78350f; }
+:root[data-tema="noche"] .instalar--ok { border-color: #166534; }
+:root[data-tema="noche"] .ui-vacio__icono, :root[data-tema="noche"] .ui-vacio svg { color: var(--texto-3); }
+:root[data-tema="noche"] .visor { background: #000; }
+/* Mapas de noche: se oscurecen las calles sin tocar los marcadores */
+:root[data-tema="noche"] .maplibregl-canvas { filter: invert(0.92) hue-rotate(180deg) brightness(0.95) contrast(0.9); }
+:root[data-tema="noche"] .maplibregl-ctrl-group { background: var(--fondo); }
+:root[data-tema="noche"] .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1); }

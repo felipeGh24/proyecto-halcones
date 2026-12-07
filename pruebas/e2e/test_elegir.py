@@ -59,8 +59,9 @@ def test_cerrar_sesion_y_entrar_con_otro_rol(pagina):
     # Los cinco puntos estáticos aparecen para elegir.
     p.click("text=Punto estático")
     opciones = p.locator("#lugar option").all_text_contents()
-    for nombre in ["Metro Conchalí", "Metro Vivaceta", "Metro Cardenal Caro", "Paso Bajo Nivel", "Pasarela Mall"]:
+    for nombre in ["Metro Conchalí", "Metro Cardenal Caro", "Paso Bajo Nivel", "Pasarela Mall"]:
         assert any(nombre in o for o in opciones), f"Falta el punto estático {nombre}"
+    assert not any("Metro Vivaceta" in o for o in opciones)
 
 
 def test_supervisor_cambia_de_modo(pagina):

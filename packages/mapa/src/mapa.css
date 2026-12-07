@@ -94,3 +94,25 @@
 /* ---------- Google Maps (crear procedimiento) ---------- */
 .mapa-google { position: relative; width: 100%; height: 100%; min-height: 200px; background: var(--superficie); }
 .mapa-google__lienzo { position: absolute; inset: 0; }
+
+/* ===== Íconos de lugares (07-12-2026): chicos, sin letreros; al tocarlos se abre la ficha ===== */
+.mapa-icono { position: relative; width: 28px; height: 28px; padding: 0; border-radius: 50%; display: grid; place-items: center; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(16, 24, 40, .35); cursor: pointer; background: #475467; }
+.mapa-icono b { color: #fff; font: 700 12px var(--fuente); }
+.mapa-icono i { position: absolute; right: -7px; top: -7px; min-width: 16px; height: 16px; padding: 0 3px; border-radius: 8px; background: #fff; color: #0f766e; font: 700 9.5px/16px var(--fuente); font-style: normal; text-align: center; box-shadow: 0 1px 2px rgba(16, 24, 40, .3); }
+.mapa-icono:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
+.mapa-icono--municipal { background: #0f766e; border-radius: 8px; }
+.mapa-icono--salud { background: #d92d20; }
+.mapa-icono--policia { background: #155b75; }
+.mapa-icono--bomberos { background: #c2410c; }
+.mapa-icono--metro { background: #e11d48; }
+.mapa-icono--educacion { background: #3538cd; }
+.mapa-icono--seguridad { background: #1d4ed8; }
+.mapa-icono--fijo { background: #7c3aed; border-radius: 8px 8px 8px 2px; }
+.mapa-icono--estimado { box-shadow: 0 0 0 2px #f59e0b, 0 1px 4px rgba(16, 24, 40, .35); }
+.mapa-icono--resaltado { transform: scale(1.3); box-shadow: 0 0 0 4px rgba(29, 78, 216, .35), 0 2px 8px rgba(16, 24, 40, .35); z-index: 3; }
+.mapa-ficha { display: grid; gap: 3px; font: 13px/1.35 var(--fuente); color: #161b22; }
+.mapa-ficha__tipo { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #667085; }
+.mapa-ficha strong { font-size: 14px; }
+.mapa-ficha__aprox { color: #b45309; }
+.mapa-ficha a { margin-top: 4px; font-weight: 700; color: #1d4ed8; text-decoration: none; }
+.mapa-popup .maplibregl-popup-content { padding: 10px 26px 10px 12px; border-radius: 10px; }
