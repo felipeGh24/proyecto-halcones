@@ -16,9 +16,16 @@ export const ROLES: Record<Rol, { etiqueta: string; descripcion: string }> = {
   analista: { etiqueta: "Analista", descripcion: "Análisis de eventos: indicadores e informes, sin datos personales" },
 };
 
+/**
+ * Separación de roles (definida por la Dirección, 07-12-2026):
+ * - Patrullero: solo la app del patrullero.
+ * - Central (operador y supervisor de turno): Central de Operaciones y Mapa en vivo.
+ * - Jefatura: los tres sistemas (Central, Mapa en vivo y Análisis).
+ * - Analista: solo Análisis de eventos.
+ * - Administrador: todo (configuración).
+ */
 export const ACCESO: Record<Sistema, Rol[]> = {
   halcones: ["administrador", "jefatura", "supervisor", "operador", "patrullero"],
-  // Mapa en vivo (Georreferenciado): centralistas (operador y supervisor de Central) y jefatura.
   georreferenciado: ["administrador", "jefatura", "supervisor", "operador"],
   analisis: ["administrador", "jefatura", "analista"],
 };
@@ -36,18 +43,17 @@ const PERMISOS: Record<Rol, Accion[]> = {
   administrador: ["crear_procedimiento", "despachar", "cancelar_procedimiento", "cambiar_estado", "exportar", "configurar", "ver_datos_personales"],
   jefatura: ["exportar", "ver_datos_personales"],
   supervisor: ["crear_procedimiento", "despachar", "cancelar_procedimiento", "cambiar_estado", "exportar", "ver_datos_personales"],
-  operador: ["crear_procedimiento", "despachar", "cambiar_estado", "ver_datos_personales"],
+  operador: ["crear_procedimiento", "despachar", "cancelar_procedimiento", "cambiar_estado", "ver_datos_personales"],
   patrullero: ["cambiar_estado"],
   analista: ["exportar"],
 };
 
 /**
- * Acceso total de la demostración: mientras la plataforma está a prueba, cualquier cuenta entra a los tres
- * sistemas, a todas las pantallas y puede hacer todas las acciones, para probarlo todo sin cambiar de usuario.
- * El rol solo decide a qué pantalla se llega primero. Al conectar la base real se desactiva y mandan
- * ACCESO y PERMISOS (y la RLS de la base, que es la que de verdad protege los datos).
+ * Acceso total (desactivado): antes la demo dejaba a cualquier cuenta entrar a todo. Desde el 07-12-2026 los
+ * roles se separan también en la demo y mandan ACCESO, ROLES_MODO y PERMISOS. Para probar todo con una sola
+ * cuenta está «admin@demo.cl». Se deja la opción solo para pruebas.
  */
-let accesoTotal = true;
+let accesoTotal = false;
 export const accesoTotalActivo = () => accesoTotal;
 /** Solo para pruebas y para el modo producción. */
 export function configurarAccesoTotal(activo: boolean) {
@@ -58,7 +64,7 @@ export function configurarAccesoTotal(activo: boolean) {
 export type ModoHalcones = "central" | "patrulla";
 export const ROLES_MODO: Record<ModoHalcones, readonly Rol[]> = {
   central: ["administrador", "jefatura", "supervisor", "operador"],
-  patrulla: ["administrador", "supervisor", "patrullero"],
+  patrulla: ["administrador", "patrullero"],
 };
 export function puedeIniciarComo(rol: Rol, modo: ModoHalcones): boolean {
   return ROLES_MODO[modo].includes(rol);
@@ -75,6 +81,16 @@ export function tieneAcceso(rol: Rol, sistema: Sistema): boolean {
 /** ¿Puede este rol abrir una pantalla restringida a ciertos roles? */
 export function permiteRoles(rol: Rol, roles?: readonly Rol[]): boolean {
   return accesoTotal || !roles || roles.includes(rol);
+}
+
+/** Módulos a los que entra un rol, en palabras (para el ingreso y la ayuda). */
+export function modulosDe(rol: Rol): string[] {
+  const m: string[] = [];
+  if (puedeIniciarComo(rol, "central")) m.push("Central");
+  if (puedeIniciarComo(rol, "patrulla")) m.push("App patrullero");
+  if (tieneAcceso(rol, "georreferenciado")) m.push("Mapa en vivo");
+  if (tieneAcceso(rol, "analisis")) m.push("Análisis");
+  return m;
 }
 
 /** Nombre de la plataforma unificada: un solo ingreso y módulos según el rol. */
@@ -101,6 +117,7 @@ export const USUARIOS_DEMO: Usuario[] = [
   { id: "u-super", nombre: "Supervisor Demo", correo: "supervisor@demo.cl", rol: "supervisor" },
   { id: "u-oper", nombre: "Operador Demo", correo: "operador@demo.cl", rol: "operador" },
   { id: "u-patr", nombre: "Patrullero Demo", correo: "patrullero@demo.cl", rol: "patrullero", movilId: "MOVIL-03" },
+  { id: "u-patr2", nombre: "Patrullera Dos Demo", correo: "patrullero2@demo.cl", rol: "patrullero" },
   { id: "u-anal", nombre: "Analista Demo", correo: "analista@demo.cl", rol: "analista" },
 ];
 

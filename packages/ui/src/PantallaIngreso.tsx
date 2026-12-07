@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { CONTRASENA_DEMO, iniciarSesion, PLATAFORMA, ROLES, SISTEMAS, tieneAcceso, USUARIOS_DEMO, type Sesion } from "@plataforma/datos";
+import { CONTRASENA_DEMO, iniciarSesion, modulosDe, PLATAFORMA, ROLES, SISTEMAS, tieneAlgunAcceso, USUARIOS_DEMO, type Sesion } from "@plataforma/datos";
 import { urlRuta } from "./Marco";
 import { Boton, Campo, Insignia } from "./componentes";
 import { EmblemaHalcon, IlustracionCentralPatrulla } from "./Ilustraciones";
@@ -172,19 +172,20 @@ export function PantallaIngreso({ puntos, destino }: { puntos: string[]; destino
           <div>
             <strong style={{ fontSize: 13 }}>Modo demostración</strong>
             <p className="pequeno texto-2">
-              No es un acceso real: los datos son ficticios y se guardan solo en este navegador. Cualquier cuenta entra a todos los módulos y pantallas; el rol solo define dónde llegas primero. Contraseña <code>{CONTRASENA_DEMO}</code>.
+              No es un acceso real: los datos son ficticios y se guardan solo en este navegador. Cada cuenta entra solo a los módulos de su rol (con «Administrador» se ve todo). Contraseña <code>{CONTRASENA_DEMO}</code>.
             </p>
           </div>
           <div className="ui-demo__cuentas">
             {USUARIOS_DEMO.map((u) => {
-              const permitido = tieneAcceso(u.rol, sistema);
+              const permitido = tieneAlgunAcceso(u.rol);
+              const modulos = modulosDe(u.rol).join(" · ");
               return (
                 <button
                   key={u.id}
                   type="button"
                   className="ui-demo__cuenta"
                   disabled={!permitido}
-                  title={permitido ? `Completar con ${u.correo}` : `${ROLES[u.rol].etiqueta} no tiene acceso a ${info.nombre}`}
+                  title={permitido ? `Completar con ${u.correo} · entra a: ${modulos}` : `${ROLES[u.rol].etiqueta} no tiene acceso a la plataforma`}
                   onClick={() => {
                     setCorreo(u.correo);
                     setContrasena(CONTRASENA_DEMO);
@@ -193,6 +194,7 @@ export function PantallaIngreso({ puntos, destino }: { puntos: string[]; destino
                 >
                   <strong>{ROLES[u.rol].etiqueta}</strong>
                   <span>{u.correo}</span>
+                  <span className="ui-demo__modulos">{modulos}</span>
                 </button>
               );
             })}

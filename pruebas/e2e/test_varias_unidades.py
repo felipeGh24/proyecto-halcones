@@ -11,8 +11,8 @@ def test_despacho_a_varias_unidades_y_avisos(pagina):
     p.fill("#km", "1000")
     p.click("text=Iniciar turno >> nth=-1")
     p.wait_for_timeout(600)
-    # Unidad 2: punto fijo (en la demo cualquier cuenta puede abrir la app del patrullero).
-    pagina.entrar("analista@demo.cl")
+    # Unidad 2: punto fijo, con otra cuenta de patrullero.
+    pagina.entrar("patrullero2@demo.cl")
     pagina.ir("/halcones/patrulla", 800)
     p.fill("#nombre", "Patrullera Punto Fijo")
     p.click("text=Punto estático")
@@ -52,7 +52,7 @@ def test_despacho_a_varias_unidades_y_avisos(pagina):
 
     # Punto fijo: aviso de apoyo, avanza y termina su apoyo.
     p.set_viewport_size({"width": 390, "height": 844})
-    pagina.entrar("analista@demo.cl")
+    pagina.entrar("patrullero2@demo.cl")
     pagina.ir("/halcones/patrulla", 800)
     assert "Te enviaron de apoyo" in pagina.texto(), pagina.texto()[:600]
     assert "Móvil 03" in pagina.texto()

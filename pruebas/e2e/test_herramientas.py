@@ -21,8 +21,8 @@ def _central(pagina, nombre):
 
 def test_pedir_apoyo_y_la_central_manda_las_2_mas_cercanas(pagina):
     p = pagina.page
-    # Dos unidades más en turno (supervisor y administrador pueden salir a patrullar).
-    for correo, movil in (("supervisor@demo.cl", "MOVIL-03"), ("admin@demo.cl", "MOVIL-04")):
+    # Dos unidades más en turno (otra cuenta de patrullero y el administrador, que puede todo).
+    for correo, movil in (("patrullero2@demo.cl", "MOVIL-03"), ("admin@demo.cl", "MOVIL-04")):
         p.set_viewport_size({"width": 390, "height": 844})
         pagina.entrar(correo)
         pagina.ir("/halcones/patrulla", 800)
@@ -46,7 +46,7 @@ def test_pedir_apoyo_y_la_central_manda_las_2_mas_cercanas(pagina):
 
     # A una de las unidades enviadas le suena la alerta.
     p.set_viewport_size({"width": 390, "height": 844})
-    pagina.entrar("supervisor@demo.cl")
+    pagina.entrar("patrullero2@demo.cl")
     pagina.ir("/halcones/patrulla", 900)
     assert p.locator(".alerta").count() == 1
     pagina.sin_errores()

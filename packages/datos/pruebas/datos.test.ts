@@ -149,47 +149,52 @@ describe("planilla de puntos de interés", () => {
   });
 });
 
-import { ACCESO, configurarAccesoTotal, permiteRoles, puede, tieneAcceso, USUARIOS_DEMO as CUENTAS, iniciarSesion } from "../src/auth";
+import { ACCESO, configurarAccesoTotal, modulosDe, permiteRoles, puede, puedeIniciarComo, tieneAcceso, USUARIOS_DEMO as CUENTAS, iniciarSesion } from "../src/auth";
 import type { Sistema } from "../src/tipos";
 
-describe("acceso", () => {
+describe("acceso: roles separados (también en la demo)", () => {
   const sistemas = Object.keys(ACCESO) as Sistema[];
-  afterEach(() => configurarAccesoTotal(true));
+  afterEach(() => configurarAccesoTotal(false));
 
-  it("en la demo todas las cuentas entran a todos los sistemas, pantallas y acciones", () => {
-    configurarAccesoTotal(true);
-    for (const u of CUENTAS) {
-      for (const s of sistemas) expect(tieneAcceso(u.rol, s)).toBe(true);
-      expect(permiteRoles(u.rol, ["administrador"])).toBe(true);
-      expect(puede(u.rol, "despachar")).toBe(true);
-    }
+  it("cada rol entra solo a sus módulos", () => {
+    // Patrullero: solo la app del patrullero.
+    expect(modulosDe("patrullero")).toEqual(["App patrullero"]);
+    // Central (operador y supervisor): Central y Mapa en vivo.
+    expect(modulosDe("operador")).toEqual(["Central", "Mapa en vivo"]);
+    expect(modulosDe("supervisor")).toEqual(["Central", "Mapa en vivo"]);
+    // Jefatura: los tres sistemas.
+    expect(modulosDe("jefatura")).toEqual(["Central", "Mapa en vivo", "Análisis"]);
+    // Analista: solo Análisis.
+    expect(modulosDe("analista")).toEqual(["Análisis"]);
+    // Administrador: todo.
+    expect(modulosDe("administrador")).toEqual(["Central", "App patrullero", "Mapa en vivo", "Análisis"]);
+    expect(tieneAcceso("patrullero", "georreferenciado")).toBe(false);
+    expect(tieneAcceso("analista", "halcones")).toBe(false);
+    expect(puedeIniciarComo("supervisor", "patrulla")).toBe(false);
+    expect(puedeIniciarComo("jefatura", "patrulla")).toBe(false);
   });
 
-  it("el patrullero puede iniciar sesión en los tres sistemas de la demo", async () => {
+  it("las acciones dependen del rol", () => {
+    expect(puede("patrullero", "despachar")).toBe(false);
+    expect(puede("operador", "despachar")).toBe(true);
+    expect(puede("jefatura", "despachar")).toBe(false);
+    expect(puede("analista", "ver_datos_personales")).toBe(false);
+    expect(permiteRoles("patrullero", ["operador"])).toBe(false);
+    expect(permiteRoles("patrullero", undefined)).toBe(true);
+  });
+
+  it("todas las cuentas de ejemplo pueden ingresar (a sus módulos)", async () => {
     const mem = new Map<string, string>();
     (globalThis as { localStorage?: unknown }).localStorage ??= { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => mem.set(k, v), removeItem: (k: string) => mem.delete(k) };
-    for (const s of sistemas) {
-      const r = await iniciarSesion("patrullero@demo.cl", "demo2026", s);
+    for (const u of CUENTAS) {
+      const r = await iniciarSesion(u.correo, "demo2026", sistemas[0]);
       expect(r.ok).toBe(true);
     }
   });
 
-  it("en producción manda el rol", () => {
-    configurarAccesoTotal(false);
-    expect(tieneAcceso("patrullero", "analisis")).toBe(false);
-    expect(tieneAcceso("analista", "analisis")).toBe(true);
-    // Análisis de eventos: solo analistas y jefatura (y administración).
-    expect(tieneAcceso("jefatura", "analisis")).toBe(true);
-    expect(tieneAcceso("supervisor", "analisis")).toBe(false);
-    expect(tieneAcceso("operador", "analisis")).toBe(false);
-    // Mapa en vivo: centralistas y jefatura; no analistas ni patrulleros.
-    expect(tieneAcceso("operador", "georreferenciado")).toBe(true);
-    expect(tieneAcceso("jefatura", "georreferenciado")).toBe(true);
-    expect(tieneAcceso("analista", "georreferenciado")).toBe(false);
-    expect(tieneAcceso("patrullero", "georreferenciado")).toBe(false);
-    expect(puede("patrullero", "despachar")).toBe(false);
-    expect(permiteRoles("patrullero", ["operador"])).toBe(false);
-    expect(permiteRoles("patrullero", undefined)).toBe(true);
+  it("la opción de acceso total (solo pruebas) abre todo", () => {
+    configurarAccesoTotal(true);
+    for (const u of CUENTAS) for (const s of sistemas) expect(tieneAcceso(u.rol, s)).toBe(true);
   });
 });
 

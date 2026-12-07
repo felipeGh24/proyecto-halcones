@@ -1,41 +1,54 @@
-"""Regla de la demo: cualquier cuenta entra a los tres sistemas y a todas las pantallas, sin «Sin acceso»."""
+"""Roles separados (también en la demo): cada cuenta entra solo a los módulos de su rol."""
 import pytest
-from conftest import USUARIOS
 
 PANTALLAS = [
-    ("/halcones/central", "Central de Operaciones"),
-    ("/halcones/central/procedimientos", "Procedimientos"),
-    ("/halcones/central/moviles", "Móviles"),
-    ("/halcones/central/reportes", "Reportes de terreno"),
-    ("/halcones/central/bitacora", "Bitácora"),
-    ("/halcones/central/turnos", "Turnos de la Central"),
-    ("/halcones/central/claves", "Claves"),
-    ("/halcones/central/ajustes", "Ajustes de la demo"),
-    ("/halcones/patrulla", "Inicio de turno"),
-    ("/georreferenciado/mapa", "Mapa en vivo"),
-    ("/georreferenciado/historico", "Histórico"),
-    ("/georreferenciado/muro", ""),
-    ("/analisis/panel", "Panel de jefatura"),
-    ("/analisis/patrones", "Patrones"),
-    ("/analisis/terreno", "Trabajo en terreno"),
-    ("/analisis/informes", "Informes"),
+    ("central", "/halcones/central", "Central de Operaciones"),
+    ("central", "/halcones/central/procedimientos", "Procedimientos"),
+    ("central", "/halcones/central/moviles", "Móviles"),
+    ("central", "/halcones/central/reportes", "Reportes de terreno"),
+    ("central", "/halcones/central/bitacora", "Bitácora"),
+    ("central", "/halcones/central/turnos", "Turnos de la Central"),
+    ("central", "/halcones/central/claves", "Claves"),
+    ("patrulla", "/halcones/patrulla", "Inicio de turno"),
+    ("mapa", "/georreferenciado/mapa", "Mapa en vivo"),
+    ("mapa", "/georreferenciado/historico", "Histórico"),
+    ("analisis", "/analisis/panel", "Panel de jefatura"),
+    ("analisis", "/analisis/patrones", "Patrones"),
+    ("analisis", "/analisis/flota", "Flota"),
+    ("analisis", "/analisis/informes", "Informes"),
 ]
 
+# Patrullero: solo su app · Central: Central y Mapa · Jefatura: los tres sistemas · Analista: Análisis.
+MODULOS = {
+    "admin@demo.cl": {"central", "patrulla", "mapa", "analisis"},
+    "jefatura@demo.cl": {"central", "mapa", "analisis"},
+    "supervisor@demo.cl": {"central", "mapa"},
+    "operador@demo.cl": {"central", "mapa"},
+    "patrullero@demo.cl": {"patrulla"},
+    "analista@demo.cl": {"analisis"},
+}
 
-@pytest.mark.parametrize("correo", USUARIOS)
-def test_cada_cuenta_entra_a_todo(pagina, correo):
-    for sistema in ("halcones", "georreferenciado", "analisis"):
-        pagina.entrar(correo, sistema)
-        assert "/ingreso" not in pagina.page.url, f"{correo} no pudo entrar a {sistema}: {pagina.texto()[:300]}"
-    for ruta, titulo in PANTALLAS:
+
+@pytest.mark.parametrize("correo", list(MODULOS))
+def test_cada_rol_entra_solo_a_sus_modulos(pagina, correo):
+    pagina.entrar(correo)
+    assert "/ingreso" not in pagina.page.url, f"{correo} no pudo ingresar"
+    permitidos = MODULOS[correo]
+    # Lo que ofrece la pantalla de elegir módulo.
+    pagina.ir("/halcones/elegir", 900)
+    for modo in ("central", "patrulla", "mapa", "analisis"):
+        bloqueada = pagina.page.locator(f".elegir__opcion--bloqueada[data-modo={modo}]").count() == 1
+        assert bloqueada == (modo not in permitidos), f"{correo}: {modo} {'bloqueado' if bloqueada else 'abierto'}"
+    for modulo, ruta, titulo in PANTALLAS:
         pagina.ir(ruta, 900)
-        if ruta.startswith("/halcones/central"):
+        if ruta.startswith("/halcones/central") and modulo in permitidos:
             pagina.abrir_turno_central(halcon="9")
         texto = pagina.texto()
-        assert "Sin acceso" not in texto, f"{correo} vio «Sin acceso» en {ruta}"
-        assert "/ingreso" not in pagina.page.url, f"{correo} fue enviado al ingreso desde {ruta}"
-        if titulo:
+        if modulo in permitidos:
+            assert "Sin acceso" not in texto, f"{correo} vio «Sin acceso» en {ruta}"
             assert titulo in texto, f"{ruta}: no aparece «{titulo}» para {correo}"
+        else:
+            assert "Sin acceso" in texto or "/sin-acceso" in pagina.page.url, f"{correo} pudo abrir {ruta}"
     pagina.sin_errores()
 
 

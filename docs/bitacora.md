@@ -298,3 +298,11 @@ Revisión de Halcones con las reglas del plugin UI/UX Pro Max (accesibilidad, ta
 - **App del patrullero:** recuerda el último turno de la persona en ese celular (modalidad, móvil, halcón, acompañante o lugar) y muestra el **último kilometraje** registrado del móvil, con aviso si el ingresado es menor o salta más de 2.000 km.
 - **Interconexión:** cada procedimiento tiene enlaces «Abrir en la Central», «Ver en Mapa en vivo» y «Ficha en Análisis» (según el rol). Los enlaces abren directo ese procedimiento (`?proc=` / `?folio=`).
 - **Documento de arquitectura** para TI y jefatura (Docs): módulos, flujo de un procedimiento, capas técnicas, seguridad y datos personales, paso a producción y decisiones pendientes.
+
+## 24 · Roles separados, también en la demo (07-12-2026)
+
+- Definido por la Dirección: **Patrullero** → solo app del patrullero · **Central** (operador y supervisor de turno) → Central y Mapa en vivo · **Jefatura** → los tres sistemas (Central, Mapa en vivo, Análisis) · **Analista** → solo Análisis · **Administrador** → todo.
+- Se desactivó el «acceso total» de la demo: ahora la demo aplica los roles igual que producción (ACCESO, ROLES_MODO y PERMISOS). Para probar todo con una cuenta está admin@demo.cl.
+- El supervisor ya no puede iniciar como patrullero. El operador ahora puede cancelar procedimientos (falsas alarmas o duplicados; queda en la auditoría). La jefatura ve la Central pero no despacha.
+- Nueva cuenta de ejemplo `patrullero2@demo.cl` para probar dos patrulleros. En el ingreso, cada cuenta de ejemplo muestra a qué módulos entra.
+- Pruebas: matriz de acceso por rol (módulos abiertos y bloqueados en la pantalla de elegir y en cada ruta).

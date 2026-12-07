@@ -16,6 +16,7 @@ from geocodificador_simulado import manejar_sync
 URL = os.environ.get("PLATAFORMA_URL", "http://localhost:4173").rstrip("/")
 CONTRASENA = "demo2026"
 USUARIOS = ["admin@demo.cl", "jefatura@demo.cl", "supervisor@demo.cl", "operador@demo.cl", "patrullero@demo.cl", "analista@demo.cl"]
+PATRULLERO_2 = "patrullero2@demo.cl"
 
 
 @pytest.fixture(scope="session")
@@ -56,13 +57,17 @@ class Pagina:
         self.page.wait_for_timeout(1500)
         if self.page.locator(".elegir").count():
             if sistema == "analisis":
-                modo = "analisis"
+                preferidos = ["analisis"]
             elif sistema == "georreferenciado":
-                modo = "mapa"
+                preferidos = ["mapa"]
             else:
-                modo = "patrulla" if correo.startswith(("patrullero", "analista")) else "central"
-            self.page.click(f".elegir__opcion[data-modo={modo}]")
-            self.page.wait_for_timeout(1200 if modo in ("analisis", "mapa") else 800)
+                preferidos = ["central", "patrulla", "analisis", "mapa"]
+            for modo in preferidos:
+                opcion = self.page.locator(f".elegir__opcion[data-modo={modo}]:not(.elegir__opcion--bloqueada)")
+                if opcion.count():
+                    opcion.click()
+                    self.page.wait_for_timeout(1200 if modo in ("analisis", "mapa") else 800)
+                    break
 
     def abrir_turno_central(self, nombre="Operador de Prueba", halcon="3"):
         if self.page.locator("text=Inicio de turno en la Central").count():

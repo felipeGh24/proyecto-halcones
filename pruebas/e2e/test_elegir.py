@@ -64,10 +64,11 @@ def test_cerrar_sesion_y_entrar_con_otro_rol(pagina):
     assert not any("Metro Vivaceta" in o for o in opciones)
 
 
-def test_supervisor_cambia_de_modo(pagina):
+def test_administrador_cambia_de_modo(pagina):
+    """Solo el administrador puede ser Central y patrullero (los demás roles están separados)."""
     p = pagina.page
     p.set_viewport_size({"width": 1440, "height": 900})
-    _ingresar(pagina, "supervisor@demo.cl")
+    _ingresar(pagina, "admin@demo.cl")
     p.click(".elegir__opcion[data-modo=central]")
     p.wait_for_timeout(1000)
     pagina.abrir_turno_central("Supervisora Dos", "2")
