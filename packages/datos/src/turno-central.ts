@@ -67,4 +67,5 @@ export const TEXTO_ACCION: Record<RegistroAccion["accion"], string> = {
   reporte_leido: "Leyó reporte",
   turno_central: "Turno de Central",
   datos_demo: "Datos de la demo",
+  descarga: "Descargó ficha",
 };

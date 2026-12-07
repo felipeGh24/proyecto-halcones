@@ -2,7 +2,18 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from "re
 import { filtrar, TURNOS, UNIDADES_VECINALES, useDatos, type Filtros, type Procedimiento, type Semaforo, type Turno } from "@plataforma/datos";
 import { Segmentos } from "@plataforma/ui";
 
-export type Periodo = 7 | 30 | 90;
+/** Periodos de informe: días hacia atrás desde ahora. */
+export type Periodo = 1 | 7 | 30 | 90 | 182 | 365;
+export const PERIODOS: { valor: Periodo; texto: string; nombre: string }[] = [
+  { valor: 1, texto: "Diario", nombre: "Últimas 24 horas" },
+  { valor: 7, texto: "Semanal", nombre: "Últimos 7 días" },
+  { valor: 30, texto: "Mensual", nombre: "Últimos 30 días" },
+  { valor: 90, texto: "Trimestral", nombre: "Últimos 3 meses" },
+  { valor: 182, texto: "Semestral", nombre: "Últimos 6 meses" },
+  { valor: 365, texto: "Anual", nombre: "Último año" },
+];
+/** «Últimos 30 días», «Último año»… para subtítulos e informes. */
+export const nombrePeriodo = (p: Periodo) => PERIODOS.find((x) => x.valor === p)?.nombre ?? `Últimos ${p} días`;
 
 interface Estado {
   periodo: Periodo;
@@ -57,11 +68,7 @@ export function BarraFiltros() {
           etiqueta="Periodo"
           valor={String(estado.periodo)}
           onCambio={(v) => cambiar({ periodo: Number(v) as Periodo })}
-          opciones={[
-            { valor: "7", texto: "7 días" },
-            { valor: "30", texto: "30 días" },
-            { valor: "90", texto: "90 días" },
-          ]}
+          opciones={PERIODOS.map((p) => ({ valor: String(p.valor), texto: p.texto }))}
         />
       </div>
       <div className="filtros__grupo">

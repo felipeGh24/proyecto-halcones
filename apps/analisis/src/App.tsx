@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { Avisos, Cargando, PantallaIngreso, PantallaSinAcceso, ProveedorSesion, RutaProtegida } from "@plataforma/ui";
 import { ProveedorFiltros } from "./filtros";
+import { Buscar } from "./Buscar";
 import { Informes } from "./Informes";
 import { Panel } from "./Panel";
 const Patrones = lazy(async () => ({ default: (await import("./Patrones")).Patrones }));
@@ -37,6 +38,7 @@ export function App() {
                   <Route path="/panel" element={<Panel />} />
                   <Route path="/patrones" element={<Suspense fallback={<Cargando texto="Cargando el mapa…" />}><Patrones /></Suspense>} />
                   <Route path="/terreno" element={<Terreno />} />
+                  <Route path="/buscar" element={<Buscar />} />
                   <Route path="/informes" element={<Informes />} />
                   <Route path="*" element={<Navigate to="/panel" replace />} />
                 </Routes>

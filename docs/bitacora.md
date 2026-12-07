@@ -268,3 +268,10 @@ Revisión de Halcones con las reglas del plugin UI/UX Pro Max (accesibilidad, ta
 
 - A pedido del usuario, los marcadores del mapa (Central y Georreferenciado) pasan a ser un círculo blanco pequeño con emoji: 🏛️ GAMA (con su número en un globito verde), 🏥 SAPU/SAR, 🚓 Carabineros, 🚒 Bomberos, 🚇 Metro, 📍 punto estático. Ya no se muestra el nombre sobre el mapa: al tocar el ícono aparece la ficha con nombre, dirección y «Cómo llegar».
 - Los mismos emoji se usan en el panel de filtros y en las listas de Lugares y Puntos propios. Las capas importadas desde KML siguen con su letra de color.
+
+## 20 · Análisis de eventos para jefatura (07-12-2026)
+
+- **Acceso:** Análisis de eventos queda para analistas y jefatura (y administración). Supervisores y operadores ya no entran (rige al conectar la base; en la demo todas las cuentas ven todo).
+- **Periodos de informe:** Diario, Semanal, Mensual, Trimestral, Semestral y Anual, comparados siempre con el periodo anterior. Aplican a Panel, Patrones, Terreno e Informes.
+- **Buscar procedimiento:** por folio, número o nombre de clave, sector, unidad, y (jefatura) dirección o patrullero, con rango de fechas. La ficha muestra datos, tiempos, relato, unidades, bitácora y mensajes con la Central.
+- **Descargar PDF:** la ficha se imprime sola con encabezado municipal, marca «documento de demostración» en la demo y pie con quién la descargó. Cada descarga queda en la auditoría. El analista la ve y descarga sin datos personales.

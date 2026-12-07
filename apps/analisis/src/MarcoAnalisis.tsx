@@ -10,6 +10,7 @@ export function MarcoAnalisis({ titulo, subtitulo, children }: { titulo: string;
         { a: "/panel", texto: "Panel de jefatura", icono: "grafico" },
         { a: "/patrones", texto: "Patrones e inteligencia", icono: "capas" },
         { a: "/terreno", texto: "Trabajo en terreno", icono: "navegar" },
+        { a: "/buscar", texto: "Buscar procedimiento", icono: "buscar" },
         { a: "/informes", texto: "Informes", icono: "documento" },
       ]}
     >

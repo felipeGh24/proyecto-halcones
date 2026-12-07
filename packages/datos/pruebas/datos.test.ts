@@ -178,6 +178,10 @@ describe("acceso", () => {
     configurarAccesoTotal(false);
     expect(tieneAcceso("patrullero", "analisis")).toBe(false);
     expect(tieneAcceso("analista", "analisis")).toBe(true);
+    // Análisis de eventos: solo analistas y jefatura (y administración).
+    expect(tieneAcceso("jefatura", "analisis")).toBe(true);
+    expect(tieneAcceso("supervisor", "analisis")).toBe(false);
+    expect(tieneAcceso("operador", "analisis")).toBe(false);
     expect(puede("patrullero", "despachar")).toBe(false);
     expect(permiteRoles("patrullero", ["operador"])).toBe(false);
     expect(permiteRoles("patrullero", undefined)).toBe(true);

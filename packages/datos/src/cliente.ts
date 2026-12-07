@@ -113,6 +113,7 @@ export interface ClienteDatos {
   /** Añade texto, fotos o videos a un reporte ya enviado. */
   complementarReporte(id: string, texto: string, adjuntos: Adjunto[], por: Usuario): void;
   marcarReporteLeido(id: string, por?: Usuario): void;
+  registrarDescarga(por: Usuario, proc: Pick<Procedimiento, "id" | "folio">): void;
   /** Solo demo: avanza un paso de la operación simulada. */
   simularPaso(): void;
   /** Solo demo: «vacio» deja la flota sin turnos ni procedimientos; «ejemplo» carga 90 días de datos ficticios. */
@@ -768,6 +769,12 @@ class ClienteDemo implements ClienteDatos {
     this.datos.reportes = this.datos.reportes.map((x) =>
       x.id === id ? { ...x, leidoPorCentral: false, complementos: [...x.complementos, { en: new Date().toISOString(), texto: texto.trim(), adjuntos }] } : x,
     );
+    this.confirmar();
+  }
+
+  /** Descarga de la ficha de un procedimiento (Análisis): queda en la auditoría. */
+  registrarDescarga(por: Usuario, proc: Pick<Procedimiento, "id" | "folio">) {
+    this.anotar(por, "descarga", `Ficha del procedimiento ${proc.folio}`, proc);
     this.confirmar();
   }
 

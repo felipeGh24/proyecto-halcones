@@ -305,7 +305,8 @@ export type TipoAccion =
   | "reporte"
   | "reporte_leido"
   | "turno_central"
-  | "datos_demo";
+  | "datos_demo"
+  | "descarga";
 
 /** Cada acción queda con quién, cuándo y qué cambió. No se edita ni se borra. */
 export interface RegistroAccion {

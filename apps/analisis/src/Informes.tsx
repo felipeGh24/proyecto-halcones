@@ -1,6 +1,6 @@
 import { ESTADOS, fechaHora, infoDeClave, numero, obtenerClave, puede, tiemposDe, TURNOS, turnoDe, type Procedimiento } from "@plataforma/datos";
 import { Boton, Tarjeta, useUsuario } from "@plataforma/ui";
-import { BarraFiltros, useFiltros } from "./filtros";
+import { BarraFiltros, nombrePeriodo, useFiltros } from "./filtros";
 import { MarcoAnalisis } from "./MarcoAnalisis";
 
 const min = (v: number | null) => (v == null ? "" : v.toFixed(1).replace(".", ","));
@@ -51,7 +51,7 @@ export function Informes() {
       <div className="analisis">
         <BarraFiltros />
         <div className="informes">
-          <Tarjeta titulo="Datos para Excel" subtitulo={`${numero(actual.length)} procedimientos de los últimos ${estado.periodo} días, con sus tiempos por etapa.`}>
+          <Tarjeta titulo="Datos para Excel" subtitulo={`${numero(actual.length)} procedimientos · ${nombrePeriodo(estado.periodo).toLowerCase()}, con sus tiempos por etapa.`}>
             <p className="pequeno texto-2" style={{ marginBottom: 12 }}>
               {conDatos ? "Incluye la dirección. Trátalo como información reservada." : "Sin datos personales ni direcciones: solo unidad vecinal y barrio."}
             </p>

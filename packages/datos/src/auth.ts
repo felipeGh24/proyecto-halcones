@@ -9,17 +9,17 @@ import type { Rol, Sesion, Sistema, Usuario } from "./tipos";
 
 export const ROLES: Record<Rol, { etiqueta: string; descripcion: string }> = {
   administrador: { etiqueta: "Administrador", descripcion: "Usuarios, catálogos, flota y auditoría" },
-  jefatura: { etiqueta: "Jefatura / Dirección", descripcion: "Visión completa e informes" },
+  jefatura: { etiqueta: "Jefatura / Dirección", descripcion: "Visión completa, informes y búsqueda de procedimientos" },
   supervisor: { etiqueta: "Supervisor de turno", descripcion: "Coordina el turno, reasigna y cierra" },
   operador: { etiqueta: "Operador de Central", descripcion: "Crea y despacha procedimientos" },
   patrullero: { etiqueta: "Patrullero", descripcion: "Atiende sus procedimientos desde el celular" },
-  analista: { etiqueta: "Analista", descripcion: "Indicadores e informes sin datos personales" },
+  analista: { etiqueta: "Analista", descripcion: "Análisis de eventos: indicadores e informes, sin datos personales" },
 };
 
 export const ACCESO: Record<Sistema, Rol[]> = {
   halcones: ["administrador", "jefatura", "supervisor", "operador", "patrullero"],
   georreferenciado: ["administrador", "jefatura", "supervisor", "operador", "analista"],
-  analisis: ["administrador", "jefatura", "supervisor", "analista"],
+  analisis: ["administrador", "jefatura", "analista"],
 };
 
 export type Accion =

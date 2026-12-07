@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { analizarTerreno, numero, porcentaje, TIPOS_REPORTE, useDatos, type TipoReporte } from "@plataforma/datos";
 import { Indicador, Tarjeta, Vacio } from "@plataforma/ui";
 import { BarrasHorizontales, ColumnasApiladas, DispersionCobertura, MapaCalorHoras } from "./graficos";
-import { BarraFiltros, useFiltros } from "./filtros";
+import { BarraFiltros, useFiltros, nombrePeriodo } from "./filtros";
 import { MarcoAnalisis } from "./MarcoAnalisis";
 
 const SERIES: { clave: TipoReporte; etiqueta: string; color: string }[] = [
@@ -25,7 +25,7 @@ export function Terreno() {
   const brechas = new Set(t.brechas.slice(0, 6).map((b) => b.uv));
 
   return (
-    <MarcoAnalisis titulo="Trabajo en terreno" subtitulo={`Últimos ${estado.periodo} días · ${numero(t.total)} reportes de los equipos`}>
+    <MarcoAnalisis titulo="Trabajo en terreno" subtitulo={`${nombrePeriodo(estado.periodo)} · ${numero(t.total)} reportes de los equipos`}>
       <div className="analisis">
         <BarraFiltros />
         {t.total === 0 && t.turnos === 0 ? (

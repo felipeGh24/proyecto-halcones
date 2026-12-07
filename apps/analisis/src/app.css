@@ -61,3 +61,41 @@
 .cobertura__tabla .pestana__sub { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--texto-2); margin: 0 0 8px; }
 .tabla--compacta td, .tabla--compacta th { padding: 6px 8px; }
 @media (max-width: 1100px) { .cobertura { grid-template-columns: 1fr; } }
+
+/* ===== Buscar procedimiento y ficha descargable ===== */
+.buscar { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .buscar { grid-template-columns: minmax(0, 1fr); } }
+.buscar__lista { display: grid; gap: 12px; min-width: 0; }
+.buscar__filtros { display: grid; gap: 10px; padding: 16px; }
+.buscar__fechas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.buscar__resultados { list-style: none; margin: 0; padding: 6px; max-height: calc(100vh - 340px); min-height: 200px; overflow: auto; }
+.buscar__vacio { padding: 16px; color: var(--texto-3); font-size: 14px; }
+.buscar__fila { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; text-align: left; padding: 10px; border: 0; border-radius: 10px; background: none; cursor: pointer; font: inherit; color: inherit; }
+.buscar__fila:hover { background: var(--superficie); }
+.buscar__fila--activa { background: var(--superficie); box-shadow: inset 3px 0 0 var(--primario, #1d4ed8); }
+.buscar__fila-texto { display: grid; gap: 2px; min-width: 0; font-size: 13px; }
+.buscar__fila-texto b { font-size: 14px; }
+.buscar__fila-texto span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.buscar__detalle { min-width: 0; }
+.ficha { display: grid; gap: 8px; }
+.ficha__datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 20px; margin: 0; }
+.ficha__datos dt, .ficha__tiempos dt { font-size: 12px; color: var(--texto-3); text-transform: uppercase; letter-spacing: .04em; }
+.ficha__datos dd, .ficha__tiempos dd { margin: 2px 0 0; font-weight: 600; }
+.ficha__titulo { font-size: 14px; margin: 14px 0 4px; padding-top: 12px; border-top: 1px solid var(--borde, #e4e7ec); }
+.ficha__tiempos { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 0; }
+.ficha__texto { margin: 0; font-size: 14px; line-height: 1.5; }
+.ficha__tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ficha__tabla th { text-align: left; font-weight: 600; color: var(--texto-3); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--borde, #e4e7ec); }
+.ficha__tabla td { padding: 6px 8px; border-bottom: 1px solid var(--borde, #e4e7ec); vertical-align: top; }
+.ficha__chat { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.ficha-impresion { display: none; }
+@media print {
+  body.imprimir-ficha > *:not(#ficha-impresion) { display: none !important; }
+  body.imprimir-ficha #ficha-impresion { display: block; padding: 0; color: #000; font-size: 12px; }
+  .ficha-impresion__cabecera { display: flex; align-items: center; gap: 16px; padding-bottom: 12px; border-bottom: 2px solid #161b22; margin-bottom: 12px; }
+  .ficha-impresion__cabecera div { display: grid; gap: 2px; }
+  .ficha-impresion__demo { margin: 0 0 12px; padding: 6px 10px; border: 1px dashed #b42318; color: #b42318; font-weight: 700; text-align: center; letter-spacing: .06em; }
+  .ficha-impresion__pie { margin-top: 18px; padding-top: 8px; border-top: 1px solid #999; font-size: 10px; color: #444; }
+  .ficha__tabla tr { break-inside: avoid; }
+  @page { margin: 16mm; }
+}
