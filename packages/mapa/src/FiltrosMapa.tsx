@@ -17,13 +17,13 @@ interface DefGrupo {
 }
 
 export const GRUPOS_FILTRO: DefGrupo[] = [
-  { id: "gama", nombre: "Recintos municipales (GAMA)", color: "#0F766E", letra: "G" },
-  { id: "salud", nombre: "SAPU y SAR", color: "#D92D20", letra: "+" },
-  { id: "policia", nombre: "Carabineros", color: "#155B75", letra: "C" },
-  { id: "bomberos", nombre: "Bomberos", color: "#C2410C", letra: "B" },
-  { id: "metro", nombre: "Metro Línea 3", color: "#E11D48", letra: "M" },
-  { id: "fijos", nombre: "Puntos estáticos", color: "#7C3AED", letra: "PE" },
-  { id: "otros", nombre: "Otros puntos cargados", color: "#475467", letra: "•" },
+  { id: "gama", nombre: "Recintos municipales (GAMA)", color: "#0F766E", letra: "🏛️" },
+  { id: "salud", nombre: "SAPU y SAR", color: "#D92D20", letra: "🏥" },
+  { id: "policia", nombre: "Carabineros", color: "#155B75", letra: "🚓" },
+  { id: "bomberos", nombre: "Bomberos", color: "#C2410C", letra: "🚒" },
+  { id: "metro", nombre: "Metro Línea 3", color: "#E11D48", letra: "🚇" },
+  { id: "fijos", nombre: "Puntos estáticos", color: "#7C3AED", letra: "📍" },
+  { id: "otros", nombre: "Otros puntos cargados", color: "#475467", letra: "📌" },
 ];
 
 /** Encendido o apagado por grupo; las capas importadas que no están en la lista se muestran (encendidas). */
@@ -147,7 +147,7 @@ export function FiltrosMapa({ puntos, fijos, filtros, onFiltros, resaltado, onEl
                   <div className="filtros-mapa__fila">
                     <label className="filtros-mapa__interruptor">
                       <input type="checkbox" checked={filtroActivo(filtros, g.id)} onChange={(e) => onFiltros({ ...filtros, [g.id]: e.target.checked })} />
-                      <span className="filtros-mapa__icono" style={{ background: g.color }} aria-hidden="true">
+                      <span className={`filtros-mapa__icono${g.id.startsWith("capa:") ? "" : " filtros-mapa__icono--emoji"}`} style={g.id.startsWith("capa:") ? { background: g.color } : undefined} aria-hidden="true">
                         {g.letra}
                       </span>
                       <span>

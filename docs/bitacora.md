@@ -263,3 +263,8 @@ Revisión de Halcones con las reglas del plugin UI/UX Pro Max (accesibilidad, ta
 - **Mapa de la Central:** los letreros grandes se reemplazan por íconos chicos (cruz para SAPU/SAR, escudo para Carabineros, edificio con el número para GAMA, llama para bomberos, M para metro, banderín para puntos estáticos). Al tocar uno se abre la ficha con nombre, tipo, dirección y «Cómo llegar». Ubicación aproximada = anillo ámbar. Se usaron íconos dibujados en vez de emoji para que se vean iguales en todos los computadores.
 - **Tema claro/oscuro:** paleta noche revisada (contraste AA), cambio suave de 300 ms solo al cambiar, sin destello al abrir de noche, mapas oscurecidos de noche, barra inferior con 5 pestañas en una fila y avisos flotantes legibles.
 - Pruebas: 71 unitarias y 28 de pantalla.
+
+## 19 · Íconos del mapa con emoji (07-12-2026)
+
+- A pedido del usuario, los marcadores del mapa (Central y Georreferenciado) pasan a ser un círculo blanco pequeño con emoji: 🏛️ GAMA (con su número en un globito verde), 🏥 SAPU/SAR, 🚓 Carabineros, 🚒 Bomberos, 🚇 Metro, 📍 punto estático. Ya no se muestra el nombre sobre el mapa: al tocar el ícono aparece la ficha con nombre, dirección y «Cómo llegar».
+- Los mismos emoji se usan en el panel de filtros y en las listas de Lugares y Puntos propios. Las capas importadas desde KML siguen con su letra de color.

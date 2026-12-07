@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { EMOJI_LUGAR } from "@plataforma/mapa";
 import { geocodificadorActivo, GRUPOS_PUNTO, guardarPuntosPropios, ubicarPunto, ubicarRecintosAutomaticamente, leerCsvPuntos, PLANTILLA_CSV, puntosACsv, type GrupoPunto, type PuntoInteres } from "@plataforma/datos";
 import { ImportarKml, avisar, Boton, Insignia } from "@plataforma/ui";
 
@@ -89,8 +90,8 @@ export function PuntosPropios({
             <ul>
               {lista.map((p) => (
                 <li key={p.id} className={ubicandoId === p.id ? "activo" : ""}>
-                  <span className={`mapa-poi mapa-poi--${p.tipo}`} aria-hidden>
-                    {p.corto ?? "•"}
+                  <span className="lista-emoji" aria-hidden="true">
+                    {EMOJI_LUGAR[p.tipo] ?? EMOJI_LUGAR.otro}
                   </span>
                   <span className="recintos__texto">
                     <strong>{p.codigo ? `${p.codigo} · ${p.nombre}` : p.nombre}</strong>

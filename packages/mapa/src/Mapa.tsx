@@ -558,8 +558,11 @@ export function Mapa({
       const el = document.createElement("button");
       el.type = "button";
       el.className = `mapa-icono mapa-icono--${p.tipo} ${p.estimado ? "mapa-icono--estimado" : ""} ${p.id === resaltado ? "mapa-icono--resaltado" : ""}`;
-      el.innerHTML = p.capa ? `<b>${escapar(p.capa.trim().charAt(0).toUpperCase())}</b>` : PICTOGRAMA[p.tipo] ?? PICTOGRAMA.otro;
-      if (p.capa) el.style.background = colorCapa(p.capa);
+      if (p.capa) {
+        el.innerHTML = `<b>${escapar(p.capa.trim().charAt(0).toUpperCase())}</b>`;
+        el.style.background = colorCapa(p.capa);
+        el.classList.add("mapa-icono--capa");
+      } else el.innerHTML = `<span class="mapa-icono__emoji">${EMOJI_LUGAR[p.tipo] ?? EMOJI_LUGAR.otro}</span>`;
       const numero = p.grupo === "recintos_municipales" ? p.codigo?.match(/\d+/)?.[0] : undefined;
       if (numero) el.insertAdjacentHTML("beforeend", `<i>${numero}</i>`);
       const titulo = `${p.capa ? `${p.capa}: ` : ""}${p.codigo ? `${p.codigo} · ` : ""}${p.nombre}`;
@@ -585,7 +588,7 @@ export function Mapa({
         const el = document.createElement("button");
         el.type = "button";
         el.className = `mapa-icono mapa-icono--fijo ${p.estimado ? "mapa-icono--estimado" : ""} ${p.id === resaltado ? "mapa-icono--resaltado" : ""}`;
-        el.innerHTML = PICTOGRAMA.fijo;
+        el.innerHTML = `<span class="mapa-icono__emoji">${EMOJI_LUGAR.fijo}</span>`;
         el.setAttribute("aria-label", `Punto estático · ${p.nombre}${p.direccion ? ` · ${p.direccion}` : ""}`);
         const ficha = fichaLugar(p.nombre, "Punto estático", p.direccion, p.ubicacion!, p.estimado);
         const mk = new Marker({ element: el }).setLngLat([p.ubicacion!.lng, p.ubicacion!.lat]).setPopup(new Popup({ closeButton: true, offset: 16, className: "mapa-popup", maxWidth: "260px" }).setDOMContent(ficha)).addTo(m);
@@ -644,25 +647,17 @@ export function Mapa({
   );
 }
 
-/** Pictogramas blancos (24×24) para los lugares del mapa: se ven iguales en todos los equipos, a diferencia de los emoji. */
-const svg = (d: string, relleno = false) =>
-  `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" ${relleno ? 'fill="#fff"' : 'fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"'}><path d="${d}"/></svg>`;
-const PICTOGRAMA: Record<string, string> = {
-  // Recinto municipal (GAMA): edificio público con columnas.
-  municipal: svg("M3 9.5 12 4l9 5.5M5 10v8M9.7 10v8M14.3 10v8M19 10v8M3 20h18"),
-  // SAPU, SAR, salud: cruz.
-  salud: svg("M9.5 3.5h5v6h6v5h-6v6h-5v-6h-6v-5h6z", true),
-  // Carabineros / PDI: escudo con estrella.
-  policia: svg("M12 2.8 19.5 6v5.6c0 4.6-3.1 8-7.5 9.8-4.4-1.8-7.5-5.2-7.5-9.8V6zM12 8.2l1.2 2.5 2.7.3-2 1.9.6 2.7-2.5-1.4-2.5 1.4.6-2.7-2-1.9 2.7-.3z", true),
-  // Bomberos: llama.
-  bomberos: svg("M12 2.5c.6 3.2 4.8 5.3 4.8 10.2a4.8 4.8 0 0 1-9.6 0c0-2.4 1.2-3.7 2.4-4.8.1 1.9 1 3 2.2 3.3-.4-3.3-.6-5.8.2-8.7z", true),
-  // Metro: letra M.
-  metro: svg("M5 19V5.5l7 8 7-8V19"),
-  educacion: svg("M2.5 9 12 4.5 21.5 9 12 13.5zM6.5 11v4.5c1.5 1.5 3.4 2.3 5.5 2.3s4-.8 5.5-2.3V11"),
-  seguridad: svg("M12 3 19 6v5.5c0 4.5-3 8-7 9.5-4-1.5-7-5-7-9.5V6z"),
-  // Punto estático: banderín.
-  fijo: svg("M6.5 21V3.5M6.5 4.5h11l-2.6 4 2.6 4h-11"),
-  otro: svg("M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"),
+/** Emoji por tipo de lugar (elegidos por el usuario el 07-12-2026). */
+export const EMOJI_LUGAR: Record<string, string> = {
+  municipal: "🏛️",
+  salud: "🏥",
+  policia: "🚓",
+  bomberos: "🚒",
+  metro: "🚇",
+  educacion: "🏫",
+  seguridad: "🛡️",
+  fijo: "📍",
+  otro: "📌",
 };
 
 function escapar(t: string) {

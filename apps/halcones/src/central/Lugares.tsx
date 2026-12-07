@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { direccionDe, eliminarPuntoFijo, guardarPuntoFijo, GRUPOS_PUNTO, ubicarPunto, unidadVecinalCercana, type Punto, type PuntoFijo } from "@plataforma/datos";
-import { Mapa, useLugares } from "@plataforma/mapa";
+import { EMOJI_LUGAR, Mapa, useLugares } from "@plataforma/mapa";
 import { ImportarKml, avisar, Boton, Campo, EntradaDireccion, Segmentos, Vacio } from "@plataforma/ui";
 import { MarcoCentral } from "./MarcoCentral";
 
@@ -154,8 +154,8 @@ export function Lugares() {
               )}
               {fijos.map((p) => (
                 <li key={p.id} className={p.activo ? "" : "lugares__inactivo"}>
-                  <span className="lugares__pf" aria-hidden="true">
-                    PF
+                  <span className="lista-emoji" aria-hidden="true">
+                    {EMOJI_LUGAR.fijo}
                   </span>
                   <span className="lugares__texto">
                     <strong>{p.nombre}</strong>
@@ -209,8 +209,8 @@ export function Lugares() {
                     <ul className="lugares__items">
                       {lista.map((p) => (
                         <li key={p.id} className={ubicando === p.id ? "lugares__sel" : ""}>
-                          <span className={`mapa-poi mapa-poi--${p.tipo}`} aria-hidden="true">
-                            {p.corto ?? "•"}
+                          <span className="lista-emoji" aria-hidden="true">
+                            {EMOJI_LUGAR[p.tipo] ?? EMOJI_LUGAR.otro}
                           </span>
                           <span className="lugares__texto">
                             <strong>{p.codigo ? `${p.codigo} · ${p.nombre}` : p.nombre}</strong>
