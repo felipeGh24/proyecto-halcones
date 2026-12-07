@@ -18,7 +18,8 @@ export const ROLES: Record<Rol, { etiqueta: string; descripcion: string }> = {
 
 export const ACCESO: Record<Sistema, Rol[]> = {
   halcones: ["administrador", "jefatura", "supervisor", "operador", "patrullero"],
-  georreferenciado: ["administrador", "jefatura", "supervisor", "operador", "analista"],
+  // Mapa en vivo (Georreferenciado): centralistas (operador y supervisor de Central) y jefatura.
+  georreferenciado: ["administrador", "jefatura", "supervisor", "operador"],
   analisis: ["administrador", "jefatura", "analista"],
 };
 
@@ -76,9 +77,17 @@ export function permiteRoles(rol: Rol, roles?: readonly Rol[]): boolean {
   return accesoTotal || !roles || roles.includes(rol);
 }
 
+/** Nombre de la plataforma unificada: un solo ingreso y módulos según el rol. */
+export const PLATAFORMA = { nombre: "Plataforma de Seguridad Pública", organizacion: "Municipalidad de Conchalí" } as const;
+
+/** ¿Puede entrar a la plataforma (a algún módulo)? */
+export function tieneAlgunAcceso(rol: Rol): boolean {
+  return (Object.keys(SISTEMAS) as Sistema[]).some((s) => tieneAcceso(rol, s));
+}
+
 export const SISTEMAS: Record<Sistema, { nombre: string; descripcion: string; puertoDev: number }> = {
   halcones: { nombre: "Halcones", descripcion: "Central de Operaciones y patrulleros", puertoDev: 5173 },
-  georreferenciado: { nombre: "Georreferenciado", descripcion: "Mapa en vivo de la comuna", puertoDev: 5174 },
+  georreferenciado: { nombre: "Mapa en vivo", descripcion: "Georreferenciado: la comuna en tiempo real", puertoDev: 5174 },
   analisis: { nombre: "Análisis de eventos", descripcion: "Indicadores e informes para jefatura", puertoDev: 5175 },
 };
 
@@ -140,8 +149,10 @@ export async function iniciarSesion(correo: string, contrasena: string, sistema:
     escribir(CLAVE_INTENTOS, n >= MAX_INTENTOS ? { n: 0, hasta: Date.now() + BLOQUEO_MS } : { n });
     return { ok: false, error: "Correo o contraseña incorrectos." };
   }
-  if (!tieneAcceso(usuario.rol, sistema)) {
-    return { ok: false, error: `Tu rol (${ROLES[usuario.rol].etiqueta}) no tiene acceso a ${SISTEMAS[sistema].nombre}.` };
+  // Ingreso único: basta con tener acceso a algún módulo; cada módulo vuelve a revisar su permiso.
+  void sistema;
+  if (!tieneAlgunAcceso(usuario.rol)) {
+    return { ok: false, error: `Tu rol (${ROLES[usuario.rol].etiqueta}) no tiene acceso a la plataforma.` };
   }
   localStorage.removeItem(CLAVE_INTENTOS);
   const sesion: SesionGuardada = { usuario, iniciadaEn: new Date().toISOString(), modo: "demo", ultimaActividad: Date.now() };

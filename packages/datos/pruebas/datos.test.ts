@@ -182,6 +182,11 @@ describe("acceso", () => {
     expect(tieneAcceso("jefatura", "analisis")).toBe(true);
     expect(tieneAcceso("supervisor", "analisis")).toBe(false);
     expect(tieneAcceso("operador", "analisis")).toBe(false);
+    // Mapa en vivo: centralistas y jefatura; no analistas ni patrulleros.
+    expect(tieneAcceso("operador", "georreferenciado")).toBe(true);
+    expect(tieneAcceso("jefatura", "georreferenciado")).toBe(true);
+    expect(tieneAcceso("analista", "georreferenciado")).toBe(false);
+    expect(tieneAcceso("patrullero", "georreferenciado")).toBe(false);
     expect(puede("patrullero", "despachar")).toBe(false);
     expect(permiteRoles("patrullero", ["operador"])).toBe(false);
     expect(permiteRoles("patrullero", undefined)).toBe(true);

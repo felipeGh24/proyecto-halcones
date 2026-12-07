@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
-import { ROLES, SISTEMAS, tieneAcceso, type Sistema } from "@plataforma/datos";
+import { PLATAFORMA, ROLES, SISTEMAS, tieneAcceso, type Sistema } from "@plataforma/datos";
 import { Boton, Insignia, Reloj } from "./componentes";
 import { LogoHalcones } from "./Logo";
 import { Icono, type NombreIcono } from "./Icono";
@@ -14,14 +14,28 @@ export interface ItemNav {
   fin?: boolean;
 }
 
-/** Dirección de cada sistema. En la demo publicada viven bajo el mismo dominio (/halcones, /georreferenciado, /analisis). */
-function urlSistema(s: Sistema): string {
+/** Dirección de cada módulo. En la demo publicada viven bajo el mismo dominio (/halcones, /georreferenciado, /analisis). */
+export function urlSistema(s: Sistema): string {
   // Versión para ver en Claude: los tres sistemas son carpetas hermanas y se navega con rutas relativas.
   if (import.meta.env.VITE_ENRUTADOR === "hash") return `../${s}/index.html`;
   // En desarrollo (npm run dev:*) cada sistema corre en su propio puerto; en la demo compilada, bajo el mismo dominio
   // en cualquier puerto (antes fallaba si la demo arrancaba en 4174, 4175…).
   if (import.meta.env.DEV) return `${location.protocol}//${location.hostname}:${SISTEMAS[s].puertoDev}/${s}/`;
   return `/${s}/`;
+}
+
+/** Dirección de una pantalla de otro módulo, p. ej. urlRuta("halcones", "/elegir"). */
+export function urlRuta(s: Sistema, ruta: string): string {
+  const base = urlSistema(s);
+  return import.meta.env.VITE_ENRUTADOR === "hash" ? `${base}#${ruta}` : `${base.replace(/\/$/, "")}${ruta}`;
+}
+
+/** Ingreso único a la plataforma (pantalla de Halcones). Los otros módulos redirigen aquí. */
+export function IrAlIngreso() {
+  useEffect(() => {
+    location.replace(urlRuta("halcones", "/ingreso"));
+  }, []);
+  return null;
 }
 
 function iniciales(nombre: string) {
@@ -46,7 +60,7 @@ export function Marco({ titulo, subtitulo, nav, acciones, persona, children }: {
           <LogoHalcones alto={34} variante="claro" className="ui-marco__logo-h" />
           <div>
             <div className="ui-marco__nombre">{SISTEMAS[sistema].nombre}</div>
-            <div className="ui-marco__org">Seguridad Pública · Conchalí</div>
+            <div className="ui-marco__org">{PLATAFORMA.nombre}</div>
           </div>
         </div>
         <nav className="ui-marco__nav" aria-label="Navegación principal">
@@ -57,13 +71,17 @@ export function Marco({ titulo, subtitulo, nav, acciones, persona, children }: {
               {i.cuenta != null && <span className="ui-nav__cuenta">{i.cuenta}</span>}
             </NavLink>
           ))}
-          {otros.length > 0 && <div className="ui-marco__seccion">Otros sistemas</div>}
+          <div className="ui-marco__seccion">Módulos</div>
           {otros.map((s) => (
-            <a key={s} className="ui-nav" href={urlSistema(s)}>
+            <a key={s} className="ui-nav" href={s === "halcones" ? urlRuta("halcones", "/elegir") : urlSistema(s)}>
               <Icono nombre={s === "halcones" ? "escudo" : s === "georreferenciado" ? "mapa" : "grafico"} />
-              {SISTEMAS[s].nombre}
+              {s === "halcones" ? "Halcones · Central y Patrulla" : SISTEMAS[s].nombre}
             </a>
           ))}
+          <a className="ui-nav" href={urlRuta("halcones", "/elegir")}>
+            <Icono nombre="inicio" />
+            Cambiar de módulo
+          </a>
         </nav>
         <div className="ui-marco__pie">
           <Boton

@@ -1,4 +1,5 @@
 import { CLAVES, obtenerClave } from "../claves";
+import { checklistInicial, ESTADO_MOVIL, novedadesChecklist, type ChecklistMovil } from "../formatos-terreno";
 import { centroideUV, UNIDADES_VECINALES, unidadVecinalDe } from "../geo";
 import type { EstadoProcedimiento, EventoProcedimiento, Movil, Procedimiento, Punto, RegistroAccion, RegistroTurno, Reporte, TipoMovil, TurnoCentral, TurnoPersonal } from "../tipos";
 
@@ -311,7 +312,31 @@ export function folio(n: number): string {
 
 /** Presencia preventiva de ejemplo: deliberadamente baja en UV 36 y 23 para que aparezcan brechas de cobertura. */
 const PESO_PRESENCIA = UVS.map((uv) => ([36, 23].includes(uv) ? 0.3 : [2, 5, 11, 17, 30, 41].includes(uv) ? 4 : [8, 14, 27, 44].includes(uv) ? 2 : 1));
-const NOVEDADES_DEMO = ["Neumáticos", "Luces y baliza", "Carrocería", "Radio", "Sirena"];
+/**
+ * Checklist de ejemplo. Algunos móviles arrastran una falla (para que Análisis → Flota muestre fallas que se repiten):
+ * el móvil k=2 tiene neumáticos regulares, el k=5 la baliza falla a veces y el k=8 tiene un daño de carrocería.
+ */
+function checklistDemo(azar: Azar, k: number, termino: boolean, previo?: ChecklistMovil): ChecklistMovil {
+  const c = previo ? { ...previo, estado: { ...previo.estado }, equipamiento: { ...previo.equipamiento } } : checklistInicial();
+  const marcar = (id: string, idx: number) => {
+    const item = ESTADO_MOVIL.find((i) => i.id === id);
+    if (item) c.estado[id] = item.opciones[Math.min(idx, item.opciones.length - 1)];
+  };
+  if (!previo) {
+    if (k === 2 && azar() < 0.7) marcar("neumaticos", 1);
+    if (k === 5 && azar() < 0.35) marcar("balizas", 1);
+    if (k === 8) marcar("carroceria", 1);
+    if (azar() < 0.06) marcar(["luces", "sirena", "radio_tx", "radio_musical"][Math.floor(azar() * 4)], 1);
+    if (azar() < 0.03) marcar("aseo", 1);
+    if (azar() < 0.05) c.equipamiento[["botiquin", "triangulos", "extintor"][Math.floor(azar() * 3)]] = 0;
+    if (azar() < 0.07) c.conos = 2;
+    c.urea = k % 3 === 0 ? Math.round(entre(azar, 20, 95)) : null;
+  } else if (termino) {
+    if (azar() < 0.05) marcar(["luces", "carroceria", "interior"][Math.floor(azar() * 3)], 1);
+    if (azar() < 0.04) c.aseoInterior = "Sin aseo";
+  }
+  return c;
+}
 const OBS_PREVENTIVO = ["Sin novedad en el sector.", "Se recorre plaza y alrededores, sin novedad.", "Se conversa con vecinos; reportan luminaria apagada.", "Vehículo abandonado en pasaje, se informa.", "Grupo en esquina se retira al paso del móvil."];
 
 function generarTerreno(azar: Azar, procedimientos: Procedimiento[], ahora: number, dias: number): { reportes: Reporte[]; historialTurnos: RegistroTurno[] } {
@@ -332,6 +357,9 @@ function generarTerreno(azar: Azar, procedimientos: Procedimiento[], ahora: numb
         const fin = ini + 12 * HORA;
         if (fin > ahora) continue;
         const km0 = 40000 + k * 9000 + (dias - d) * 160;
+        const ini_ = checklistDemo(azar, k, false);
+        const fin_ = checklistDemo(azar, k, true, ini_);
+        const novIni = novedadesChecklist(ini_);
         historialTurnos.push({
           id: `TUR-demo-${base.id}-${d}-${h0}`,
           usuarioId: `u-demo-${k}`,
@@ -343,8 +371,13 @@ function generarTerreno(azar: Azar, procedimientos: Procedimiento[], ahora: numb
           cerradoEn: new Date(fin).toISOString(),
           kmInicial: km0,
           kmFinal: km0 + Math.round(entre(azar, 45, 110)),
-          combustibleFinal: azar() < 0.3 ? "1/4" : "1/2",
-          novedadesChecklist: azar() < 0.18 ? [NOVEDADES_DEMO[Math.floor(azar() * NOVEDADES_DEMO.length)]] : [],
+          combustibleInicial: azar() < 0.15 ? "1/2" : azar() < 0.5 ? "3/4" : "FULL",
+          combustibleFinal: azar() < 0.08 ? "Reserva" : azar() < 0.3 ? "1/4" : "1/2",
+          checklistInicio: ini_,
+          novedadesInicio: novIni,
+          ...(novIni.length ? { detalleInicio: novIni.map((item) => ({ item, descripcion: "Observado al recibir el móvil (dato de ejemplo).", adjuntos: azar() < 0.6 ? 1 : 0 })) } : {}),
+          checklistTermino: fin_,
+          novedadesChecklist: novedadesChecklist(fin_),
           observaciones: "",
         });
       }

@@ -279,6 +279,12 @@ export interface RegistroTurno {
   /** Checklist de término con el formato oficial y su texto listo para compartir. */
   checklistTermino?: import("./formatos-terreno").ChecklistMovil;
   textoChecklist?: string;
+  /** Checklist completo al iniciar el turno (pasa tal cual a Análisis → Flota). */
+  checklistInicio?: import("./formatos-terreno").ChecklistMovil;
+  /** Ítems con observación al iniciar el turno. */
+  novedadesInicio?: string[];
+  /** Detalle de las observaciones del inicio: descripción y cuántas fotos o videos se adjuntaron. */
+  detalleInicio?: { item: string; descripcion: string; adjuntos: number }[];
 }
 
 export interface CierreTurno {

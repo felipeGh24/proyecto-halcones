@@ -1,4 +1,4 @@
-"""Un solo ingreso y después «¿Cómo deseas iniciar?»: Central o patrullero, según el rol."""
+"""Un solo ingreso y después «¿A qué módulo quieres entrar?»: Central o patrullero, según el rol."""
 from conftest import CONTRASENA
 
 
@@ -11,7 +11,7 @@ def _ingresar(pagina, correo):
     p.fill("#contrasena", CONTRASENA)
     p.click("button[type=submit]")
     p.wait_for_timeout(1200)
-    assert "¿Cómo deseas iniciar?" in pagina.texto()
+    assert "¿A qué módulo quieres entrar?" in pagina.texto()
 
 
 def test_elegir_segun_rol(pagina):
@@ -20,14 +20,14 @@ def test_elegir_segun_rol(pagina):
     # El patrullero no puede entrar como Central.
     _ingresar(pagina, "patrullero@demo.cl")
     p.click(".elegir__opcion[data-modo=central]")
-    assert "no permite iniciar como Central" in pagina.texto()
+    assert "no permite entrar a la Central" in pagina.texto()
     p.click(".elegir__opcion[data-modo=patrulla]")
     p.wait_for_timeout(800)
     assert "/patrulla" in p.url
     # El operador no puede entrar como patrullero.
     _ingresar(pagina, "operador@demo.cl")
     p.click(".elegir__opcion[data-modo=patrulla]")
-    assert "no permite iniciar como patrullero" in pagina.texto()
+    assert "no permite entrar a la app del patrullero" in pagina.texto()
     # El supervisor puede las dos.
     _ingresar(pagina, "supervisor@demo.cl")
     p.click(".elegir__opcion[data-modo=central]")
@@ -47,12 +47,12 @@ def test_cerrar_sesion_y_entrar_con_otro_rol(pagina):
     assert "/central" in p.url
     p.click("text=Cerrar sesión")
     p.wait_for_timeout(800)
-    # El patrullero debe llegar a «¿Cómo deseas iniciar?», no a la Central de la sesión anterior.
+    # El patrullero debe llegar a «¿A qué módulo quieres entrar?», no a la Central de la sesión anterior.
     p.fill("#correo", "patrullero@demo.cl")
     p.fill("#contrasena", CONTRASENA)
     p.click("button[type=submit]")
     p.wait_for_timeout(1200)
-    assert "¿Cómo deseas iniciar?" in pagina.texto()
+    assert "¿A qué módulo quieres entrar?" in pagina.texto()
     p.click(".elegir__opcion[data-modo=patrulla]")
     p.wait_for_timeout(800)
     assert "Inicio de turno" in pagina.texto()
@@ -78,5 +78,28 @@ def test_supervisor_cambia_de_modo(pagina):
     assert "Inicio de turno" in pagina.texto()
     p.click("text=Entrar como Central")
     p.wait_for_timeout(800)
-    assert "¿Cómo deseas iniciar?" in pagina.texto()
+    assert "¿A qué módulo quieres entrar?" in pagina.texto()
+    pagina.sin_errores()
+
+
+def test_plataforma_unificada(pagina):
+    """Un solo ingreso: desde la misma pantalla se entra a los cuatro módulos y se vuelve sin ingresar de nuevo."""
+    p = pagina.page
+    pagina.entrar("jefatura@demo.cl", "analisis")
+    assert "/analisis/" in p.url
+    texto = pagina.texto()
+    assert "Plataforma de Seguridad Pública" in texto
+    assert "Flota y checklist" in texto
+    # Del menú «Módulos» al mapa sin volver a ingresar.
+    p.click("a.ui-nav:has-text('Mapa en vivo')")
+    p.wait_for_timeout(1500)
+    assert "/georreferenciado/" in p.url
+    p.click("a.ui-nav:has-text('Cambiar de módulo')")
+    p.wait_for_timeout(1200)
+    assert "¿A qué módulo quieres entrar?" in pagina.texto()
+    for modo in ["central", "patrulla", "mapa", "analisis"]:
+        assert p.locator(f".elegir__opcion[data-modo={modo}]").count() == 1
+    # Los otros módulos no tienen ingreso propio: redirigen al ingreso único.
+    pagina.ir("/analisis/ingreso", 1200)
+    assert "/halcones/" in p.url
     pagina.sin_errores()

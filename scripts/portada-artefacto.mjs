@@ -16,8 +16,7 @@ writeFileSync(
 <script>location.replace("halcones/index.html#/ingreso");</script>
 </head>
 <body style="font-family: system-ui, sans-serif; padding: 24px">
-<p>Abriendo Halcones… Si no se abre, entra a <a href="halcones/index.html#/ingreso">Halcones</a>,
-<a href="georreferenciado/index.html">Georreferenciado</a> o <a href="analisis/index.html">Análisis de eventos</a>.</p>
+<p>Abriendo la Plataforma de Seguridad Pública… Si no se abre, <a href="halcones/index.html#/ingreso">entra aquí</a>.</p>
 </body>
 </html>
 `,

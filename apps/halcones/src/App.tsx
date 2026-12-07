@@ -46,7 +46,7 @@ export function App() {
             />
           }
         />
-        <Route path="/elegir" element={<RutaProtegida><ElegirIngreso /></RutaProtegida>} />
+        <Route path="/elegir" element={<RutaProtegida plataforma><ElegirIngreso /></RutaProtegida>} />
         <Route path="/sin-acceso" element={<PantallaSinAcceso />} />
         <Route path="/" element={<Inicio />} />
         <Route path="/central" element={<RutaProtegida roles={[...CENTRAL]}><Tablero /></RutaProtegida>} />

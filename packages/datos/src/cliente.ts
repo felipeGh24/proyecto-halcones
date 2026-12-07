@@ -641,6 +641,11 @@ class ClienteDemo implements ClienteDatos {
       halcon: m.turno.halcon,
       ppu: m.turno.ppu,
       combustibleInicial: m.turno.combustible,
+      ...(m.turno.checklist ? { checklistInicio: m.turno.checklist } : {}),
+      novedadesInicio: m.turno.observaciones ?? [],
+      ...(m.turno.checklistDetalle?.length
+        ? { detalleInicio: m.turno.checklistDetalle.map((d) => ({ item: d.item, descripcion: d.descripcion, adjuntos: d.adjuntos.length })) }
+        : {}),
       ...cierre,
     });
     this.actualizarMovil(movilId, { estado: "sin_turno", turno: null, procedimientoId: null, fuentePosicion: "estimada", precision: undefined });
@@ -672,7 +677,7 @@ class ClienteDemo implements ClienteDatos {
     this.confirmar();
   }
 
-  private registrar(r: Omit<RegistroTurno, "id" | "cerradoEn" | "kmFinal" | "combustibleFinal" | "novedadesChecklist" | "observaciones" | "checklistTermino" | "textoChecklist"> & CierreTurno) {
+  private registrar(r: Omit<RegistroTurno, "id" | "cerradoEn" | "kmFinal" | "combustibleFinal" | "novedadesChecklist" | "observaciones" | "checklistTermino" | "textoChecklist" | "checklistInicio" | "novedadesInicio" | "detalleInicio"> & CierreTurno & Pick<RegistroTurno, "checklistInicio" | "novedadesInicio" | "detalleInicio">) {
     const registro: RegistroTurno = {
       id: `turno-${Date.now()}`,
       cerradoEn: new Date().toISOString(),
@@ -692,6 +697,9 @@ class ClienteDemo implements ClienteDatos {
       ...(r.combustibleInicial ? { combustibleInicial: r.combustibleInicial } : {}),
       ...(r.checklistTermino ? { checklistTermino: r.checklistTermino } : {}),
       ...(r.textoChecklist ? { textoChecklist: r.textoChecklist } : {}),
+      ...(r.checklistInicio ? { checklistInicio: r.checklistInicio } : {}),
+      ...(r.novedadesInicio?.length ? { novedadesInicio: r.novedadesInicio } : {}),
+      ...(r.detalleInicio?.length ? { detalleInicio: r.detalleInicio } : {}),
     };
     this.datos.historialTurnos = [registro, ...(this.datos.historialTurnos ?? [])].slice(0, 500);
   }

@@ -46,18 +46,23 @@ class Pagina:
         self.page.evaluate("localStorage.clear(); sessionStorage.clear(); indexedDB.deleteDatabase('plataforma-adjuntos')")
 
     def entrar(self, correo, sistema="halcones"):
-        self.ir(f"/{sistema}/ingreso", 200)
+        # Ingreso único de la plataforma (pantalla de Halcones); después se elige el módulo.
+        self.ir("/halcones/ingreso", 200)
         self.page.evaluate("localStorage.removeItem('plataforma.sesion.v1'); sessionStorage.clear(); sessionStorage.setItem('plataforma.entrada.v1', '1')")
-        self.ir(f"/{sistema}/ingreso", 400)
+        self.ir("/halcones/ingreso", 400)
         self.page.fill("#correo", correo)
         self.page.fill("#contrasena", CONTRASENA)
         self.page.click("button[type=submit]")
         self.page.wait_for_timeout(1500)
-        # Halcones: después del ingreso se elige cómo iniciar (Central o patrullero) según el rol.
-        if sistema == "halcones" and self.page.locator(".elegir").count():
-            modo = "patrulla" if correo.startswith(("patrullero", "analista")) else "central"
+        if self.page.locator(".elegir").count():
+            if sistema == "analisis":
+                modo = "analisis"
+            elif sistema == "georreferenciado":
+                modo = "mapa"
+            else:
+                modo = "patrulla" if correo.startswith(("patrullero", "analista")) else "central"
             self.page.click(f".elegir__opcion[data-modo={modo}]")
-            self.page.wait_for_timeout(800)
+            self.page.wait_for_timeout(1200 if modo in ("analisis", "mapa") else 800)
 
     def abrir_turno_central(self, nombre="Operador de Prueba", halcon="3"):
         if self.page.locator("text=Inicio de turno en la Central").count():

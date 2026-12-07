@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
-import { cerrarSesion, permiteRoles, registrarActividad, sesionActual, tieneAcceso, type Rol, type Sesion, type Sistema } from "@plataforma/datos";
+import { cerrarSesion, permiteRoles, registrarActividad, sesionActual, tieneAlgunAcceso, tieneAcceso, type Rol, type Sesion, type Sistema } from "@plataforma/datos";
 
 interface ContextoSesion {
   sesion: Sesion | null;
@@ -52,11 +52,12 @@ export function useUsuario() {
 }
 
 /** Protege rutas: exige sesión, acceso al sistema y, opcionalmente, ciertos roles. */
-export function RutaProtegida({ roles, children }: { roles?: Rol[]; children: ReactNode }) {
+export function RutaProtegida({ roles, plataforma, children }: { roles?: Rol[]; /** Basta con acceso a cualquier módulo (pantalla de elegir módulo). */ plataforma?: boolean; children: ReactNode }) {
   const { sesion, sistema } = useSesion();
   const ubicacion = useLocation();
   if (!sesion) return <Navigate to="/ingreso" replace state={{ desde: ubicacion.pathname }} />;
-  if (!tieneAcceso(sesion.usuario.rol, sistema) || !permiteRoles(sesion.usuario.rol, roles)) {
+  const acceso = plataforma ? tieneAlgunAcceso(sesion.usuario.rol) : tieneAcceso(sesion.usuario.rol, sistema);
+  if (!acceso || !permiteRoles(sesion.usuario.rol, roles)) {
     return <Navigate to="/sin-acceso" replace />;
   }
   return <>{children}</>;

@@ -282,3 +282,11 @@ Revisión de Halcones con las reglas del plugin UI/UX Pro Max (accesibilidad, ta
 - Contenido: portada, resumen con indicadores vs periodo anterior y frases automáticas; **zonas de calor** (calculadas por el sistema, áreas de ~750 m que no se solapan) con mapa propio en SVG de las UV, tabla con casos, cambio, franja horaria, tipos de hecho, llegada y presencia preventiva; claves más frecuentes con cambio; UV con más casos; día × hora; por turno; cumplimiento por prioridad; trabajo en terreno y brechas; recomendaciones del motor de patrones.
 - El usuario eligió zonas calculadas por el sistema (opción B), no dibujadas a mano.
 - Cálculo en `packages/datos/src/informe.ts` (`zonasDeCalor`, `clavesConCambio`, `porTurno`, `frasesResumen`) con pruebas unitarias.
+
+## 22 · Plataforma unificada, Flota y filtros (07-12-2026)
+
+- **Una sola plataforma: «Plataforma de Seguridad Pública».** Un único ingreso (pantalla de Halcones). Después se elige módulo: Central de Operaciones, Patrullero, Mapa en vivo (Georreferenciado) o Análisis de eventos, según el rol. Análisis y Mapa ya no tienen ingreso propio: redirigen al único. En el menú lateral, «Módulos» y «Cambiar de módulo» permiten pasar de uno a otro sin volver a ingresar.
+- **Accesos:** Mapa en vivo para centralistas (operador y supervisor) y jefatura; Análisis para analistas y jefatura; administración en todo. En la demo todas las cuentas entran a todo.
+- **Traspaso de datos Halcones → Análisis:** al cerrar turno ahora se guarda también el checklist de **inicio** (antes solo el de término), con sus observaciones y cuántas fotos llevaban.
+- **Análisis → Flota y checklist:** por móvil, turnos, km, procedimientos atendidos, llegada, turnos con novedad, fallas más frecuentes, cierres con poco combustible; ítems del checklist con más observaciones; fallas que se repiten (mismo ítem y móvil en 3+ turnos y 15 %+ de sus turnos); historial de checklists por turno y planilla Excel.
+- **Filtros nuevos en Análisis:** tipo de hecho (clave), móvil y origen (Central / terreno), con «Quitar filtros». Aplican a Panel, Patrones, Informes y al informe de gestión.

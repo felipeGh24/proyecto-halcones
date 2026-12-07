@@ -151,3 +151,13 @@
 }
 @media screen and (max-width: 700px) { .informe-doc__kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .informe-vista { padding: 8px; } .informe-vista .informe-doc__pagina { padding: 20px; } }
 .informe-doc__tabla .num, .informe-doc__tabla th { white-space: nowrap; }
+
+/* ===== Flota ===== */
+.flota-tabla tbody tr { cursor: pointer; }
+.flota-tabla tbody tr:hover { background: var(--superficie); }
+.flota-tabla__activa { background: var(--superficie); box-shadow: inset 3px 0 0 #1d4ed8; }
+.flota-historial { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; max-height: 520px; overflow: auto; }
+.flota-historial li { display: grid; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--borde, #e4e7ec); }
+.flota-historial__cabeza { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.flota-ok { color: #067647; }
+.flota-tabla .num { text-align: right; font-variant-numeric: tabular-nums; }

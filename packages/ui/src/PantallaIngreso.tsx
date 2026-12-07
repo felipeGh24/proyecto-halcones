@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { CONTRASENA_DEMO, iniciarSesion, ROLES, SISTEMAS, tieneAcceso, USUARIOS_DEMO, type Sesion } from "@plataforma/datos";
+import { CONTRASENA_DEMO, iniciarSesion, PLATAFORMA, ROLES, SISTEMAS, tieneAcceso, USUARIOS_DEMO, type Sesion } from "@plataforma/datos";
+import { urlRuta } from "./Marco";
 import { Boton, Campo, Insignia } from "./componentes";
 import { EmblemaHalcon, IlustracionCentralPatrulla } from "./Ilustraciones";
 import { Icono } from "./Icono";
@@ -121,7 +122,7 @@ export function PantallaIngreso({ puntos, destino }: { puntos: string[]; destino
             ))}
           </ul>
         </div>
-        <p className="pequeno ui-ingreso__pie">Plataforma integrada: Halcones · Georreferenciado · Análisis de eventos</p>
+        <p className="pequeno ui-ingreso__pie">Plataforma integrada: Halcones · Mapa en vivo · Análisis de eventos</p>
       </aside>
       )}
 
@@ -135,11 +136,12 @@ export function PantallaIngreso({ puntos, destino }: { puntos: string[]; destino
           <Icono nombre="alerta" tamano={16} /> MODO DEMOSTRACIÓN · datos ficticios, solo en este navegador
         </div>
         <div>
+          <p className="ingreso-plataforma">{PLATAFORMA.nombre} · {PLATAFORMA.organizacion}</p>
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
             <h2 style={{ fontSize: 24 }}>Ingresar</h2>
             <Insignia tono="demo">Demo</Insignia>
           </div>
-          <p className="texto-2">Usa tu correo institucional. El acceso queda registrado.</p>
+          <p className="texto-2">Un solo ingreso para Halcones, Mapa en vivo y Análisis de eventos. El acceso queda registrado.</p>
         </div>
 
         {error && (
@@ -170,7 +172,7 @@ export function PantallaIngreso({ puntos, destino }: { puntos: string[]; destino
           <div>
             <strong style={{ fontSize: 13 }}>Modo demostración</strong>
             <p className="pequeno texto-2">
-              No es un acceso real: los datos son ficticios y se guardan solo en este navegador. Cualquier cuenta entra a los tres sistemas y a todas las pantallas; el rol solo define dónde llegas primero. Contraseña <code>{CONTRASENA_DEMO}</code>.
+              No es un acceso real: los datos son ficticios y se guardan solo en este navegador. Cualquier cuenta entra a todos los módulos y pantallas; el rol solo define dónde llegas primero. Contraseña <code>{CONTRASENA_DEMO}</code>.
             </p>
           </div>
           <div className="ui-demo__cuentas">
@@ -207,14 +209,13 @@ export function PantallaIngreso({ puntos, destino }: { puntos: string[]; destino
 
 export function PantallaSinAcceso() {
   const { salir, sistema } = useSesion();
-  const navegar = useNavigate();
   return (
     <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24 }}>
       <div className="ui-tarjeta" style={{ padding: 32, maxWidth: 440, textAlign: "center", display: "grid", gap: 12 }}>
         <h1 style={{ fontSize: 20 }}>Sin acceso</h1>
         <p className="texto-2">Tu rol no tiene permiso para esta sección de {SISTEMAS[sistema].nombre}. Si crees que es un error, pide acceso al administrador.</p>
-        <Boton variante="primario" onClick={() => navegar("/", { replace: true })}>
-          Ir a mi inicio
+        <Boton variante="primario" onClick={() => location.assign(urlRuta("halcones", "/elegir"))}>
+          Elegir otro módulo
         </Boton>
         <Boton onClick={salir}>Ingresar con otra cuenta</Boton>
       </div>
