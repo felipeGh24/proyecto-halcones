@@ -38,6 +38,33 @@ export function IrAlIngreso() {
   return null;
 }
 
+/**
+ * Enlaces de un procedimiento hacia los otros módulos (interconexión):
+ * Central (?proc=), Mapa en vivo (?proc=) y Análisis (?folio=). Solo los que el rol puede abrir.
+ */
+export function EnlacesModulos({ proc }: { proc: { id: string; folio: string } }) {
+  const { sesion, sistema } = useSesion();
+  if (!sesion) return null;
+  const rol = sesion.usuario.rol;
+  const enlaces: { s: Sistema; texto: string; icono: NombreIcono; url: string }[] = [
+    { s: "halcones", texto: "Abrir en la Central", icono: "escudo", url: urlRuta("halcones", `/central?proc=${encodeURIComponent(proc.id)}`) },
+    { s: "georreferenciado", texto: "Ver en Mapa en vivo", icono: "mapa", url: urlRuta("georreferenciado", `/mapa?proc=${encodeURIComponent(proc.id)}`) },
+    { s: "analisis", texto: "Ficha en Análisis", icono: "grafico", url: urlRuta("analisis", `/buscar?folio=${encodeURIComponent(proc.folio)}`) },
+  ];
+  const visibles = enlaces.filter((e) => e.s !== sistema && tieneAcceso(rol, e.s));
+  if (!visibles.length) return null;
+  return (
+    <nav className="enlaces-modulos" aria-label="Ver este procedimiento en otros módulos">
+      {visibles.map((e) => (
+        <a key={e.s} href={e.url} className="enlaces-modulos__a">
+          <Icono nombre={e.icono} tamano={15} />
+          {e.texto}
+        </a>
+      ))}
+    </nav>
+  );
+}
+
 function iniciales(nombre: string) {
   return nombre
     .split(" ")

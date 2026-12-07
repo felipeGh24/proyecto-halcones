@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useLocation } from "react-router-dom";
+import { useMemo, useState, useEffect } from "react";
 import { describirSenal, analizarPatrones, esActivo, leerPuntosInteres, ubicarPunto, normalizar, obtenerClave, TIPOS_REPORTE, useDatos, type PuntoInteres, type Punto } from "@plataforma/datos";
 import { CAPAS_INICIALES, EscalaCoropleta, LeyendaBarrios, LeyendaMapa, Mapa, type Capas, type MarcaMapa, type Seleccion } from "@plataforma/mapa";
 import { avisar, Icono, Insignia, Semaforo, useUsuario } from "@plataforma/ui";
@@ -52,6 +53,18 @@ export function EnVivo() {
   const [seleccion, setSeleccion] = useState<Seleccion>(null);
   const [texto, setTexto] = useState("");
   const [enfoque, setEnfoque] = useState<Punto | null>(null);
+  // «?proc=ID» (desde la Central o Análisis): abre ese procedimiento y centra el mapa en él.
+  const ruta = useLocation();
+  useEffect(() => {
+    const id = new URLSearchParams(ruta.search).get("proc");
+    const p = id ? procedimientos.find((x) => x.id === id) : undefined;
+    if (p) {
+      setSeleccion({ tipo: "procedimiento", id: p.id });
+      setEnfoque(p.ubicacion);
+    }
+    // Solo al llegar con el enlace.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ruta.search]);
 
   const activos = useMemo(() => procedimientos.filter((p) => esActivo(p.estado)), [procedimientos, reportes]);
   const calor = useMemo(() => {

@@ -454,3 +454,7 @@ select.ui-entrada { padding-right: 32px; appearance: none; background-image: url
 .adjuntos__botones { flex-wrap: wrap; } .adjuntos__botones > span { flex: 1 1 auto; } .adjuntos__boton { width: 100%; justify-content: center; }
 @media (max-width: 600px) { .adjuntos__botones { grid-template-columns: repeat(3, minmax(0, 1fr)); } .adjuntos__botones .ui-boton { white-space: normal; line-height: 1.15; gap: 4px; } }
 .ingreso-plataforma { margin: 0 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--texto-3); }
+/* Enlaces entre módulos (Central ↔ Mapa en vivo ↔ Análisis) */
+.enlaces-modulos { display: flex; flex-wrap: wrap; gap: 6px; }
+.enlaces-modulos__a { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--borde); background: var(--superficie); color: var(--texto-2); font-size: 12.5px; font-weight: 600; text-decoration: none; }
+.enlaces-modulos__a:hover, .enlaces-modulos__a:focus-visible { border-color: var(--primario); color: var(--primario); background: #fff; }

@@ -18,7 +18,7 @@ import {
   type Movil,
   type Procedimiento,
 } from "@plataforma/datos";
-import { avisar, Boton, Campo, EntradaDireccion, Insignia, Modal, Semaforo, useUsuario } from "@plataforma/ui";
+import { avisar, Boton, Campo, EntradaDireccion, Insignia, Modal, Semaforo, useUsuario, EnlacesModulos } from "@plataforma/ui";
 import { enlaceGoogleMaps } from "@plataforma/mapa";
 import { BuscadorClave } from "./BuscadorClave";
 import { SelectorUnidades } from "./SelectorUnidades";
@@ -229,6 +229,7 @@ export function Detalle({ procedimiento: p, moviles, procedimientos }: { procedi
         </dl>
       </div>
 
+      <EnlacesModulos proc={p} />
       {activo && (
         <div className="detalle__pie">
           {puede(usuario.rol, "crear_procedimiento") && (

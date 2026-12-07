@@ -220,3 +220,37 @@ export function guardarPpu(movilId: string, ppu: string) {
     /* sin almacenamiento */
   }
 }
+
+
+/* ---------------- Último turno (para completar el inicio de turno más rápido) ---------------- */
+
+export interface UltimoTurno {
+  modalidad: import("./tipos").Modalidad;
+  movilId?: string;
+  lugar?: string;
+  nombre: string;
+  halcon: string;
+  acompanante: string;
+}
+
+const CLAVE_ULTIMO = "plataforma.ultimo-turno.v1";
+
+/** Lo que eligió esta persona en su último turno en este celular (no se comparte con nadie). */
+export function leerUltimoTurno(usuarioId: string): UltimoTurno | null {
+  try {
+    const todo = JSON.parse(localStorage.getItem(CLAVE_ULTIMO) ?? "{}") as Record<string, UltimoTurno>;
+    return todo[usuarioId] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function guardarUltimoTurno(usuarioId: string, u: UltimoTurno) {
+  try {
+    const todo = JSON.parse(localStorage.getItem(CLAVE_ULTIMO) ?? "{}") as Record<string, UltimoTurno>;
+    todo[usuarioId] = u;
+    localStorage.setItem(CLAVE_ULTIMO, JSON.stringify(todo));
+  } catch {
+    /* almacenamiento bloqueado: no se recuerda */
+  }
+}

@@ -288,7 +288,7 @@ export function NuevoProcedimiento({ onCerrar, onCreado }: { onCerrar: () => voi
           {google !== "activo" && (
             <p className="nuevo__google" role="status">
               {google === "no_configurado"
-                ? "Google Maps no está configurado en esta demo: se usa el mapa propio. En producción el procedimiento se crea con Google Maps (falta la clave VITE_GOOGLE_MAPS_KEY)."
+                ? "Mapa propio de la plataforma. Google Maps se activa al configurar su clave."
                 : `Google Maps no cargó (${motivoGoogle}). Se usa el mapa propio para no detener la operación.`}
             </p>
           )}

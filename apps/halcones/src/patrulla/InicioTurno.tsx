@@ -1,12 +1,12 @@
 import { Link } from "react-router-dom";
 import { pedirPermisoNotificaciones } from "./AvisoDespacho";
-import { useState } from "react";
-import { centroideUV, checklistInicial, COMBUSTIBLE, guardarPpu, leerPpu, novedadesChecklist, compararMoviles, leerPuntosFijos, leerPuntosInteres, obtenerCliente, UNIDADES_VECINALES, useDatos, type Modalidad, puedeIniciarComo } from "@plataforma/datos";
+import { useState, useMemo } from "react";
+import { centroideUV, checklistInicial, guardarUltimoTurno, leerUltimoTurno, COMBUSTIBLE, guardarPpu, leerPpu, novedadesChecklist, compararMoviles, leerPuntosFijos, leerPuntosInteres, obtenerCliente, UNIDADES_VECINALES, useDatos, type Modalidad, puedeIniciarComo } from "@plataforma/datos";
 import { FormularioChecklist } from "./ChecklistMovil";
 import { pedirUbicacion } from "./ubicacionEnVivo";
 import { InstalarApp } from "./InstalarApp";
 import type { EstadoUbicacionEnVivo, Punto } from "@plataforma/datos";
-import { avisar, Boton, Campo, Insignia, Segmentos, SelectorAdjuntos, useUsuario, LogoHalcones, IlustracionPatrulla } from "@plataforma/ui";
+import { avisar, Boton, Campo, Insignia, Segmentos, SelectorAdjuntos, useUsuario, LogoHalcones, IlustracionModuloPatrulla } from "@plataforma/ui";
 import type { Adjunto } from "@plataforma/datos";
 
 
@@ -18,20 +18,30 @@ import type { Adjunto } from "@plataforma/datos";
  */
 export function InicioTurno() {
   const usuario = useUsuario();
-  const { moviles } = useDatos();
+  const { moviles, historialTurnos } = useDatos();
+  // Lo del último turno de esta persona en este celular, para no escribirlo de nuevo.
+  const [ultimo] = useState(() => leerUltimoTurno(usuario.id));
   const [recintos] = useState(() => leerPuntosInteres().filter((p) => p.ubicacion && p.grupo === "recintos_municipales"));
   const [gps, setGps] = useState<{ estado: EstadoUbicacionEnVivo | "pidiendo"; punto?: Punto; precision?: number } | null>(null);
   const [fijos] = useState(() => leerPuntosFijos().filter((p) => p.activo && p.ubicacion));
-  const [modalidad, setModalidad] = useState<Modalidad>("movil");
-  const [movilId, setMovilId] = useState("");
-  const [nombre, setNombre] = useState(usuario.nombre);
-  const [acompanante, setAcompanante] = useState("");
+  const [modalidad, setModalidad] = useState<Modalidad>(ultimo?.modalidad ?? "movil");
+  const [movilId, setMovilId] = useState(() => (ultimo?.movilId && moviles.some((m) => m.id === ultimo.movilId && !m.turno && m.estado !== "fuera_de_servicio") ? ultimo.movilId : ""));
+  const [nombre, setNombre] = useState(ultimo?.nombre || usuario.nombre);
+  const [acompanante, setAcompanante] = useState(ultimo?.acompanante ?? "");
   const [km, setKm] = useState("");
   const [combustible, setCombustible] = useState("FULL");
   const [checklist, setChecklist] = useState(checklistInicial);
-  const [ppu, setPpu] = useState("");
-  const [lugar, setLugar] = useState("");
-  const [halcon, setHalcon] = useState("");
+  const [ppu, setPpu] = useState(() => (movilId ? leerPpu(movilId) : ""));
+  const [lugar, setLugar] = useState(ultimo?.lugar ?? "");
+  const [halcon, setHalcon] = useState(ultimo?.halcon ?? "");
+  // Último kilometraje registrado de ese móvil (cierre del turno anterior): sirve de referencia y para detectar errores.
+  const movilElegido = moviles.find((m) => m.id === movilId);
+  const kmAnterior = useMemo(() => {
+    if (!movilElegido) return null;
+    const t = historialTurnos.find((x) => x.unidad === movilElegido.nombre && x.kmFinal != null);
+    return t?.kmFinal ?? null;
+  }, [historialTurnos, movilElegido]);
+  const kmRaro = km !== "" && kmAnterior != null && (Number(km) < kmAnterior || Number(km) - kmAnterior > 2000);
   const [generales, setGenerales] = useState<Adjunto[]>([]);
   const [error, setError] = useState("");
   const conMovil = modalidad === "movil";
@@ -79,6 +89,7 @@ export function InicioTurno() {
           ubic.punto,
         );
         if (ppu.trim()) guardarPpu(movilId, ppu);
+        guardarUltimoTurno(usuario.id, { modalidad, movilId, nombre: nombre.trim(), halcon: halcon.trim(), acompanante: acompanante.trim() });
       } else {
         const fijo = fijos.find((r) => r.id === lugar);
         const recinto = recintos.find((r) => r.id === lugar);
@@ -98,6 +109,7 @@ export function InicioTurno() {
           },
           usuario,
         );
+        guardarUltimoTurno(usuario.id, { modalidad, lugar, nombre: nombre.trim(), halcon: halcon.trim(), acompanante: acompanante.trim() });
       }
       avisar("Turno iniciado: la Central ya te ve en servicio");
     } catch (e) {
@@ -129,11 +141,16 @@ export function InicioTurno() {
           </div>
         )}
         <div className="patrulla__bienvenida">
-          <IlustracionPatrulla className="patrulla__ilustracion" />
+          <IlustracionModuloPatrulla className="patrulla__ilustracion" />
           <p>
             <strong>Buen turno.</strong> Elige cómo sales hoy y revisa el móvil antes de partir.
           </p>
         </div>
+        {ultimo && (
+          <p className="patrulla__recordado" role="status">
+            Completamos con tu último turno{ultimo.movilId && movilElegido ? ` (${movilElegido.nombre}${ultimo.halcon ? ` · halcón ${ultimo.halcon}` : ""})` : ""}. Revisa y cambia lo que sea distinto hoy.
+          </p>
+        )}
         <Segmentos<Modalidad>
           etiqueta="Servicio"
           valor={modalidad}
@@ -213,8 +230,13 @@ export function InicioTurno() {
         {conMovil && (
           <>
             <div className="dos-columnas">
-              <Campo etiqueta="Kilometraje inicial" htmlFor="km">
-                <input id="km" className="ui-entrada" inputMode="numeric" value={km} onChange={(e) => setKm(e.target.value.replace(/\D/g, ""))} placeholder="Ej.: 84250" />
+              <Campo
+                etiqueta="Kilometraje inicial"
+                htmlFor="km"
+                ayuda={kmRaro ? undefined : kmAnterior != null ? `Último registrado: ${kmAnterior.toLocaleString("es-CL")} km` : undefined}
+                error={kmRaro ? `Revisa: el último registrado fue ${kmAnterior!.toLocaleString("es-CL")} km` : undefined}
+              >
+                <input id="km" className="ui-entrada" inputMode="numeric" value={km} onChange={(e) => setKm(e.target.value.replace(/\D/g, ""))} placeholder={kmAnterior != null ? String(kmAnterior) : "Ej.: 84250"} />
               </Campo>
               <Campo etiqueta="Combustible inicio" htmlFor="comb">
                 <select id="comb" className="ui-entrada" value={combustible} onChange={(e) => setCombustible(e.target.value)}>

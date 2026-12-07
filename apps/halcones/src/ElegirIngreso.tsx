@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { PLATAFORMA, ROLES, puedeIniciarComo, tieneAcceso, useDatos, type Rol } from "@plataforma/datos";
-import { Boton, Icono, LogoHalcones, IlustracionCentral, IlustracionPatrulla, Insignia, urlSistema, useSesion } from "@plataforma/ui";
+import { Boton, IlustracionModuloAnalisis, IlustracionModuloCentral, IlustracionModuloMapa, IlustracionModuloPatrulla, Insignia, LogoHalcones, urlSistema, useSesion } from "@plataforma/ui";
 
 type Modo = "central" | "patrulla" | "analisis" | "mapa";
 
@@ -59,13 +59,13 @@ export function ElegirIngreso() {
             return (
               <button key={o.modo} type="button" data-modo={o.modo} className={`elegir__opcion${permitido ? "" : " elegir__opcion--bloqueada"}`} onClick={() => elegir(o)}>
                 {o.modo === "central" ? (
-                  <IlustracionCentral className="elegir__ilustracion" />
+                  <IlustracionModuloCentral className="elegir__ilustracion" />
                 ) : o.modo === "patrulla" ? (
-                  <IlustracionPatrulla className="elegir__ilustracion" />
+                  <IlustracionModuloPatrulla className="elegir__ilustracion" />
+                ) : o.modo === "mapa" ? (
+                  <IlustracionModuloMapa className="elegir__ilustracion" />
                 ) : (
-                  <span className={`elegir__icono elegir__icono--${o.modo}`} aria-hidden="true">
-                    <Icono nombre={o.modo === "mapa" ? "mapa" : "grafico"} tamano={44} />
-                  </span>
+                  <IlustracionModuloAnalisis className="elegir__ilustracion" />
                 )}
                 <strong>{o.titulo}</strong>
                 <span className="texto-2">{o.texto}</span>

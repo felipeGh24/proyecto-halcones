@@ -290,3 +290,11 @@ Revisión de Halcones con las reglas del plugin UI/UX Pro Max (accesibilidad, ta
 - **Traspaso de datos Halcones → Análisis:** al cerrar turno ahora se guarda también el checklist de **inicio** (antes solo el de término), con sus observaciones y cuántas fotos llevaban.
 - **Análisis → Flota y checklist:** por móvil, turnos, km, procedimientos atendidos, llegada, turnos con novedad, fallas más frecuentes, cierres con poco combustible; ítems del checklist con más observaciones; fallas que se repiten (mismo ítem y móvil en 3+ turnos y 15 %+ de sus turnos); historial de checklists por turno y planilla Excel.
 - **Filtros nuevos en Análisis:** tipo de hecho (clave), móvil y origen (Central / terreno), con «Quitar filtros». Aplican a Panel, Patrones, Informes y al informe de gestión.
+
+## 23 · Mejoras de pantallas e interconexión (07-12-2026)
+
+- **Ilustraciones nuevas** de los cuatro módulos (Central, Patrullero, Mapa en vivo, Análisis) en la pantalla de elegir módulo y en el inicio de turno, con la paleta del logo.
+- **Central:** el tablero se titula «Tablero» (antes el título largo se cortaba); claves **frecuentes** de los últimos 30 días para elegir con un clic al crear un procedimiento; aviso de Google Maps más discreto; atajos **N** (nuevo), **A** (aviso a flota) y **?** (ayuda de atajos).
+- **App del patrullero:** recuerda el último turno de la persona en ese celular (modalidad, móvil, halcón, acompañante o lugar) y muestra el **último kilometraje** registrado del móvil, con aviso si el ingresado es menor o salta más de 2.000 km.
+- **Interconexión:** cada procedimiento tiene enlaces «Abrir en la Central», «Ver en Mapa en vivo» y «Ficha en Análisis» (según el rol). Los enlaces abren directo ese procedimiento (`?proc=` / `?folio=`).
+- **Documento de arquitectura** para TI y jefatura (Docs): módulos, flujo de un procedimiento, capas técnicas, seguridad y datos personales, paso a producción y decisiones pendientes.

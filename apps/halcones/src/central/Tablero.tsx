@@ -3,7 +3,7 @@ import { analizarPatrones, duracion, esActivo, infoDeClave, obtenerCliente, pued
 import { FiltrosMapa, Mapa, puntosVisibles, useFiltros, useLugares, type Seleccion } from "@plataforma/mapa";
 import { useLocation, useNavigate } from "react-router-dom";
 import type { Punto } from "@plataforma/datos";
-import { Boton, useUsuario } from "@plataforma/ui";
+import { Boton, useUsuario, Modal } from "@plataforma/ui";
 import { Cola, ordenarCola } from "./Cola";
 import { Detalle } from "./Detalle";
 import { DetalleMovil } from "./DetalleMovil";
@@ -45,18 +45,27 @@ export function Tablero() {
     return resumen(procedimientos.filter((p) => new Date(p.creadoEn).getTime() >= desde));
   }, [procedimientos, reportes]);
 
-  // Atajo: N abre un procedimiento nuevo.
+  // Atajos de teclado: N nuevo procedimiento, A aviso a la flota, ? ayuda. No actúan mientras se escribe o con una ventana abierta.
+  const [verAtajos, setVerAtajos] = useState(false);
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
-      const escribiendo = (e.target as HTMLElement).closest("input, textarea, select");
-      if (!escribiendo && e.key.toLowerCase() === "n" && puedeCrear && !creando) {
+      const escribiendo = (e.target as HTMLElement).closest("input, textarea, select, [contenteditable]");
+      if (escribiendo || e.ctrlKey || e.metaKey || e.altKey || creando || avisoFlota || verAtajos) return;
+      const k = e.key.toLowerCase();
+      if (k === "n" && puedeCrear) {
         e.preventDefault();
         setCreando(true);
+      } else if (k === "a" && puedeCrear) {
+        e.preventDefault();
+        setAvisoFlota(true);
+      } else if (e.key === "?") {
+        e.preventDefault();
+        setVerAtajos(true);
       }
     };
     window.addEventListener("keydown", tecla);
     return () => window.removeEventListener("keydown", tecla);
-  }, [puedeCrear, creando]);
+  }, [puedeCrear, creando, avisoFlota, verAtajos]);
 
   useEffect(() => {
     if (!simular) return;
@@ -71,15 +80,18 @@ export function Tablero() {
 
   return (
     <MarcoCentral
-      titulo="Central de Operaciones"
-      subtitulo="Turno en curso"
+      titulo="Tablero"
+      subtitulo="Central de Operaciones · turno en curso"
       acciones={
         <>
           <Boton variante={simular ? "secundario" : "fantasma"} icono="actualizar" onClick={() => setSimular((s) => !s)} title="Solo demo: mueve los móviles y avanza procedimientos">
             {simular ? "Simulando" : "Simular"}
           </Boton>
+          <Boton variante="fantasma" soloIcono icono="teclado" onClick={() => setVerAtajos(true)} title="Atajos de teclado (?)">
+            Atajos de teclado
+          </Boton>
           {puedeCrear && (
-            <Boton icono="megafono" onClick={() => setAvisoFlota(true)}>
+            <Boton icono="megafono" onClick={() => setAvisoFlota(true)} title="Atajo: tecla A">
               Aviso a flota
             </Boton>
           )}
@@ -220,6 +232,28 @@ export function Tablero() {
             setSeleccion({ tipo: "procedimiento", id });
           }}
         />
+      )}
+      {verAtajos && (
+        <Modal titulo="Atajos de teclado" subtitulo="Funcionan en el tablero cuando no estás escribiendo" onCerrar={() => setVerAtajos(false)}>
+          <dl className="atajos">
+            {[
+              ["N", "Nuevo procedimiento"],
+              ["A", "Aviso a la flota"],
+              ["↑ ↓ Enter", "Elegir clave en la lista"],
+              ["Esc", "Cerrar ventana"],
+              ["?", "Ver esta ayuda"],
+            ].map(([k, t]) => (
+              <div key={k}>
+                <dt>
+                  {k.split(" ").map((x) => (
+                    <kbd key={x}>{x}</kbd>
+                  ))}
+                </dt>
+                <dd>{t}</dd>
+              </div>
+            ))}
+          </dl>
+        </Modal>
       )}
     </MarcoCentral>
   );

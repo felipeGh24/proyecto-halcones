@@ -103,3 +103,35 @@ def test_plataforma_unificada(pagina):
     pagina.ir("/analisis/ingreso", 1200)
     assert "/halcones/" in p.url
     pagina.sin_errores()
+
+
+def test_enlaces_entre_modulos(pagina):
+    """Un procedimiento se abre desde la Central en el Mapa en vivo y en Análisis, con el mismo folio."""
+    p = pagina.page
+    pagina.entrar("admin@demo.cl")
+    pagina.abrir_turno_central("Admin Prueba", "1")
+    pagina.ir("/halcones/central/ajustes", 700)
+    p.click("text=Cargar datos de ejemplo")
+    p.locator(".ui-modal button").last.click()
+    p.wait_for_timeout(1500)
+    pagina.ir("/halcones/central", 2500)
+    # Atajos: «?» abre la ayuda.
+    p.keyboard.press("?")
+    p.wait_for_timeout(300)
+    assert "Atajos de teclado" in pagina.texto()
+    p.keyboard.press("Escape")
+    p.locator("text=P-0").first.click()  # una tarjeta de la cola
+    p.wait_for_timeout(800)
+    enlace = p.locator("a.enlaces-modulos__a:has-text('Ficha en Análisis')")
+    assert enlace.count() == 1
+    href = enlace.get_attribute("href")
+    folio = href.split("folio=")[1]
+    enlace.click()
+    p.wait_for_timeout(2000)
+    assert "/analisis/" in p.url
+    assert f"Ficha {folio}" in pagina.texto()
+    p.click("a.enlaces-modulos__a:has-text('Ver en Mapa en vivo')")
+    p.wait_for_timeout(2500)
+    assert "/georreferenciado/" in p.url
+    assert folio in pagina.texto()
+    pagina.sin_errores()

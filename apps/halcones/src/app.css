@@ -313,7 +313,7 @@ kbd { font-family: var(--fuente); font-size: 11px; border: 1px solid var(--borde
 .lugares__guia { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); background: var(--texto); color: #fff; padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 600; pointer-events: none; }
 .lugares .mapa-poi { position: static; }
 @media (max-width: 1000px) { .lugares { grid-template-columns: 1fr; } .lugares__lista { max-height: none; } }
-.nuevo__google { margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--ambar-suave); border: 1px solid #fedf89; color: #93370D; font-size: 12.5px; }
+.nuevo__google { margin: 0; padding: 2px 2px 6px; color: var(--texto-3); font-size: 12px; }
 .nuevo__enlace-google { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; font-size: 13px; }
 
 /* ---------- App del patrullero: tema «Marino vivo» ---------- */
@@ -369,7 +369,7 @@ kbd { font-family: var(--fuente); font-size: 11px; border: 1px solid var(--borde
 .elegir__opcion:hover, .elegir__opcion:focus-visible { border-color: var(--acento, #0891b2); box-shadow: 0 6px 20px rgb(8 145 178 / 0.15); }
 .elegir__opcion strong { font-size: 18px; }
 .elegir__opcion--bloqueada { opacity: 0.6; }
-.elegir__ilustracion { width: 100%; height: 120px; }
+.elegir__ilustracion { width: 100%; height: auto; aspect-ratio: 520 / 360; display: block; }
 
 /* ===== Ubicación en tiempo real ===== */
 .gps-paso { display: grid; gap: 12px; padding: 16px; border-radius: 16px; background: #fff; border: 1px solid var(--borde); }
@@ -700,3 +700,18 @@ kbd { font-family: var(--fuente); font-size: 11px; border: 1px solid var(--borde
 .elegir__icono--mapa { background: #e6f4f1; color: #0f766e; }
 .elegir__icono--analisis { background: #eef2ff; color: #3538cd; }
 @media (min-width: 1100px) { .elegir__caja { max-width: 1080px; } .elegir__opciones { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* Claves frecuentes: un clic para elegir */
+.buscador-clave__frecuentes { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+.chip-clave { display: inline-flex; gap: 6px; align-items: center; min-height: 32px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--borde); background: var(--superficie, #f4f6f9); font: 500 12.5px var(--fuente); color: var(--texto); cursor: pointer; }
+.chip-clave:hover, .chip-clave:focus-visible { border-color: var(--primario); background: #fff; }
+.chip-clave b { font-size: 12px; }
+.chip-clave::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #12b76a; }
+.chip-clave[data-semaforo="rojo"]::before { background: #d92d20; }
+.chip-clave[data-semaforo="amarillo"]::before { background: #f79009; }
+/* Ayuda de atajos */
+.atajos { display: grid; gap: 10px; margin: 0; }
+.atajos div { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.atajos dt { display: flex; gap: 4px; }
+.atajos dd { margin: 0; color: var(--texto-2); }
+kbd { display: inline-grid; place-items: center; min-width: 28px; height: 26px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--borde); border-bottom-width: 2px; background: #fff; font: 600 12px var(--fuente); color: var(--texto); }
+.patrulla__recordado { margin: 0; padding: 10px 12px; border-radius: 10px; background: #ecfdf3; border: 1px solid #abefc6; color: #067647; font-size: 14px; }

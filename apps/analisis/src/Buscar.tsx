@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import { useLocation } from "react-router-dom";
 import {
   duracion,
   ESTADOS,
@@ -17,7 +18,7 @@ import {
   type Procedimiento,
   type Usuario,
 } from "@plataforma/datos";
-import { Boton, Insignia, LogoHalcones, Semaforo, Tarjeta, useSesion, useUsuario, Vacio } from "@plataforma/ui";
+import { Boton, EnlacesModulos, Insignia, LogoHalcones, Semaforo, Tarjeta, useSesion, useUsuario, Vacio } from "@plataforma/ui";
 import { MarcoAnalisis } from "./MarcoAnalisis";
 
 const MAX_RESULTADOS = 60;
@@ -51,6 +52,16 @@ export function Buscar() {
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
   const [elegidoId, setElegidoId] = useState<string | null>(null);
+  // «?folio=P-…» (desde la Central o el Mapa en vivo): busca y abre esa ficha.
+  const ruta = useLocation();
+  useEffect(() => {
+    const folio = new URLSearchParams(ruta.search).get("folio");
+    const p = folio ? procedimientos.find((x) => x.folio === folio) : undefined;
+    if (folio) setTexto(folio);
+    if (p) setElegidoId(p.id);
+    // Solo al llegar con el enlace.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ruta.search]);
 
   const resultados = useMemo(() => {
     const q = normal(texto.trim());
@@ -184,6 +195,9 @@ function DetalleConDescarga({ proc, chat, conDatos, usuario }: { proc: Procedimi
         }
       >
         <FichaProcedimiento proc={proc} chat={chat} conDatos={conDatos} />
+        <div style={{ marginTop: 12 }}>
+          <EnlacesModulos proc={proc} />
+        </div>
         <p className="pequeno texto-3" style={{ marginTop: 12 }}>
           Al descargar se abre la ventana de impresión: elige «Guardar como PDF». Cada descarga queda registrada con tu nombre.
         </p>

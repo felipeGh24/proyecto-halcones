@@ -1,5 +1,6 @@
 /** Íconos de trazo propios (sin dependencias). 24×24, se pintan con currentColor. */
 const TRAZOS = {
+  teclado: "M3 7h18v10H3zM6 10h.01M9 10h.01M12 10h.01M15 10h.01M18 10h.01M7 14h10",
   escudo: "M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z",
   inicio: "M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10",
   lista: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",

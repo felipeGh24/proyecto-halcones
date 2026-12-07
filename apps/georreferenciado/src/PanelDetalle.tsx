@@ -1,6 +1,6 @@
 import { describirSenal, ESTADOS, ESTADOS_MOVIL, hora, movilesCercanos, obtenerClave, obtenerCliente, puede, useDatos } from "@plataforma/datos";
 import type { Seleccion } from "@plataforma/mapa";
-import { avisar, Boton, Insignia, Semaforo, useUsuario } from "@plataforma/ui";
+import { avisar, Boton, Insignia, Semaforo, useUsuario, EnlacesModulos } from "@plataforma/ui";
 
 /** Panel lateral del mapa: detalle del procedimiento o del móvil seleccionado. */
 export function PanelDetalle({ seleccion, onCerrar, onSeleccionar }: { seleccion: NonNullable<Seleccion>; onCerrar: () => void; onSeleccionar: (s: Seleccion) => void }) {
@@ -65,6 +65,7 @@ export function PanelDetalle({ seleccion, onCerrar, onSeleccionar }: { seleccion
         </h2>
         <p className="texto-2">{p.direccion}</p>
         <p className="pequeno texto-3">{p.unidadVecinal ? `UV ${String(p.unidadVecinal).padStart(2, "0")} · ${p.barrio}` : ""}</p>
+        <EnlacesModulos proc={p} />
         <div className="detalle-fila">
           <Insignia tono={p.estado === "recibido" ? "peligro" : "info"} punto>
             {ESTADOS[p.estado].etiqueta}
