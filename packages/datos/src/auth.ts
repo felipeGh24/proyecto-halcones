@@ -121,6 +121,9 @@ export const USUARIOS_DEMO: Usuario[] = [
   { id: "u-anal", nombre: "Analista Demo", correo: "analista@demo.cl", rol: "analista" },
 ];
 
+/** Cuentas que se ofrecen en la pantalla de ingreso. «Patrullera Dos» existe solo para probar dos unidades a la vez. */
+export const USUARIOS_DEMO_VISIBLES: Usuario[] = USUARIOS_DEMO.filter((u) => u.id !== "u-patr2");
+
 const CLAVE_SESION = "plataforma.sesion.v1";
 const INACTIVIDAD_MS = 30 * 60 * 1000;
 const MAX_INTENTOS = 5;

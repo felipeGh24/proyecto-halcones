@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { CONTRASENA_DEMO, iniciarSesion, modulosDe, PLATAFORMA, ROLES, SISTEMAS, tieneAlgunAcceso, USUARIOS_DEMO, type Sesion } from "@plataforma/datos";
+import { CONTRASENA_DEMO, iniciarSesion, modulosDe, PLATAFORMA, ROLES, SISTEMAS, tieneAlgunAcceso, USUARIOS_DEMO_VISIBLES, type Sesion } from "@plataforma/datos";
 import { urlRuta } from "./Marco";
 import { Boton, Campo, Insignia } from "./componentes";
 import { EmblemaHalcon, IlustracionCentralPatrulla } from "./Ilustraciones";
@@ -176,7 +176,7 @@ export function PantallaIngreso({ puntos, destino }: { puntos: string[]; destino
             </p>
           </div>
           <div className="ui-demo__cuentas">
-            {USUARIOS_DEMO.map((u) => {
+            {USUARIOS_DEMO_VISIBLES.map((u) => {
               const permitido = tieneAlgunAcceso(u.rol);
               const modulos = modulosDe(u.rol).join(" · ");
               return (
