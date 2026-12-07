@@ -66,3 +66,6 @@ button.enlace:focus-visible { box-shadow: var(--foco); border-radius: 4px; }
 .geo__mapa { position: relative; }
 .geo__ubicando { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 3; display: flex; justify-content: space-between; gap: 12px; align-items: center; background: var(--texto); color: #fff; border-radius: 8px; padding: 10px 14px; font-size: 13px; box-shadow: var(--sombra-flotante); }
 .geo__ubicando button.enlace { color: #fff; text-decoration: underline; }
+/* Muro: el selector Plano/Satélite va bajo la barra de cifras y «Salir» sobre la atribución */
+.muro .mapa__fondo { top: 128px; right: 20px; }
+.muro__salir { bottom: 44px; }
