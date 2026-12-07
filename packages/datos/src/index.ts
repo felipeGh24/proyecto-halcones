@@ -16,6 +16,7 @@ export * from "./adjuntos";
 export { datosVacios } from "./demo/semilla";
 export * from "./geocodificar";
 export * from "./terreno";
+export * from "./informe";
 export * from "./turno-central";
 export * from "./senal";
 export * from "./kml";

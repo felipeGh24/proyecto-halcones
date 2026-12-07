@@ -99,3 +99,55 @@
   .ficha__tabla tr { break-inside: avoid; }
   @page { margin: 16mm; }
 }
+
+/* ===== Informe de gestión ===== */
+.informes { grid-template-columns: minmax(0, 1fr); }
+.informes__acciones { display: flex; gap: 8px; flex-wrap: wrap; }
+.informe-vista { background: #e9ecf1; border-radius: 14px; padding: 24px; overflow: auto; }
+.informe-vista .informe-doc__pagina { background: #fff; max-width: 820px; margin: 0 auto 20px; padding: 40px 44px; border-radius: 4px; box-shadow: 0 2px 10px rgba(16, 24, 40, .12); }
+.informe-doc { color: #101828; font-size: 13px; line-height: 1.5; }
+.informe-doc h1 { font-size: 26px; margin: 2px 0 4px; letter-spacing: -.01em; }
+.informe-doc h2 { font-size: 16px; margin: 22px 0 8px; padding-bottom: 6px; border-bottom: 2px solid #161b22; }
+.informe-doc h2:first-child { margin-top: 0; }
+.informe-doc h3 { font-size: 14px; margin: 16px 0 6px; }
+.informe-doc__portada { display: flex; gap: 20px; align-items: center; padding-bottom: 18px; margin-bottom: 18px; border-bottom: 1px solid #d0d5dd; }
+.informe-doc__antetitulo { margin: 0; font-size: 12px; color: #475467; text-transform: uppercase; letter-spacing: .05em; }
+.informe-doc__periodo { margin: 0; font-size: 15px; font-weight: 600; color: #344054; }
+.informe-doc__meta { margin: 4px 0 0; font-size: 11px; color: #667085; }
+.informe-doc__demo { margin: 0 0 16px; padding: 6px 10px; border: 1px dashed #b42318; color: #b42318; font-weight: 700; text-align: center; letter-spacing: .06em; font-size: 12px; }
+.informe-doc__kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border: 1px solid #d0d5dd; border-radius: 8px; }
+.informe-doc__kpis--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.informe-doc__kpis > div { display: grid; gap: 2px; padding: 10px 12px; border-left: 1px solid #e4e7ec; align-content: start; }
+.informe-doc__kpis > div:first-child { border-left: 0; }
+.informe-doc__kpis span { font-size: 11px; color: #475467; }
+.informe-doc__kpis b { font-size: 22px; }
+.informe-doc__kpis small { font-size: 11px; color: #667085; }
+.informe-doc .peor { color: #b42318; font-weight: 600; }
+.informe-doc .mejor { color: #067647; font-weight: 600; }
+.informe-doc__frases { margin: 14px 0 0; padding-left: 18px; display: grid; gap: 6px; }
+.informe-doc__nota { margin: 0 0 10px; font-size: 12px; color: #475467; }
+.informe-doc__tabla { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+.informe-doc__tabla th { text-align: left; font-size: 11px; color: #475467; font-weight: 600; padding: 6px; border-bottom: 1px solid #98a2b3; }
+.informe-doc__tabla td { padding: 6px; border-bottom: 1px solid #e4e7ec; vertical-align: top; }
+.informe-doc__tabla .num { text-align: right; font-variant-numeric: tabular-nums; }
+.informe-doc__recs { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+.informe-doc__recs li { display: grid; gap: 2px; }
+.informe-doc__recs span { color: #475467; font-size: 12px; }
+.informe-doc__pie { margin-top: 24px; padding-top: 8px; border-top: 1px solid #d0d5dd; font-size: 10px; color: #667085; }
+.mapa-zonas { margin: 0; }
+.mapa-zonas svg { width: 100%; max-height: 430px; display: block; }
+.mapa-zonas__leyenda { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 11px; color: #475467; margin-top: 6px; }
+.mapa-zonas__leyenda i { width: 18px; height: 10px; border-radius: 2px; border: 1px solid #d0d5dd; }
+.mapa-zonas__circulo { margin-left: 12px; display: inline-flex; gap: 6px; align-items: center; }
+.mapa-zonas__circulo b { width: 18px; height: 18px; border-radius: 50%; background: #111827; color: #fff; display: inline-grid; place-items: center; font-size: 11px; }
+#informe-impresion { display: none; }
+@media print {
+  body.imprimir-informe > *:not(#informe-impresion) { display: none !important; }
+  body.imprimir-informe #informe-impresion { display: block; }
+  body.imprimir-informe .informe-doc__pagina { break-after: page; }
+  body.imprimir-informe .informe-doc__pagina:last-child { break-after: auto; }
+  body.imprimir-informe .informe-doc__tabla tr, body.imprimir-informe .mapa-zonas { break-inside: avoid; }
+  body.imprimir-informe * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+@media screen and (max-width: 700px) { .informe-doc__kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .informe-vista { padding: 8px; } .informe-vista .informe-doc__pagina { padding: 20px; } }
+.informe-doc__tabla .num, .informe-doc__tabla th { white-space: nowrap; }

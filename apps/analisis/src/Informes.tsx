@@ -1,6 +1,9 @@
 import { ESTADOS, fechaHora, infoDeClave, numero, obtenerClave, puede, tiemposDe, TURNOS, turnoDe, type Procedimiento } from "@plataforma/datos";
-import { Boton, Tarjeta, useUsuario } from "@plataforma/ui";
-import { BarraFiltros, nombrePeriodo, useFiltros } from "./filtros";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { Boton, Tarjeta, useSesion, useUsuario } from "@plataforma/ui";
+import { BarraFiltros, PERIODOS, useFiltros } from "./filtros";
+import { DocumentoInforme, useInforme } from "./InformeGestion";
 import { MarcoAnalisis } from "./MarcoAnalisis";
 
 const min = (v: number | null) => (v == null ? "" : v.toFixed(1).replace(".", ","));
@@ -42,38 +45,70 @@ function exportarCsv(procs: Procedimiento[], conDatosPersonales: boolean) {
 
 export function Informes() {
   const usuario = useUsuario();
+  const { sesion } = useSesion();
+  const demo = sesion?.modo === "demo";
   const { actual, estado } = useFiltros();
   const puedeExportar = puede(usuario.rol, "exportar");
   const conDatos = puede(usuario.rol, "ver_datos_personales");
+  const d = useInforme();
+  const [imprimiendo, setImprimiendo] = useState(false);
+
+  useEffect(() => {
+    if (!imprimiendo) return;
+    const antes = document.title;
+    const hoy = new Date().toISOString().slice(0, 10);
+    document.title = `Informe de gestión ${PERIODOS.find((p) => p.valor === estado.periodo)?.texto.toLowerCase() ?? ""} ${hoy}`;
+    document.body.classList.add("imprimir-informe");
+    const fin = () => {
+      document.body.classList.remove("imprimir-informe");
+      document.title = antes;
+      setImprimiendo(false);
+    };
+    window.addEventListener("afterprint", fin, { once: true });
+    const t = window.setTimeout(() => window.print(), 80);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener("afterprint", fin);
+      document.body.classList.remove("imprimir-informe");
+      document.title = antes;
+    };
+  }, [imprimiendo, estado.periodo]);
 
   return (
-    <MarcoAnalisis titulo="Informes" subtitulo="Exportar los datos filtrados o imprimir el panel">
+    <MarcoAnalisis titulo="Informes" subtitulo="Informe de gestión listo para entregar, y datos para Excel">
       <div className="analisis">
         <BarraFiltros />
         <div className="informes">
-          <Tarjeta titulo="Datos para Excel" subtitulo={`${numero(actual.length)} procedimientos · ${nombrePeriodo(estado.periodo).toLowerCase()}, con sus tiempos por etapa.`}>
-            <p className="pequeno texto-2" style={{ marginBottom: 12 }}>
-              {conDatos ? "Incluye la dirección. Trátalo como información reservada." : "Sin datos personales ni direcciones: solo unidad vecinal y barrio."}
-            </p>
-            <Boton variante="primario" icono="descargar" disabled={!puedeExportar || actual.length === 0} onClick={() => exportarCsv(actual, conDatos)}>
-              Descargar planilla (CSV para Excel)
-            </Boton>
-          </Tarjeta>
-          <Tarjeta titulo="Informe para imprimir o PDF" subtitulo="Abre el panel de jefatura y usa «Imprimir» del navegador; elige «Guardar como PDF».">
-            <Boton icono="imprimir" onClick={() => window.print()}>
-              Imprimir esta página
-            </Boton>
-            <p className="pequeno texto-3" style={{ marginTop: 12 }}>
-              El informe mensual en PDF con formato para el concejo se generará en el servidor al conectar la base de datos, y cada descarga quedará en la auditoría.
-            </p>
-          </Tarjeta>
-          <Tarjeta titulo="Power BI u otras herramientas" subtitulo="Opcional, para equipos que ya trabajan con Power BI">
-            <p className="pequeno texto-2">
-              Al conectar la base, se entrega la vista <code>v_tiempos_procedimiento</code> con un usuario de solo lectura y sin datos personales. Tiene las mismas fórmulas que este panel.
+          <Tarjeta
+            titulo={`Informe de gestión · ${PERIODOS.find((p) => p.valor === estado.periodo)?.texto ?? ""}`}
+            subtitulo={`${d.titulo} · ${numero(actual.length)} procedimientos. Elige arriba el periodo: diario, semanal, mensual, trimestral, semestral o anual.`}
+            acciones={
+              <div className="informes__acciones">
+                <Boton variante="primario" icono="descargar" disabled={actual.length === 0} onClick={() => setImprimiendo(true)}>
+                  Descargar PDF
+                </Boton>
+                <Boton icono="descargar" disabled={!puedeExportar || actual.length === 0} onClick={() => exportarCsv(actual, conDatos)}>
+                  Planilla Excel
+                </Boton>
+              </div>
+            }
+          >
+            <p className="pequeno texto-3">
+              Al descargar se abre la ventana de impresión: elige «Guardar como PDF». La planilla trae cada procedimiento con sus tiempos{conDatos ? " y la dirección (información reservada)" : ", sin datos personales"}.
             </p>
           </Tarjeta>
+          <div className="informe-vista" aria-label="Vista previa del informe">
+            <DocumentoInforme d={d} autor={usuario.nombre} demo={demo} conDatos={conDatos} />
+          </div>
         </div>
       </div>
+      {imprimiendo &&
+        createPortal(
+          <div id="informe-impresion">
+            <DocumentoInforme d={d} autor={usuario.nombre} demo={demo} conDatos={conDatos} />
+          </div>,
+          document.body,
+        )}
     </MarcoAnalisis>
   );
 }

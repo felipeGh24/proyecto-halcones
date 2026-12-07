@@ -114,7 +114,7 @@ export const textoFranja = (f: Franja) => `${hh(f.desde)}–${hh(f.hasta)}`;
 export const textoDias = (d: number[]) => d.map((x) => DIAS_SEMANA[x]).join(" y ");
 
 /** Ventana de `largo` horas consecutivas (circular) con más casos. */
-function mejorFranja(porHora: number[], largo: number): Franja {
+export function mejorFranja(porHora: number[], largo: number): Franja {
   const total = porHora.reduce((s, v) => s + v, 0) || 1;
   let mejor = 0;
   let inicio = 0;
@@ -129,11 +129,11 @@ function mejorFranja(porHora: number[], largo: number): Franja {
   return { desde: inicio, hasta: (inicio + largo) % 24, participacion: mejor / total };
 }
 
-function topDias(porDia: number[], n = 2) {
+export function topDias(porDia: number[], n = 2) {
   return porDia.map((v, i) => ({ v, i })).sort((a, b) => b.v - a.v).slice(0, n).map((x) => x.i).sort((a, b) => a - b);
 }
 
-function topClaves(procs: Procedimiento[], n = 3) {
+export function topClaves(procs: Procedimiento[], n = 3) {
   const m = new Map<number, number>();
   procs.forEach((p) => m.set(p.claveNumero, (m.get(p.claveNumero) ?? 0) + 1));
   return [...m.entries()].map(([numero, c]) => ({ numero, n: c })).sort((a, b) => b.n - a.n).slice(0, n);

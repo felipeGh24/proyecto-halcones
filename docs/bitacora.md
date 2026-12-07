@@ -275,3 +275,10 @@ Revisión de Halcones con las reglas del plugin UI/UX Pro Max (accesibilidad, ta
 - **Periodos de informe:** Diario, Semanal, Mensual, Trimestral, Semestral y Anual, comparados siempre con el periodo anterior. Aplican a Panel, Patrones, Terreno e Informes.
 - **Buscar procedimiento:** por folio, número o nombre de clave, sector, unidad, y (jefatura) dirección o patrullero, con rango de fechas. La ficha muestra datos, tiempos, relato, unidades, bitácora y mensajes con la Central.
 - **Descargar PDF:** la ficha se imprime sola con encabezado municipal, marca «documento de demostración» en la demo y pie con quién la descargó. Cada descarga queda en la auditoría. El analista la ve y descarga sin datos personales.
+
+## 21 · Informe de gestión con zonas de calor (07-12-2026)
+
+- Nuevo «Informe de gestión» en Análisis → Informes, para cualquier periodo (diario a anual) y respetando los filtros. Se ve en pantalla como documento y se descarga en PDF (ventana de impresión → «Guardar como PDF»), con marca de demostración en la demo.
+- Contenido: portada, resumen con indicadores vs periodo anterior y frases automáticas; **zonas de calor** (calculadas por el sistema, áreas de ~750 m que no se solapan) con mapa propio en SVG de las UV, tabla con casos, cambio, franja horaria, tipos de hecho, llegada y presencia preventiva; claves más frecuentes con cambio; UV con más casos; día × hora; por turno; cumplimiento por prioridad; trabajo en terreno y brechas; recomendaciones del motor de patrones.
+- El usuario eligió zonas calculadas por el sistema (opción B), no dibujadas a mano.
+- Cálculo en `packages/datos/src/informe.ts` (`zonasDeCalor`, `clavesConCambio`, `porTurno`, `frasesResumen`) con pruebas unitarias.
