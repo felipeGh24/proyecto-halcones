@@ -7,6 +7,7 @@ import { createServer } from "node:http";
 import { existsSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { exec } from "node:child_process";
+import { networkInterfaces } from "node:os";
 import { dirname, extname, join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -67,11 +68,14 @@ function escuchar(puerto, intentos = 10) {
     process.exit(1);
   });
   servidor.listen(puerto, () => {
-    const url = `http://localhost:${puerto}/halcones/ingreso`;
+    const url = `http://localhost:${puerto}/halcones/`;
     console.log("\n  Plataforma de Seguridad Pública · demo");
     console.log(`  Halcones:          http://localhost:${puerto}/halcones/`);
-    console.log(`  Georreferenciado:  http://localhost:${puerto}/georreferenciado/`);
+    console.log(`  Mapa en vivo:      http://localhost:${puerto}/georreferenciado/`);
     console.log(`  Análisis:          http://localhost:${puerto}/analisis/`);
+    // Para abrir la demo desde un celular en la misma red wifi.
+    const ips = Object.values(networkInterfaces()).flat().filter((i) => i && i.family === "IPv4" && !i.internal).map((i) => i.address);
+    if (ips.length) console.log(`\n  Desde un celular en la misma wifi:  http://${ips[0]}:${puerto}/halcones/`);
     console.log("\n  Deja esta ventana abierta mientras usas los sistemas. Para terminar, ciérrala.\n");
     if (!process.argv.includes("--sin-navegador")) abrirNavegador(url);
   });
