@@ -1,5 +1,4 @@
 import { SEMAFOROS } from "@plataforma/datos";
-import { COLORES_BARRIO } from "./Mapa";
 
 /** Leyenda del mapa: el color siempre va con su texto. */
 export function LeyendaMapa() {
@@ -52,17 +51,20 @@ export function EscalaCoropleta({ titulo, min, max }: { titulo: string; min: str
   );
 }
 
-/** Leyenda de los colores de barrio. */
+/** Leyenda de las unidades vecinales: cada una con su color del mapa municipal de Google My Maps. */
 export function LeyendaBarrios() {
+  const muestra = Object.values(COLORES_UV_MUESTRA);
   return (
-    <div className="mapa-leyenda" aria-label="Barrios">
-      <strong>Barrios</strong>
-      {Object.entries(COLORES_BARRIO).map(([b, c]) => (
-        <span key={b}>
-          <i className="cuadro" style={{ background: c }} />
-          {b.replace(/^Barrio /, "")}
-        </span>
-      ))}
+    <div className="mapa-leyenda" aria-label="Unidades vecinales">
+      <strong>Unidades vecinales</strong>
+      <span>
+        {muestra.map((c) => (
+          <i key={c} className="cuadro" style={{ background: c, marginRight: 2 }} />
+        ))}
+        48 UV · colores del mapa municipal
+      </span>
     </div>
   );
 }
+
+const COLORES_UV_MUESTRA = { a: "#0055FF", b: "#FF0000", c: "#0F9D58", d: "#FFAA00", e: "#9C27B0" };

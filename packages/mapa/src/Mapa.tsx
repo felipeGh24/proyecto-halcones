@@ -445,11 +445,12 @@ export function Mapa({
     if (!m || !listo) return;
     if (!coropleta) {
       if (colorBarrios) {
-        const expr: unknown[] = ["match", ["get", "barrio"]];
-        for (const [b, c] of Object.entries(COLORES_BARRIO)) expr.push(b, c);
-        expr.push("#FFFFFF");
-        m.setPaintProperty("uv-relleno", "fill-color", expr as never);
-        m.setPaintProperty("uv-relleno", "fill-opacity", fondo === "satelite" ? 0 : conBase ? 0.28 : 0.5);
+        // Cada UV con su color del mapa de Google My Maps de la municipalidad (si falta, el color de su barrio).
+        const porBarrio: unknown[] = ["match", ["get", "barrio"]];
+        for (const [b, c] of Object.entries(COLORES_BARRIO)) porBarrio.push(b, c);
+        porBarrio.push("#FFFFFF");
+        m.setPaintProperty("uv-relleno", "fill-color", ["coalesce", ["get", "color"], porBarrio] as never);
+        m.setPaintProperty("uv-relleno", "fill-opacity", fondo === "satelite" ? 0.18 : conBase ? 0.3 : 0.42);
       } else {
         m.setPaintProperty("uv-relleno", "fill-color", "#FFFFFF");
         m.setPaintProperty("uv-relleno", "fill-opacity", fondo === "satelite" ? 0 : conBase ? 0.05 : 0.3);
@@ -469,9 +470,9 @@ export function Mapa({
     if (!m || !listo || !m.getLayer("satelite")) return;
     m.setLayoutProperty("satelite", "visibility", fondo === "satelite" ? "visible" : "none");
     modoCallesLocales(m, fondo === "satelite" ? "satelite" : conBase ? "oculto" : "plano");
-    m.setPaintProperty("uv-borde", "line-color", fondo === "satelite" ? "#FFFFFF" : conBase ? "#667085" : "#98A2B3");
+    m.setPaintProperty("uv-borde", "line-color", fondo === "satelite" ? "#FFFFFF" : colorBarrios ? (["coalesce", ["get", "color"], "#98A2B3"] as never) : conBase ? "#667085" : "#98A2B3");
     m.fire("moveend");
-  }, [listo, fondo, conBase]);
+  }, [listo, fondo, conBase, colorBarrios]);
 
   // Nombres de barrios y números de UV (marcadores HTML: no dependen de fuentes del proveedor de mapas).
   const conBarrios = !!etiquetas?.barrios;
@@ -483,7 +484,9 @@ export function Mapa({
     etiquetasHtml.current = [];
     if (conUVs || conBarrios) {
       for (const f of UNIDADES_VECINALES.features) {
-        const c = centroideUV(f.properties.uv);
+        // Número donde lo pone el mapa de My Maps de la municipalidad; si no, al centro de la UV.
+        const e = f.properties.etiqueta;
+        const c = e ? { lng: e[0], lat: e[1] } : centroideUV(f.properties.uv);
         if (!c) continue;
         const el = document.createElement("span");
         el.className = "mapa-etiqueta-uv";

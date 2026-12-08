@@ -312,3 +312,9 @@ Revisión de Halcones con las reglas del plugin UI/UX Pro Max (accesibilidad, ta
 - El usuario envió «Unidades vecinales Conchalí.kml» (48 UV con su barrio). Se guardó en `packages/datos/src/geo/fuente/` como fuente oficial y se regeneraron los límites de `unidades-vecinales.json` desde él.
 - Coincidía con lo que ya usaba la plataforma: 42 UV idénticas y 6 (UV 05, 20, 28, 30, 33 y 44) con diferencias de hasta ~3,5 m en algunos vértices, ahora corregidas.
 - Este archivo trae solo las unidades vecinales; las demás capas de My Maps (si las hay) siguen pendientes.
+
+## 26 · Colores de las UV del mapa municipal de Google My Maps (07-12-2026)
+
+- El usuario envió la exportación de su mapa de Google My Maps «UNIDADES VECINALES CONCHALÍ» (polígonos con un color por UV y una capa con la posición del número de cada UV). Guardada en `packages/datos/src/geo/fuente/unidades-vecinales-mymaps.kml`.
+- Cada UV toma su **color** de ese mapa (relleno y borde) y su **número** se ubica donde lo pone ese mapa. Los límites siguen siendo los del KML oficial (en 5 UV la copia de My Maps tiene vértices corridos unos metros).
+- La leyenda dice «Unidades vecinales · colores del mapa municipal» en vez de los 7 colores por barrio.

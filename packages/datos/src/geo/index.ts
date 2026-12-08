@@ -9,6 +9,10 @@ export interface PropiedadesUV {
   uv: number;
   nombre: string;
   barrio: string;
+  /** Color de la UV en el mapa «UNIDADES VECINALES CONCHALÍ» de Google My Maps de la municipalidad. */
+  color?: string;
+  /** Dónde va el número de la UV en ese mismo mapa [lng, lat]. */
+  etiqueta?: [number, number];
 }
 
 type Anillo = [number, number][];
