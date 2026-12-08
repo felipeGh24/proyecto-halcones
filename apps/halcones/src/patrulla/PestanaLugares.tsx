@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { distanciaMetros, normalizarTexto, type Punto } from "@plataforma/datos";
-import { useLugares } from "@plataforma/mapa";
+import { useLugares, MAPA_GOOGLE_URL } from "@plataforma/mapa";
 import { Icono } from "@plataforma/ui";
 
 /**
@@ -89,6 +89,10 @@ export function PestanaLugares({ desde }: { desde: Punto | null }) {
   return (
     <div className="lugares-p">
       <h1 className="pestana__titulo">Lugares</h1>
+      <a className="mapa-google-enlace" href={MAPA_GOOGLE_URL} target="_blank" rel="noreferrer noopener">
+        <Icono nombre="mapa" tamano={18} />
+        Mapa HALCONES en Google (unidades vecinales)
+      </a>
       <label className="lugares-p__buscar">
         <Icono nombre="buscar" tamano={20} />
         <input

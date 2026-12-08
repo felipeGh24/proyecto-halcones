@@ -1,7 +1,7 @@
 import { useLocation } from "react-router-dom";
 import { useMemo, useState, useEffect } from "react";
 import { describirSenal, analizarPatrones, esActivo, leerPuntosInteres, ubicarPunto, normalizar, obtenerClave, TIPOS_REPORTE, useDatos, type PuntoInteres, type Punto } from "@plataforma/datos";
-import { CAPAS_INICIALES, EscalaCoropleta, LeyendaBarrios, LeyendaMapa, Mapa, type Capas, type MarcaMapa, type Seleccion } from "@plataforma/mapa";
+import { CAPAS_INICIALES, MAPA_GOOGLE_URL, EscalaCoropleta, LeyendaBarrios, LeyendaMapa, Mapa, type Capas, type MarcaMapa, type Seleccion } from "@plataforma/mapa";
 import { avisar, Icono, Insignia, Semaforo, useUsuario } from "@plataforma/ui";
 import { MarcoGeo } from "./MarcoGeo";
 import { PuntosPropios } from "./PuntosPropios";
@@ -87,6 +87,9 @@ export function EnVivo() {
 
   return (
     <MarcoGeo titulo="Mapa en vivo" subtitulo={`${activos.length} procedimientos activos · ${moviles.filter((m) => m.estado === "disponible").length} móviles disponibles`}>
+      <a className="mapa-google-enlace mapa-google-enlace--flotante" href={MAPA_GOOGLE_URL} target="_blank" rel="noreferrer noopener">
+        Ver mapa HALCONES en Google My Maps ›
+      </a>
       <div className="geo">
         <aside className="geo__panel ui-tarjeta">
           <div className="geo__buscar">

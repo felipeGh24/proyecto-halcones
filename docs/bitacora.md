@@ -318,3 +318,4 @@ Revisión de Halcones con las reglas del plugin UI/UX Pro Max (accesibilidad, ta
 - El usuario envió la exportación de su mapa de Google My Maps «UNIDADES VECINALES CONCHALÍ» (polígonos con un color por UV y una capa con la posición del número de cada UV). Guardada en `packages/datos/src/geo/fuente/unidades-vecinales-mymaps.kml`.
 - Cada UV toma su **color** de ese mapa (relleno y borde) y su **número** se ubica donde lo pone ese mapa. Los límites siguen siendo los del KML oficial (en 5 UV la copia de My Maps tiene vértices corridos unos metros).
 - La leyenda dice «Unidades vecinales · colores del mapa municipal» en vez de los 7 colores por barrio.
+- El usuario creó el mapa «HALCONES» en Google My Maps (cuenta municipal) con esas dos capas. Enlace en «Mapa en vivo» y en la pestaña Lugares del patrullero (`MAPA_GOOGLE_URL`, configurable con `VITE_MAPA_GOOGLE_URL`).
