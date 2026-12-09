@@ -31,6 +31,8 @@ export function InicioTurno() {
   const [km, setKm] = useState("");
   const [combustible, setCombustible] = useState("FULL");
   const [checklist, setChecklist] = useState(checklistInicial);
+  const [verChecklist, setVerChecklist] = useState(false);
+  const novedadesMovil = novedadesChecklist(checklist);
   const [ppu, setPpu] = useState(() => (movilId ? leerPpu(movilId) : ""));
   const [lugar, setLugar] = useState(ultimo?.lugar ?? "");
   const [halcon, setHalcon] = useState(ultimo?.halcon ?? "");
@@ -151,6 +153,8 @@ export function InicioTurno() {
             Completamos con tu último turno{ultimo.movilId && movilElegido ? ` (${movilElegido.nombre}${ultimo.halcon ? ` · halcón ${ultimo.halcon}` : ""})` : ""}. Revisa y cambia lo que sea distinto hoy.
           </p>
         )}
+        <section className="paso-turno" aria-labelledby="paso-1">
+        <h2 className="paso-turno__titulo" id="paso-1"><span>1</span> ¿Cómo sales hoy?</h2>
         <Segmentos<Modalidad>
           etiqueta="Servicio"
           valor={modalidad}
@@ -218,17 +222,24 @@ export function InicioTurno() {
             </select>
           </Campo>
         )}
+        </section>
+        <section className="paso-turno" aria-labelledby="paso-2">
+        <h2 className="paso-turno__titulo" id="paso-2"><span>2</span> Tripulación</h2>
         <Campo etiqueta="Tu nombre" htmlFor="nombre" ayuda="Así te verá la Central.">
           <input id="nombre" className="ui-entrada" value={nombre} onChange={(e) => setNombre(e.target.value)} autoComplete="name" />
         </Campo>
-        <Campo etiqueta="N.º de halcón (opcional)" htmlFor="halcon" ayuda="Aparece en tus reportes.">
-          <input id="halcon" className="ui-entrada" inputMode="numeric" value={halcon} onChange={(e) => setHalcon(e.target.value.slice(0, 10))} placeholder="Ej.: 12" />
-        </Campo>
-        <Campo etiqueta="Acompañante (opcional)" htmlFor="acomp">
-          <input id="acomp" className="ui-entrada" value={acompanante} onChange={(e) => setAcompanante(e.target.value)} />
-        </Campo>
+        <div className="dos-columnas dos-columnas--estrecha">
+          <Campo etiqueta="N.º de halcón" htmlFor="halcon" ayuda="Opcional">
+            <input id="halcon" className="ui-entrada" inputMode="numeric" value={halcon} onChange={(e) => setHalcon(e.target.value.slice(0, 10))} placeholder="Ej.: 12" />
+          </Campo>
+          <Campo etiqueta="Acompañante" htmlFor="acomp" ayuda="Opcional">
+            <input id="acomp" className="ui-entrada" value={acompanante} onChange={(e) => setAcompanante(e.target.value)} />
+          </Campo>
+        </div>
+        </section>
         {conMovil && (
-          <>
+          <section className="paso-turno" aria-labelledby="paso-3">
+            <h2 className="paso-turno__titulo" id="paso-3"><span>3</span> Revisión del móvil</h2>
             <div className="dos-columnas">
               <Campo
                 etiqueta="Kilometraje inicial"
@@ -249,20 +260,30 @@ export function InicioTurno() {
             <Campo etiqueta="PPU (patente)" htmlFor="ppu" ayuda="Queda guardada para el próximo turno en este móvil.">
               <input id="ppu" className="ui-entrada" value={ppu} maxLength={10} autoCapitalize="characters" placeholder="Ej.: VXWW-84" onChange={(e) => setPpu(e.target.value.toUpperCase())} />
             </Campo>
-            <FormularioChecklist valor={checklist} onCambio={setChecklist} />
-            <fieldset className="checklist">
-              <legend>Fotos y videos del móvil (opcional)</legend>
+            <div className={`revision-rapida${novedadesMovil.length ? " revision-rapida--novedad" : ""}`}>
+              <span className="revision-rapida__icono" aria-hidden="true">{novedadesMovil.length ? "!" : "✓"}</span>
+              <div className="revision-rapida__texto">
+                <strong>{novedadesMovil.length ? `${novedadesMovil.length} ${novedadesMovil.length === 1 ? "novedad" : "novedades"} en el checklist` : "Checklist: todo en orden"}</strong>
+                <span className="pequeno texto-2">{novedadesMovil.length ? novedadesMovil.slice(0, 3).join(" · ") : "Equipamiento completo, luces, sirena y radio operativos."}</span>
+              </div>
+              <Boton variante="secundario" aria-expanded={verChecklist} onClick={() => setVerChecklist((v) => !v)}>
+                {verChecklist ? "Ocultar" : novedadesMovil.length ? "Revisar" : "Hay algo distinto"}
+              </Boton>
+            </div>
+            {verChecklist && <FormularioChecklist valor={checklist} onCambio={setChecklist} />}
+            <details className="fotos-movil">
+              <summary>Fotos y videos del móvil (opcional){generales.length ? ` · ${generales.length}` : ""}</summary>
               <p className="pequeno texto-3">Por ejemplo, los cuatro costados y el tablero al salir.</p>
               <SelectorAdjuntos adjuntos={generales} onCambio={setGenerales} />
-            </fieldset>
-          </>
+            </details>
+          </section>
         )}
         <InstalarApp compacta />
-        <section className={`gps-paso gps-paso--${gps?.estado ?? "nuevo"}`} aria-labelledby="gps-titulo">
+        <section className={`paso-turno gps-paso gps-paso--${gps?.estado ?? "nuevo"}`} aria-labelledby="gps-titulo">
           <div className="gps-paso__cabeza">
             <span className="gps-paso__icono" aria-hidden="true" />
             <div>
-              <h2 id="gps-titulo">Ubicación en tiempo real</h2>
+              <h2 id="gps-titulo">{conMovil ? "4" : "3"} · Ubicación en tiempo real</h2>
               <p className="pequeno texto-2">La Central te verá en el mapa <strong>solo mientras dure tu turno</strong>. Al cerrarlo se deja de compartir.</p>
             </div>
           </div>

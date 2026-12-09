@@ -13,6 +13,7 @@ import {
   tiemposDe,
   TEXTO_ACCION,
   unidadesActivas,
+  unidadesEnTurno,
   type EstadoUnidad,
   useDatos,
   type Movil,
@@ -37,6 +38,9 @@ export function Detalle({ procedimiento: p, moviles, procedimientos }: { procedi
   const [agregando, setAgregando] = useState(false);
   const [paraAgregar, setParaAgregar] = useState<string[]>([]);
   const unidades = unidadesActivas(p);
+  const [elegirOtras, setElegirOtras] = useState(false);
+  const excluirDespacho = p.apoyoDe ? [p.apoyoDe.unidadId] : [];
+  const cercana = p.estado === "recibido" ? unidadesEnTurno(moviles, personal, p.ubicacion).find((u) => u.libre && !excluirDespacho.includes(u.id)) : undefined;
 
   function enviar(ids: string[]) {
     try {
@@ -113,12 +117,32 @@ export function Detalle({ procedimiento: p, moviles, procedimientos }: { procedi
 
       {activo && p.estado === "recibido" && puedeDespachar && (
         <div className="detalle__bloque">
-          <h3>Despachar unidades</h3>
-          <p className="pequeno texto-3">Marca una o varias: la primera va a cargo y las demás de apoyo. A cada una le llega el aviso en su app.</p>
-          <SelectorUnidades punto={p.ubicacion} moviles={moviles} personal={personal} procedimientos={procedimientos} seleccion={eleccion} onCambio={setEleccion} excluir={p.apoyoDe ? [p.apoyoDe.unidadId] : []} />
-          <Boton variante="primario" icono="enviar" disabled={!eleccion.length} onClick={() => enviar(eleccion)}>
-            {eleccion.length > 1 ? `Despachar ${eleccion.length} unidades` : "Despachar"}
-          </Boton>
+          <h3>Despachar</h3>
+          {cercana && !elegirOtras ? (
+            <div className="despacho-rapido">
+              <span className="pequeno texto-2">Unidad libre más cercana</span>
+              <span className="despacho-rapido__unidad">
+                <strong>{cercana.nombre}</strong>
+                <span className="pequeno texto-2">
+                  {cercana.patrullero} · {cercana.metros < 1000 ? `${Math.round(cercana.metros)} m` : `${(cercana.metros / 1000).toFixed(1).replace(".", ",")} km`}
+                </span>
+              </span>
+              <Boton variante="primario" grande icono="enviar" onClick={() => enviar([cercana.id])}>
+                Despachar a {cercana.nombre}
+              </Boton>
+              <button type="button" className="despacho-rapido__otras" onClick={() => setElegirOtras(true)}>
+                Elegir otra o varias unidades ›
+              </button>
+            </div>
+          ) : (
+            <>
+              <p className="pequeno texto-3">Marca una o varias: la primera va a cargo y las demás de apoyo. A cada una le llega el aviso en su app.</p>
+              <SelectorUnidades punto={p.ubicacion} moviles={moviles} personal={personal} procedimientos={procedimientos} seleccion={eleccion} onCambio={setEleccion} excluir={excluirDespacho} />
+              <Boton variante="primario" icono="enviar" disabled={!eleccion.length} onClick={() => enviar(eleccion)}>
+                {eleccion.length > 1 ? `Despachar ${eleccion.length} unidades` : "Despachar"}
+              </Boton>
+            </>
+          )}
         </div>
       )}
 

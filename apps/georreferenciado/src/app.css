@@ -69,3 +69,17 @@ button.enlace:focus-visible { box-shadow: var(--foco); border-radius: 4px; }
 /* Muro: el selector Plano/Satélite va bajo la barra de cifras y «Salir» sobre la atribución */
 .muro .mapa__fondo { top: 128px; right: 20px; }
 .muro__salir { bottom: 44px; }
+
+/* ===== Ronda «grafito y acero pulido»: Mapa en vivo ===== */
+.geo { gap: 12px; padding: 12px; }
+.geo__panel { padding: 14px; gap: 14px; }
+.geo__capas legend { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--texto-3); }
+.interruptor { min-height: 34px; font-size: 13.5px; border-radius: 8px; padding: 0 6px; margin: 0 -6px; }
+.interruptor:hover { background: var(--acero-suave); }
+.geo__grupo { border-top: 1px solid var(--borde); padding-top: 6px; }
+.geo__grupo summary { display: flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--texto-3); list-style: none; }
+.geo__grupo summary::-webkit-details-marker { display: none; }
+.geo__grupo summary::after { content: "›"; margin-left: auto; font-size: 18px; transition: transform 0.15s; }
+.geo__grupo[open] summary::after { transform: rotate(90deg); }
+.geo__grupo-cuenta:not(:empty) { padding: 0 7px; border-radius: 999px; background: var(--primario-suave); color: var(--primario); letter-spacing: 0; }
+.mapa-google-boton { min-height: 36px; font-size: 13px; }

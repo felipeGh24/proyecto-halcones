@@ -161,3 +161,11 @@
 .flota-historial__cabeza { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
 .flota-ok { color: #067647; }
 .flota-tabla .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ===== Ronda «grafito y acero pulido»: Análisis ===== */
+.filtros { gap: 12px 20px; padding: 12px 16px; }
+.filtros__grupo > .ui-campo__etiqueta { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--texto-3); font-weight: 600; }
+.filtros .ui-segmentos button { min-height: 36px; font-size: 13px; }
+.filtros__mas-boton .ui-boton, .filtros__limpiar .ui-boton { min-height: 40px; }
+.filtros__mas { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: flex-end; padding-top: 12px; border-top: 1px dashed var(--borde-fuerte); }
+.filtros__mas .ui-entrada { min-height: 40px; }

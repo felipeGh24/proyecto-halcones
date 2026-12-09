@@ -319,3 +319,12 @@ Revisión de Halcones con las reglas del plugin UI/UX Pro Max (accesibilidad, ta
 - Cada UV toma su **color** de ese mapa (relleno y borde) y su **número** se ubica donde lo pone ese mapa. Los límites siguen siendo los del KML oficial (en 5 UV la copia de My Maps tiene vértices corridos unos metros).
 - La leyenda dice «Unidades vecinales · colores del mapa municipal» en vez de los 7 colores por barrio.
 - El usuario creó el mapa «HALCONES» en Google My Maps (cuenta municipal) con esas dos capas. Enlace en «Mapa en vivo» y en la pestaña Lugares del patrullero (`MAPA_GOOGLE_URL`, configurable con `VITE_MAPA_GOOGLE_URL`).
+
+## 27 · Ronda de diseño «grafito y acero pulido» (09-12-2026)
+
+- Tema común: grises acero, azul solo para la acción principal, íconos de indicadores en acero (sin arcoíris), barra lateral de grafito con filo de acento en la página activa, tablas y segmentos pulidos.
+- Menús agrupados: Central en «Operación» y «Gestión»; Análisis en «Indicadores» y «Documentos».
+- Central: 6 cifras en vez de 8 (los rojos van dentro de «Sin despachar»; el GPS junto a «A pie / punto fijo»), barra superior más liviana («Simular» como chip de demo, «Aviso»), tarjetas de la cola más compactas y **despacho en un clic** a la unidad libre más cercana (con «Elegir otra o varias unidades» para el caso especial). El detalle ya no se desplaza de lado.
+- App del patrullero: inicio de turno en pasos numerados, checklist resumido «todo en orden» (se abre solo si hay algo distinto), fotos plegadas y la pantalla siempre parte arriba.
+- Mapa en vivo: enlace al mapa HALCONES en la barra superior y lugares de OpenStreetMap plegados. Colores de las UV más suaves.
+- Análisis: Periodo y Semáforo a la vista; el resto en «Más filtros».

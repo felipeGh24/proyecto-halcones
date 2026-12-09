@@ -1,5 +1,5 @@
-import { useEffect, type ReactNode } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
+import { Fragment, useEffect, useRef, type ReactNode } from "react";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { PLATAFORMA, ROLES, SISTEMAS, tieneAcceso, type Sistema } from "@plataforma/datos";
 import { Boton, Insignia, Reloj } from "./componentes";
 import { LogoHalcones } from "./Logo";
@@ -10,6 +10,8 @@ export interface ItemNav {
   a: string;
   texto: string;
   icono: NombreIcono;
+  /** Título de grupo que se muestra antes de este enlace (ordena menús largos). */
+  seccion?: string;
   cuenta?: number;
   fin?: boolean;
 }
@@ -78,6 +80,12 @@ export function Marco({ titulo, subtitulo, nav, acciones, persona, children }: {
   const { sesion, sistema, salir } = useSesion();
   const navegar = useNavigate();
   const usuario = sesion!.usuario;
+  // Al cambiar de página, el contenido vuelve arriba (si no, la nueva página aparece a media altura).
+  const contenido = useRef<HTMLElement>(null);
+  const { pathname } = useLocation();
+  useEffect(() => {
+    contenido.current?.scrollTo?.({ top: 0 });
+  }, [pathname]);
   const otros = (Object.keys(SISTEMAS) as Sistema[]).filter((s) => s !== sistema && tieneAcceso(usuario.rol, s));
 
   return (
@@ -92,17 +100,20 @@ export function Marco({ titulo, subtitulo, nav, acciones, persona, children }: {
         </div>
         <nav className="ui-marco__nav" aria-label="Navegación principal">
           {nav.map((i) => (
-            <NavLink key={i.a} to={i.a} end={i.fin} className="ui-nav">
-              <Icono nombre={i.icono} />
-              {i.texto}
-              {i.cuenta != null && <span className="ui-nav__cuenta">{i.cuenta}</span>}
-            </NavLink>
+            <Fragment key={i.a}>
+              {i.seccion && <div className="ui-marco__seccion">{i.seccion}</div>}
+              <NavLink to={i.a} end={i.fin} className="ui-nav">
+                <Icono nombre={i.icono} />
+                <span className="ui-nav__texto">{i.texto}</span>
+                {i.cuenta != null && <span className="ui-nav__cuenta">{i.cuenta}</span>}
+              </NavLink>
+            </Fragment>
           ))}
           <div className="ui-marco__seccion">Módulos</div>
           {otros.map((s) => (
             <a key={s} className="ui-nav" href={s === "halcones" ? urlRuta("halcones", "/elegir") : urlSistema(s)}>
               <Icono nombre={s === "halcones" ? "escudo" : s === "georreferenciado" ? "mapa" : "grafico"} />
-              {s === "halcones" ? "Halcones · Central y Patrulla" : SISTEMAS[s].nombre}
+              <span className="ui-nav__texto">{s === "halcones" ? "Halcones: Central y app" : SISTEMAS[s].nombre}</span>
             </a>
           ))}
           <a className="ui-nav" href={urlRuta("halcones", "/elegir")}>
@@ -151,7 +162,7 @@ export function Marco({ titulo, subtitulo, nav, acciones, persona, children }: {
         </div>
       </header>
 
-      <main className="ui-marco__contenido">{children}</main>
+      <main className="ui-marco__contenido" ref={contenido}>{children}</main>
     </div>
   );
 }

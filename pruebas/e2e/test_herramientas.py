@@ -82,7 +82,7 @@ def test_modo_noche_y_aviso_a_la_flota(pagina):
     assert p.evaluate("document.documentElement.dataset.tema") == ""
 
     _central(pagina, "Operadora Avisos")
-    p.click("text=Aviso a flota")
+    p.click("button[title^=\"Aviso a la flota\"]")
     p.fill("#aviso-flota", "Vehículo robado: patente XX-XX-11, color rojo.")
     p.check(".aviso-urgente input")
     p.click("text=Enviar a la flota")

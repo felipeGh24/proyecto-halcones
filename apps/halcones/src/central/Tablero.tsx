@@ -81,18 +81,18 @@ export function Tablero() {
   return (
     <MarcoCentral
       titulo="Tablero"
-      subtitulo="Central de Operaciones · turno en curso"
+      subtitulo="Central de Operaciones"
       acciones={
         <>
-          <Boton variante={simular ? "secundario" : "fantasma"} icono="actualizar" onClick={() => setSimular((s) => !s)} title="Solo demo: mueve los móviles y avanza procedimientos">
-            {simular ? "Simulando" : "Simular"}
-          </Boton>
+          <button type="button" className={`chip-simular${simular ? " chip-simular--activo" : ""}`} aria-pressed={simular} onClick={() => setSimular((s) => !s)} title="Solo demo: mueve los móviles y avanza procedimientos">
+            {simular ? "Simulando…" : "Simular"}
+          </button>
           <Boton variante="fantasma" soloIcono icono="teclado" onClick={() => setVerAtajos(true)} title="Atajos de teclado (?)">
             Atajos de teclado
           </Boton>
           {puedeCrear && (
-            <Boton icono="megafono" onClick={() => setAvisoFlota(true)} title="Atajo: tecla A">
-              Aviso a flota
+            <Boton variante="secundario" icono="megafono" onClick={() => setAvisoFlota(true)} title="Aviso a la flota · atajo: tecla A">
+              Aviso
             </Boton>
           )}
           {puedeCrear && (
@@ -109,13 +109,12 @@ export function Tablero() {
             <dt>Activos</dt>
             <dd>{activos.length}</dd>
           </div>
-          <div className={activos.some((p) => p.estado === "recibido") ? "consola__dato--aviso" : ""}>
+          <div className={urgentesSinDespacho ? "consola__dato--alerta" : activos.some((p) => p.estado === "recibido") ? "consola__dato--aviso" : ""}>
             <dt>Sin despachar</dt>
-            <dd>{activos.filter((p) => p.estado === "recibido").length}</dd>
-          </div>
-          <div className={urgentesSinDespacho ? "consola__dato--alerta" : ""}>
-            <dt>Rojos sin despachar</dt>
-            <dd>{urgentesSinDespacho}</dd>
+            <dd>
+              {activos.filter((p) => p.estado === "recibido").length}
+              {urgentesSinDespacho > 0 && <small className="consola__rojos"> · {urgentesSinDespacho} {urgentesSinDespacho === 1 ? "rojo" : "rojos"}</small>}
+            </dd>
           </div>
           <div className={enTurno > 0 && disponibles === 0 ? "consola__dato--aviso" : ""}>
             <dt>Móviles libres</dt>
@@ -124,15 +123,11 @@ export function Tablero() {
               <small>/{enTurno}</small>
             </dd>
           </div>
-          <div>
-            <dt>A pie / punto estático</dt>
-            <dd>{personal.length}</dd>
-          </div>
-          <div>
-            <dt>Con GPS en vivo</dt>
+          <div title={`${conGps} de ${enTurno + personal.length} unidades con GPS en vivo`}>
+            <dt>A pie / punto fijo</dt>
             <dd>
-              {conGps}
-              <small>/{enTurno + personal.length}</small>
+              {personal.length}
+              <small className="consola__gps"> · GPS {conGps}/{enTurno + personal.length}</small>
             </dd>
           </div>
           <div>
@@ -181,7 +176,7 @@ export function Tablero() {
               <button type="button" className="consola__volver" onClick={() => setSeleccion(null)}>
                 ‹ Volver a {pestana === "cola" ? "la cola" : "la flota"}
               </button>
-              <div className="consola__detalle">
+              <div className="consola__detalle" key={procSel?.id ?? movilSel?.id}>
                 {procSel ? (
                   <Detalle procedimiento={procSel} moviles={moviles} procedimientos={procedimientos} />
                 ) : (

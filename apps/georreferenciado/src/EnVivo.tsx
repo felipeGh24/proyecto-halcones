@@ -86,10 +86,15 @@ export function EnVivo() {
   }, [texto, activos, moviles]);
 
   return (
-    <MarcoGeo titulo="Mapa en vivo" subtitulo={`${activos.length} procedimientos activos · ${moviles.filter((m) => m.estado === "disponible").length} móviles disponibles`}>
-      <a className="mapa-google-enlace mapa-google-enlace--flotante" href={MAPA_GOOGLE_URL} target="_blank" rel="noreferrer noopener">
-        Ver mapa HALCONES en Google My Maps ›
-      </a>
+    <MarcoGeo
+      titulo="Mapa en vivo"
+      subtitulo={`${activos.length} procedimientos activos · ${moviles.filter((m) => m.estado === "disponible").length} móviles disponibles`}
+      acciones={
+        <a className="ui-boton ui-boton--secundario mapa-google-boton" href={MAPA_GOOGLE_URL} target="_blank" rel="noreferrer noopener" title="Abre el mapa HALCONES de Google My Maps en otra pestaña">
+          Mapa HALCONES (Google) ↗
+        </a>
+      }
+    >
       <div className="geo">
         <aside className="geo__panel ui-tarjeta">
           <div className="geo__buscar">
@@ -125,16 +130,22 @@ export function EnVivo() {
               </label>
             ))}
           </fieldset>
-          <fieldset className="geo__capas">
-            <legend>Lugares (datos de OpenStreetMap)</legend>
-            {NOMBRES_LUGARES.map((c) => (
-              <label key={c.clave} className="interruptor">
-                <input type="checkbox" checked={capas[c.clave]} onChange={(e) => setCapas((x) => ({ ...x, [c.clave]: e.target.checked }))} />
-                <i className="muestra" style={{ background: c.color }} aria-hidden />
-                <span>{c.texto}</span>
-              </label>
-            ))}
-          </fieldset>
+          <details className="geo__grupo">
+            <summary>
+              Lugares de OpenStreetMap
+              <span className="geo__grupo-cuenta">{NOMBRES_LUGARES.filter((c) => capas[c.clave]).length || ""}</span>
+            </summary>
+            <fieldset className="geo__capas">
+              <legend className="solo-lector">Lugares (datos de OpenStreetMap)</legend>
+              {NOMBRES_LUGARES.map((c) => (
+                <label key={c.clave} className="interruptor">
+                  <input type="checkbox" checked={capas[c.clave]} onChange={(e) => setCapas((x) => ({ ...x, [c.clave]: e.target.checked }))} />
+                  <i className="muestra" style={{ background: c.color }} aria-hidden />
+                  <span>{c.texto}</span>
+                </label>
+              ))}
+            </fieldset>
+          </details>
           <PuntosPropios
             puntos={puntos}
             visibles={verPuntos}

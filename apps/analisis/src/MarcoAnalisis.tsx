@@ -7,11 +7,11 @@ export function MarcoAnalisis({ titulo, subtitulo, children }: { titulo: string;
       titulo={titulo}
       subtitulo={subtitulo}
       nav={[
-        { a: "/panel", texto: "Panel de jefatura", icono: "grafico" },
+        { a: "/panel", texto: "Panel de jefatura", icono: "grafico", seccion: "Indicadores" },
         { a: "/patrones", texto: "Patrones e inteligencia", icono: "capas" },
         { a: "/terreno", texto: "Trabajo en terreno", icono: "navegar" },
         { a: "/flota", texto: "Flota y checklist", icono: "auto" },
-        { a: "/buscar", texto: "Buscar procedimiento", icono: "buscar" },
+        { a: "/buscar", texto: "Buscar procedimiento", icono: "buscar", seccion: "Documentos" },
         { a: "/informes", texto: "Informes", icono: "documento" },
       ]}
     >

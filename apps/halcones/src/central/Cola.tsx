@@ -61,13 +61,13 @@ export function Cola({ procedimientos, moviles, seleccionId, onSeleccionar }: { 
                 className={`tarjeta-proc tarjeta-proc--${p.apoyoDe ? "rojo" : info.semaforo} ${p.id === seleccionId ? "tarjeta-proc--sel" : ""} ${esperando && (p.apoyoDe || info.semaforo === "rojo") ? "tarjeta-proc--urgente" : ""}`}
                 onClick={() => onSeleccionar(p.id)}
               >
-                <span className="tarjeta-proc__fila">
+                <span className="tarjeta-proc__fila tarjeta-proc__fila--titulo">
                   {p.apoyoDe ? <Insignia tono="peligro">Pide apoyo · {p.apoyoDe.unidad}</Insignia> : <Semaforo claveNumero={p.claveNumero} />}
+                  <strong className="tarjeta-proc__clave">
+                    {p.claveNumero} · {obtenerClave(p.claveNumero)?.nombre}
+                  </strong>
                   <span className="tarjeta-proc__tiempo num">{hace(p.creadoEn)}</span>
                 </span>
-                <strong className="tarjeta-proc__clave">
-                  {p.claveNumero} · {obtenerClave(p.claveNumero)?.nombre}
-                </strong>
                 <span className="tarjeta-proc__dir">{p.direccion}</span>
                 <span className="tarjeta-proc__fila">
                   <Insignia tono={esperando ? "peligro" : "info"} punto>

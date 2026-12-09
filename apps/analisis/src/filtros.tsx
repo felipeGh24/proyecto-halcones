@@ -88,6 +88,8 @@ export function BarraFiltros() {
   const { estado, cambiar, limpiar } = useFiltros();
   const { moviles } = useDatos();
   const hayFiltros = estado.semaforo !== "todos" || estado.turno !== "todos" || estado.uv !== "todas" || estado.clave !== "todas" || estado.movil !== "todos" || estado.origen !== "todos";
+  const secundarios = [estado.turno !== "todos", estado.uv !== "todas", estado.clave !== "todas", estado.movil !== "todos", estado.origen !== "todos"].filter(Boolean).length;
+  const [mas, setMas] = useState(secundarios > 0);
   const nombresMoviles = [...new Set(moviles.map((m) => m.nombre))].sort((a, b) => a.localeCompare(b, "es", { numeric: true }));
   return (
     <div className="filtros ui-tarjeta no-imprimir" role="search" aria-label="Filtros del análisis">
@@ -114,66 +116,75 @@ export function BarraFiltros() {
           ]}
         />
       </div>
-      <div className="filtros__grupo">
-        <span className="ui-campo__etiqueta">Turno</span>
-        <Segmentos<Turno | "todos">
-          etiqueta="Turno"
-          valor={estado.turno}
-          onCambio={(v) => cambiar({ turno: v })}
-          opciones={[{ valor: "todos", texto: "Todos" }, ...(Object.keys(TURNOS) as Turno[]).map((t) => ({ valor: t, texto: TURNOS[t].etiqueta }))]}
-        />
-      </div>
-      <label className="filtros__grupo">
-        <span className="ui-campo__etiqueta">Unidad vecinal</span>
-        <select className="ui-entrada" value={String(estado.uv)} onChange={(e) => cambiar({ uv: e.target.value === "todas" ? "todas" : Number(e.target.value) })}>
-          <option value="todas">Todas</option>
-          {UNIDADES_VECINALES.features.map((f) => (
-            <option key={f.properties.uv} value={f.properties.uv}>
-              {f.properties.nombre} · {f.properties.barrio}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="filtros__grupo">
-        <span className="ui-campo__etiqueta">Tipo de hecho</span>
-        <select className="ui-entrada" aria-label="Tipo de hecho" value={String(estado.clave)} onChange={(e) => cambiar({ clave: e.target.value === "todas" ? "todas" : Number(e.target.value) })}>
-          <option value="todas">Todas las claves</option>
-          {[...CLAVES].sort((a, b) => a.numero - b.numero).map((c) => (
-            <option key={c.numero} value={c.numero}>
-              {c.numero} · {c.nombre}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="filtros__grupo">
-        <span className="ui-campo__etiqueta">Móvil</span>
-        <select className="ui-entrada" aria-label="Móvil" value={estado.movil} onChange={(e) => cambiar({ movil: e.target.value })}>
-          <option value="todos">Todos los móviles</option>
-          {nombresMoviles.map((n) => (
-            <option key={n} value={n}>
-              {n}
-            </option>
-          ))}
-        </select>
-      </label>
-      <div className="filtros__grupo">
-        <span className="ui-campo__etiqueta">Origen</span>
-        <Segmentos<Estado["origen"]>
-          etiqueta="Origen"
-          valor={estado.origen}
-          onCambio={(v) => cambiar({ origen: v })}
-          opciones={[
-            { valor: "todos", texto: "Todos" },
-            { valor: "central", texto: "Central" },
-            { valor: "terreno", texto: "Terreno" },
-          ]}
-        />
+      <div className="filtros__grupo filtros__mas-boton">
+        <Boton variante={mas ? "secundario" : "fantasma"} icono="filtro" aria-expanded={mas} onClick={() => setMas((m) => !m)}>
+          Más filtros{secundarios ? ` (${secundarios})` : ""}
+        </Boton>
       </div>
       {hayFiltros && (
         <div className="filtros__grupo filtros__limpiar">
           <Boton variante="fantasma" icono="cerrar" onClick={limpiar}>
             Quitar filtros
           </Boton>
+        </div>
+      )}
+      {mas && (
+        <div className="filtros__mas">
+          <div className="filtros__grupo">
+            <span className="ui-campo__etiqueta">Turno</span>
+            <Segmentos<Turno | "todos">
+              etiqueta="Turno"
+              valor={estado.turno}
+              onCambio={(v) => cambiar({ turno: v })}
+              opciones={[{ valor: "todos", texto: "Todos" }, ...(Object.keys(TURNOS) as Turno[]).map((t) => ({ valor: t, texto: TURNOS[t].etiqueta }))]}
+            />
+          </div>
+          <label className="filtros__grupo">
+            <span className="ui-campo__etiqueta">Unidad vecinal</span>
+            <select className="ui-entrada" value={String(estado.uv)} onChange={(e) => cambiar({ uv: e.target.value === "todas" ? "todas" : Number(e.target.value) })}>
+              <option value="todas">Todas</option>
+              {UNIDADES_VECINALES.features.map((f) => (
+                <option key={f.properties.uv} value={f.properties.uv}>
+                  {f.properties.nombre} · {f.properties.barrio}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="filtros__grupo">
+            <span className="ui-campo__etiqueta">Tipo de hecho</span>
+            <select className="ui-entrada" aria-label="Tipo de hecho" value={String(estado.clave)} onChange={(e) => cambiar({ clave: e.target.value === "todas" ? "todas" : Number(e.target.value) })}>
+              <option value="todas">Todas las claves</option>
+              {[...CLAVES].sort((a, b) => a.numero - b.numero).map((c) => (
+                <option key={c.numero} value={c.numero}>
+                  {c.numero} · {c.nombre}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="filtros__grupo">
+            <span className="ui-campo__etiqueta">Móvil</span>
+            <select className="ui-entrada" aria-label="Móvil" value={estado.movil} onChange={(e) => cambiar({ movil: e.target.value })}>
+              <option value="todos">Todos los móviles</option>
+              {nombresMoviles.map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="filtros__grupo">
+            <span className="ui-campo__etiqueta">Origen</span>
+            <Segmentos<Estado["origen"]>
+              etiqueta="Origen"
+              valor={estado.origen}
+              onCambio={(v) => cambiar({ origen: v })}
+              opciones={[
+                { valor: "todos", texto: "Todos" },
+                { valor: "central", texto: "Central" },
+                { valor: "terreno", texto: "Terreno" },
+              ]}
+            />
+          </div>
         </div>
       )}
     </div>

@@ -1,5 +1,5 @@
-import { lazy, Suspense, type ComponentType } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { lazy, Suspense, useEffect, type ComponentType } from "react";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Avisos, Cargando, PantallaIngreso, PantallaSinAcceso, ProveedorSesion, RutaProtegida, useSesion } from "@plataforma/ui";
 
 // Carga diferida: la Central (con el mapa) y la app del patrullero se descargan por separado.
@@ -31,6 +31,7 @@ export function App() {
   return (
     <ProveedorSesion sistema="halcones">
       <Suspense fallback={<Cargando texto="Cargando…" />}>
+      <ArribaAlCambiar />
       <Routes>
         <Route
           path="/ingreso"
@@ -65,4 +66,13 @@ export function App() {
       <Avisos />
     </ProveedorSesion>
   );
+}
+
+/** Cada pantalla nueva parte desde arriba (en el celular, el ingreso dejaba la página a media altura). */
+function ArribaAlCambiar() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo?.({ top: 0 });
+  }, [pathname]);
+  return null;
 }

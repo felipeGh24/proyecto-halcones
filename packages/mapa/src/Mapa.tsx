@@ -450,7 +450,7 @@ export function Mapa({
         for (const [b, c] of Object.entries(COLORES_BARRIO)) porBarrio.push(b, c);
         porBarrio.push("#FFFFFF");
         m.setPaintProperty("uv-relleno", "fill-color", ["coalesce", ["get", "color"], porBarrio] as never);
-        m.setPaintProperty("uv-relleno", "fill-opacity", fondo === "satelite" ? 0.18 : conBase ? 0.3 : 0.42);
+        m.setPaintProperty("uv-relleno", "fill-opacity", fondo === "satelite" ? 0.18 : conBase ? 0.22 : 0.3);
       } else {
         m.setPaintProperty("uv-relleno", "fill-color", "#FFFFFF");
         m.setPaintProperty("uv-relleno", "fill-opacity", fondo === "satelite" ? 0 : conBase ? 0.05 : 0.3);
