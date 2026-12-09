@@ -2,7 +2,7 @@ import { useState } from "react";
 import { avisar, Boton } from "./componentes";
 
 /** Texto con el formato oficial, listo para copiar o compartir (por ejemplo, al grupo de WhatsApp). */
-export function TextoParaCompartir({ texto, titulo }: { texto: string; titulo: string }) {
+export function TextoParaCompartir({ texto, titulo, whatsapp = false }: { texto: string; titulo: string; /** Agrega un enlace para abrir WhatsApp con el texto listo. */ whatsapp?: boolean }) {
   const [copiado, setCopiado] = useState(false);
   const puedeCompartir = typeof navigator !== "undefined" && typeof navigator.share === "function";
   return (
@@ -27,6 +27,11 @@ export function TextoParaCompartir({ texto, titulo }: { texto: string; titulo: s
         >
           {copiado ? "Copiado" : "Copiar texto"}
         </Boton>
+        {whatsapp && (
+          <a className="ui-boton ui-boton--secundario" href={`https://wa.me/?text=${encodeURIComponent(texto)}`} target="_blank" rel="noopener noreferrer">
+            Abrir en WhatsApp
+          </a>
+        )}
         {puedeCompartir && (
           <Boton
             variante="primario"

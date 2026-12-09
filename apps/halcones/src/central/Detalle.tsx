@@ -24,7 +24,8 @@ import { enlaceGoogleMaps } from "@plataforma/mapa";
 import { BuscadorClave } from "./BuscadorClave";
 import { SelectorUnidades } from "./SelectorUnidades";
 import { Antecedentes } from "./Antecedentes";
-import { formatearTelefono, notasCerca } from "@plataforma/datos";
+import { BloqueDerivar } from "./Derivar";
+import { formatearTelefono, nombreDerivacion, notasCerca } from "@plataforma/datos";
 
 const ESTADO_UNIDAD: Record<EstadoUnidad, string> = { asignado: "despachada", en_camino: "en camino", en_el_lugar: "en el lugar", liberado: "liberada" };
 import { ListaDespacho } from "./ListaDespacho";
@@ -98,6 +99,11 @@ export function Detalle({ procedimiento: p, moviles, procedimientos }: { procedi
           </Insignia>
           {p.origen === "terreno" && <Insignia tono="alerta">Iniciado en terreno</Insignia>}
           {notasCerca(notasDomicilio, p.ubicacion).length > 0 && <Insignia tono="alerta">Nota del domicilio</Insignia>}
+          {(p.derivaciones ?? []).map((d, i) => (
+            <Insignia key={`der-${i}`} tono="neutro">
+              Derivado · {nombreDerivacion(d)}
+            </Insignia>
+          ))}
           {(p.llamadasExtra?.length ?? 0) > 0 && <Insignia tono="info">{(p.llamadasExtra?.length ?? 0) + 1} llamadas</Insignia>}
           <span className="pequeno texto-3 num" style={{ marginLeft: "auto" }}>
             {p.folio}
@@ -180,6 +186,8 @@ export function Detalle({ procedimiento: p, moviles, procedimientos }: { procedi
           )}
         </div>
       )}
+
+      <BloqueDerivar p={p} />
 
       {activo && (
         <div className="detalle__bloque">

@@ -7,7 +7,7 @@ import { accesoTotalActivo } from "./auth";
 import { ESTADOS } from "./estados";
 import { resumirTurnoCentral } from "./turno-central";
 import { normalizarTelefono } from "./antecedentes";
-import type { Adjunto, CierreTurno, EstadoUnidad, UnidadAsignada, EstadoMovil, EstadoProcedimiento, Movil, Procedimiento, Punto, PuntoRecorrido, SuscripcionPush, Mensaje, EstadoUbicacionEnVivo, RegistroAccion, RegistroTurno, Reporte, TipoAccion, TipoReporte, Turno, TurnoCentral, TurnoMovil, TurnoPersonal, Usuario, LlamadaExtra, NotaDomicilio } from "./tipos";
+import type { Adjunto, CierreTurno, EstadoUnidad, UnidadAsignada, EstadoMovil, EstadoProcedimiento, Movil, Procedimiento, Punto, PuntoRecorrido, SuscripcionPush, Mensaje, EstadoUbicacionEnVivo, RegistroAccion, RegistroTurno, Reporte, TipoAccion, TipoReporte, Turno, TurnoCentral, TurnoMovil, TurnoPersonal, Usuario, LlamadaExtra, NotaDomicilio, Derivacion, Institucion, MedioDerivacion } from "./tipos";
 
 /**
  * Cliente de datos de la plataforma.
@@ -111,6 +111,8 @@ export interface ClienteDatos {
   /** Cierra un procedimiento por ser el mismo hecho que otro y deja la llamada unida a ese otro. */
   marcarDuplicado(procedimientoId: string, deId: string, por: Usuario): void;
   agregarNotaDomicilio(n: { direccion: string; ubicacion: Punto; texto: string }, por: Usuario): NotaDomicilio;
+  /** Deja registrado que la Central avisó a otra institución, y lo avisa a las unidades en el chat del procedimiento. */
+  derivar(procedimientoId: string, d: { institucion: Institucion; otra?: string; medio: MedioDerivacion; referencia?: string; nota?: string }, por: Usuario): Derivacion;
   quitarNotaDomicilio(id: string, por: Usuario): void;
   /** El celular informa su batería (para avisar a la Central cuando está baja). */
   reportarBateria(unidadId: string, nivel: number, cargando: boolean, por: Usuario): void;
@@ -605,6 +607,29 @@ class ClienteDemo implements ClienteDatos {
     this.cambiarEstado(dup.id, "cancelado", por, { nota: `Duplicado de ${orig.folio}`, resultado: `Duplicado de ${orig.folio}` });
     this.anotar(por, "duplicado", `${dup.folio} unido a ${orig.folio} (mismo hecho)`, orig);
     this.confirmar();
+  }
+
+  derivar(procedimientoId: string, d: { institucion: Institucion; otra?: string; medio: MedioDerivacion; referencia?: string; nota?: string }, por: Usuario): Derivacion {
+    const proc = this.datos.procedimientos.find((p) => p.id === procedimientoId);
+    if (!proc) throw new Error("Procedimiento no encontrado");
+    if (d.institucion === "otra" && !d.otra?.trim()) throw new Error("Escribe a qué institución se derivó");
+    const der: Derivacion = {
+      institucion: d.institucion,
+      medio: d.medio,
+      en: new Date().toISOString(),
+      porNombre: this.nombreDe(por),
+      ...(d.institucion === "otra" ? { otra: d.otra!.trim().slice(0, 80) } : {}),
+      ...(d.referencia?.trim() ? { referencia: d.referencia.trim().slice(0, 80) } : {}),
+      ...(d.nota?.trim() ? { nota: d.nota.trim().slice(0, 300) } : {}),
+    };
+    this.actualizarProc(procedimientoId, (p) => ({ ...p, derivaciones: [...(p.derivaciones ?? []), der] }));
+    const nombre = d.institucion === "otra" ? der.otra! : { carabineros: "Carabineros", pdi: "PDI", samu: "SAMU", bomberos: "Bomberos" }[d.institucion];
+    this.anotar(por, "derivar", `A ${nombre} por ${d.medio}${der.referencia ? ` · ref. ${der.referencia}` : ""}${der.nota ? ` · ${der.nota}` : ""}`, proc);
+    if (esActivo(proc.estado) && unidadesActivas(proc).length) {
+      this.enviarMensaje({ procedimientoId, texto: `Central avisó a ${nombre}${der.referencia ? ` (ref. ${der.referencia})` : ""}.` }, por, true);
+    }
+    this.confirmar();
+    return der;
   }
 
   agregarNotaDomicilio(n: { direccion: string; ubicacion: Punto; texto: string }, por: Usuario): NotaDomicilio {

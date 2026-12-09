@@ -82,3 +82,24 @@ describe("historial por texto de dirección", () => {
     expect(historialDireccion([b], corrido, "Sector UV 11, Barrio Sur").lista).toHaveLength(0);
   });
 });
+
+describe("derivaciones", () => {
+  const c = obtenerCliente();
+  c.reiniciar("vacio");
+  it("registra la derivación, la deja en la auditoría y arma la ficha sin el teléfono por defecto", async () => {
+    const { textoDerivacion, institucionesSugeridas } = await import("../src/derivacion");
+    const p = c.crearProcedimiento({ claveNumero: 13, descripcion: "Dos sujetos con arma", direccion: "Calle Ejemplo 123", ubicacion: punto, telefono: "955550009" }, operador);
+    expect(institucionesSugeridas(13)).toContain("carabineros");
+    const t = textoDerivacion(p, "carabineros");
+    expect(t).toContain("Carabineros de Chile");
+    expect(t).toContain(p.folio);
+    expect(t).not.toContain("955550009");
+    expect(textoDerivacion(p, "carabineros", { conTelefono: true })).toContain("+56 955550009");
+    c.derivar(p.id, { institucion: "carabineros", medio: "telefono", referencia: "Parte 123" }, operador);
+    expect(() => c.derivar(p.id, { institucion: "otra", medio: "correo" }, operador)).toThrow();
+    const d = c.instantanea().procedimientos.find((x) => x.id === p.id)!.derivaciones!;
+    expect(d).toHaveLength(1);
+    expect(d[0].referencia).toBe("Parte 123");
+    expect(c.instantanea().auditoria.some((a) => a.accion === "derivar" && a.procedimientoId === p.id)).toBe(true);
+  });
+});

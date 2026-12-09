@@ -12,6 +12,7 @@ import {
   type Turno,
   cumplimientoPorSemaforo,
   duracion,
+  nombreDerivacion,
   horaPorDia,
   numero,
   obtenerClave,
@@ -66,6 +67,25 @@ export function Panel() {
     actual.forEach((p) => n[partesLocales(p.creadoEn).dia]++);
     const max = Math.max(...n);
     return ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((d, i) => ({ etiqueta: d, n: n[i], resaltar: n[i] === max }));
+  }, [actual]);
+  const derivadas = useMemo(() => {
+    const cuenta = new Map<string, number>();
+    const minutos: number[] = [];
+    let total = 0;
+    for (const p of actual) {
+      if (!p.derivaciones?.length) continue;
+      total++;
+      const vistos = new Set<string>();
+      for (const d of p.derivaciones) {
+        const n = nombreDerivacion(d);
+        if (!vistos.has(n)) cuenta.set(n, (cuenta.get(n) ?? 0) + 1);
+        vistos.add(n);
+      }
+      minutos.push((new Date(p.derivaciones[0].en).getTime() - new Date(p.creadoEn).getTime()) / 60000);
+    }
+    const filas = [...cuenta.entries()].map(([nombre, n]) => ({ nombre, n })).sort((a, b) => b.n - a.n);
+    minutos.sort((a, b) => a - b);
+    return { total, filas, max: Math.max(1, ...filas.map((f) => f.n)), mediana: minutos.length ? minutos[Math.floor(minutos.length / 2)] : null };
   }, [actual]);
   const respuestas = useMemo(() => actual.map((p) => tiemposDe(p).respuesta).filter((x): x is number => x != null), [actual]);
 
@@ -131,6 +151,27 @@ export function Panel() {
                   })}
                   <p className="pequeno texto-3">Las claves en verde (baja) no tienen tiempo de respuesta comprometido y no entran en este cálculo.</p>
                 </div>
+              </Tarjeta>
+
+              <Tarjeta titulo="Derivaciones a otras instituciones" subtitulo="Procedimientos del periodo que la Central avisó a Carabineros, PDI, SAMU, Bomberos u otra" className="ancho-2">
+                {derivadas.total === 0 ? (
+                  <p className="pequeno texto-3">Sin derivaciones registradas en el periodo.</p>
+                ) : (
+                  <div className="cumplimiento">
+                    {derivadas.filas.map((f) => (
+                      <div key={f.nombre} className="cumplimiento__fila">
+                        <span className="cumplimiento__nombre">{f.nombre}</span>
+                        <span className="cumplimiento__pista" role="img" aria-label={`${numero(f.n)} derivaciones`}>
+                          <i style={{ width: `${(f.n / derivadas.max) * 100}%` }} />
+                        </span>
+                        <span className="num">
+                          <strong>{numero(f.n)}</strong> <span className="pequeno texto-3">{f.n / Math.max(1, actual.length) < 0.01 ? "<1 %" : porcentaje(f.n / Math.max(1, actual.length))} del total</span>
+                        </span>
+                      </div>
+                    ))}
+                    <p className="pequeno texto-3">{numero(derivadas.total)} procedimientos derivados de {numero(actual.length)}. Mediana desde la llamada hasta el aviso: {duracion(derivadas.mediana)}.</p>
+                  </div>
+                )}
               </Tarjeta>
 
               <Tarjeta titulo="Evolución diaria" subtitulo="Procedimientos por día (gris) y promedio de 7 días (azul)" className="ancho-2">

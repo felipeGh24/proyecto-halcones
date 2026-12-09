@@ -55,3 +55,29 @@ def test_duplicado_llamadas_y_notas(pagina):
     assert "Este número llamó 1 vez" in texto
     assert "Perros sueltos" in texto
     pagina.sin_errores()
+
+
+def test_derivar_a_carabineros(pagina):
+    p = pagina.page
+    p.set_viewport_size({"width": 1440, "height": 950})
+    pagina.entrar("operador@demo.cl")
+    pagina.abrir_turno_central("Operadora Derivación", "8")
+    nuevo(p, "asalto", "9 5555 0007")
+    p.locator(".ui-modal").last.locator("button", has_text="Crear sin despachar").click()
+    p.wait_for_timeout(800)
+    detalle = p.locator(".consola__detalle")
+    assert "Para esta clave se suele avisar a Carabineros" in detalle.inner_text()
+    detalle.locator(".derivar__boton", has_text="Carabineros").click()
+    modal = p.locator(".ui-modal").last
+    ficha = modal.locator(".texto-compartir__texto").inner_text()
+    assert "Derivación a Carabineros de Chile" in ficha and "955550007" not in ficha
+    assert modal.locator("a", has_text="Llamar al 133").count() == 1
+    assert "wa.me" in modal.locator("a", has_text="Abrir en WhatsApp").get_attribute("href")
+    modal.locator("#der-ref").fill("Parte 4521")
+    modal.locator("button", has_text="Registrar derivación").click()
+    p.wait_for_timeout(600)
+    texto = detalle.inner_text()
+    assert "Derivado · Carabineros" in texto and "ref. Parte 4521" in texto
+    pagina.ir("/halcones/central/bitacora", 800)
+    assert "Derivado a Carabineros" in pagina.texto()
+    pagina.sin_errores()

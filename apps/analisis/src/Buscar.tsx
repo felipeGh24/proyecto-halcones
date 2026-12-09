@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "react-router-dom";
 import {
+  MEDIOS,
+  nombreDerivacion,
   duracion,
   ESTADOS,
   fechaHora,
@@ -323,6 +325,35 @@ function FichaProcedimiento({ proc, chat, conDatos }: { proc: Procedimiento; cha
           </tbody>
         </table>
       )}
+
+      {(proc.derivaciones?.length ?? 0) > 0 && (
+        <>
+          <h3 className="ficha__titulo">Derivaciones</h3>
+          <table className="ficha__tabla">
+            <thead>
+              <tr>
+                <th>Institución</th>
+                <th>Hora</th>
+                <th>Medio</th>
+                <th>Referencia</th>
+                {conDatos && <th>Por</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {proc.derivaciones!.map((d, i) => (
+                <tr key={i}>
+                  <td>{nombreDerivacion(d)}</td>
+                  <td>{fechaHora(d.en)}</td>
+                  <td>{MEDIOS[d.medio]}</td>
+                  <td>{[d.referencia, d.nota].filter(Boolean).join(" · ") || "—"}</td>
+                  {conDatos && <td>{d.porNombre}</td>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+      {(proc.llamadasExtra?.length ?? 0) > 0 && <p className="ficha__texto">Llamadas por este hecho: {(proc.llamadasExtra?.length ?? 0) + 1}.</p>}
 
       <h3 className="ficha__titulo">Bitácora</h3>
       <table className="ficha__tabla">

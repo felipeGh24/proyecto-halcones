@@ -808,3 +808,19 @@ kbd { display: inline-grid; place-items: center; min-width: 28px; height: 26px; 
 .antecedentes button.enlace { all: unset; color: var(--primario); font-weight: 600; cursor: pointer; min-height: 32px; display: inline-flex; align-items: center; }
 .antecedentes button.enlace:focus-visible { box-shadow: var(--foco); border-radius: 4px; }
 .antecedentes__nota button.enlace { color: #93370d; text-decoration: underline; }
+
+/* ===== Derivar a otras instituciones ===== */
+.derivar__botones { display: flex; flex-wrap: wrap; gap: 6px; }
+.derivar__boton { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--borde-fuerte); background: #fff; font: inherit; font-size: 13px; font-weight: 600; color: var(--texto); cursor: pointer; }
+.derivar__boton span { font-size: 11px; font-weight: 600; color: var(--texto-3); }
+.derivar__boton:hover { border-color: var(--primario); color: var(--primario); }
+.derivar__boton--sugerida { border-color: #c9d6f7; background: var(--primario-suave); color: var(--primario); }
+.derivaciones { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.derivaciones li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.derivaciones li > span:last-child:not(.texto-2) { flex-basis: 100%; }
+.derivar { display: grid; gap: 14px; }
+.derivar__llamar { justify-self: start; }
+.derivar .ui-segmentos { width: 100%; }
+.derivar .ui-segmentos button { flex: 1; }
+.derivar .interruptor { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; }
+.derivar .interruptor input { width: 18px; height: 18px; accent-color: var(--primario); }

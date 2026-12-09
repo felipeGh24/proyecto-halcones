@@ -1,4 +1,5 @@
 import { CLAVES, obtenerClave } from "../claves";
+import { institucionesSugeridas } from "../derivacion";
 import { checklistInicial, ESTADO_MOVIL, novedadesChecklist, type ChecklistMovil } from "../formatos-terreno";
 import { centroideUV, UNIDADES_VECINALES, unidadVecinalDe } from "../geo";
 import type { EstadoProcedimiento, EventoProcedimiento, Movil, Procedimiento, Punto, RegistroAccion, RegistroTurno, Reporte, TipoMovil, TurnoCentral, TurnoPersonal, NotaDomicilio } from "../tipos";
@@ -256,6 +257,13 @@ export function generarDemo(ahora = Date.now(), dias = 90, semilla = 2026): Dato
   const azarTel = prng(semilla + 1);
   const NUMEROS = Array.from({ length: 400 }, (_, i) => `95555${String(1000 + i * 7).padStart(4, "0")}`);
   for (const p of procedimientos) if (azarTel() < 0.3) p.telefono = NUMEROS[Math.floor(azarTel() * NUMEROS.length)];
+  for (const p of procedimientos) {
+    const sug = institucionesSugeridas(p.claveNumero);
+    if (p.estado === "finalizado" && sug.length && azarTel() < 0.45) {
+      const inst = sug[Math.floor(azarTel() * sug.length)];
+      p.derivaciones = [{ institucion: inst, medio: azarTel() < 0.7 ? "telefono" : "radio", en: new Date(new Date(p.creadoEn).getTime() + entre(azarTel, 2, 9) * MIN).toISOString(), porNombre: "Central (ejemplo)" }];
+    }
+  }
   const urgente = procedimientos.find((p) => p.estado === "recibido" && p.claveNumero === 13);
   if (urgente) urgente.llamadasExtra = [{ en: new Date(ahora - 0.5 * MIN).toISOString(), telefono: NUMEROS[3], descripcion: "Otro vecino avisa lo mismo; dice que huyeron a pie.", porNombre: "Central (ejemplo)" }];
   const rina = procedimientos.find((p) => p.estado === "recibido" && p.claveNumero === 66);

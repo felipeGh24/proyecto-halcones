@@ -337,3 +337,10 @@ Revisión de Halcones con las reglas del plugin UI/UX Pro Max (accesibilidad, ta
 - **Notas de alerta del domicilio** («perros sueltos», «acceso por pasaje»): se agregan desde el detalle, aparecen en cada llamada a menos de 60 m y marcan el detalle con «Nota del domicilio». Quedan en la auditoría.
 - **Posible duplicado**: al crear, si hay un procedimiento abierto o reciente a menos de 250 m, se puede «sumar la llamada» sin crear otro. Desde el detalle, un procedimiento recibido se puede **unir** a otro: se cierra como duplicado y su llamada queda en el original. Los duplicados no cuentan en el historial.
 - Arreglado: el panel de detalle saltaba hacia los mensajes al abrirse.
+
+## 29 · Derivar a otras instituciones (09-12-2026)
+
+- En el detalle de cada procedimiento: botones para derivar a **Carabineros (133), SAMU (131), Bomberos (132), PDI (134) u otra institución**. Las que suelen corresponder a la clave aparecen destacadas (por ejemplo, asalto → Carabineros; accidente → Carabineros y SAMU; incendio → Bomberos y SAMU).
+- La ventana arma la **ficha para derivar** (folio, clave y prioridad, dirección con UV, enlace de ubicación, relato y unidades municipales en el lugar) para leerla por teléfono o radio, copiarla o abrirla en WhatsApp. El teléfono del que llamó solo se incluye si la Central lo marca.
+- Al registrar queda: institución, medio (teléfono, radio, WhatsApp, correo), hora, referencia (n.º de parte o quién recibió) y nota. Aparece en el detalle, en la bitácora del turno, en la auditoría y en la ficha PDF de Análisis; las unidades en el procedimiento reciben «Central avisó a Carabineros» en su chat.
+- Análisis: nueva tarjeta «Derivaciones a otras instituciones» en el panel de jefatura, con la mediana de tiempo desde la llamada hasta el aviso.

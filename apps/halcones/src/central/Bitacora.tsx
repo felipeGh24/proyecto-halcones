@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { ESTADOS, fechaHora, obtenerClave, useDatos } from "@plataforma/datos";
+import { ESTADOS, fechaHora, MEDIOS, nombreDerivacion, obtenerClave, useDatos } from "@plataforma/datos";
 import { Tarjeta } from "@plataforma/ui";
 import { Vacio } from "@plataforma/ui";
 import { MarcoCentral } from "./MarcoCentral";
@@ -9,8 +9,12 @@ export function Bitacora() {
   const { procedimientos, historialTurnos } = useDatos();
   const entradas = useMemo(() => {
     const desde = Date.now() - 12 * 3600 * 1000;
+    // Movimientos de estado y derivaciones a otras instituciones, en una sola línea de tiempo.
     return procedimientos
-      .flatMap((p) => p.eventos.map((e) => ({ p, e })))
+      .flatMap((p) => [
+        ...p.eventos.map((e) => ({ p, e: { en: e.en, movimiento: ESTADOS[e.estado].etiqueta, porNombre: e.porNombre, nota: e.nota } })),
+        ...(p.derivaciones ?? []).map((d) => ({ p, e: { en: d.en, movimiento: `Derivado a ${nombreDerivacion(d)}`, porNombre: d.porNombre, nota: [MEDIOS[d.medio], d.referencia && `ref. ${d.referencia}`, d.nota].filter(Boolean).join(" · ") } })),
+      ])
       .filter(({ e }) => new Date(e.en).getTime() >= desde)
       .sort((a, b) => b.e.en.localeCompare(a.e.en));
   }, [procedimientos]);
@@ -88,7 +92,7 @@ export function Bitacora() {
                     <td>
                       {p.claveNumero} · {obtenerClave(p.claveNumero)?.nombre}
                     </td>
-                    <td>{ESTADOS[e.estado].etiqueta}</td>
+                    <td>{e.movimiento}</td>
                     <td>{e.porNombre}</td>
                     <td className="texto-2">{e.nota ?? ""}</td>
                   </tr>

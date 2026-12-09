@@ -64,6 +64,8 @@ export interface Procedimiento {
   duplicadoDe?: string;
   /** Otras llamadas por el mismo hecho, unidas a este procedimiento. */
   llamadasExtra?: LlamadaExtra[];
+  /** Avisos a otras instituciones (Carabineros, PDI, SAMU, Bomberos u otra). */
+  derivaciones?: Derivacion[];
   /** ISO 8601 de la recepción (primer evento). */
   creadoEn: string;
   eventos: EventoProcedimiento[];
@@ -75,6 +77,21 @@ export interface LlamadaExtra {
   descripcion?: string;
   /** Folio del procedimiento que se cerró como duplicado (si se creó antes de unirlo). */
   folio?: string;
+  porNombre: string;
+}
+
+export type Institucion = "carabineros" | "pdi" | "samu" | "bomberos" | "otra";
+export type MedioDerivacion = "telefono" | "radio" | "whatsapp" | "correo";
+
+export interface Derivacion {
+  institucion: Institucion;
+  /** Nombre de la institución cuando es «otra» (por ejemplo, Seguridad Ciudadana de otra comuna, Fiscalía). */
+  otra?: string;
+  medio: MedioDerivacion;
+  /** Número de parte, de atención o el nombre de quien recibió, si lo dan. */
+  referencia?: string;
+  nota?: string;
+  en: string;
   porNombre: string;
 }
 
@@ -339,6 +356,7 @@ export type TipoAccion =
   | "datos_demo"
   | "descarga"
   | "duplicado"
+  | "derivar"
   | "nota_domicilio";
 
 /** Cada acción queda con quién, cuándo y qué cambió. No se edita ni se borra. */
