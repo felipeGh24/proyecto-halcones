@@ -58,9 +58,34 @@ export interface Procedimiento {
   origen?: "central" | "terreno";
   /** Solicitud de apoyo de un patrullero: la unidad que lo pidió (no se le ofrece ir a sí misma). */
   apoyoDe?: { unidadId: string; unidad: string; patrullero: string };
+  /** Número del que llamó (solo para la Central; se muestra con dígitos ocultos en el análisis). */
+  telefono?: string;
+  /** Si se cerró por ser el mismo hecho que otro procedimiento: el id de ese otro. */
+  duplicadoDe?: string;
+  /** Otras llamadas por el mismo hecho, unidas a este procedimiento. */
+  llamadasExtra?: LlamadaExtra[];
   /** ISO 8601 de la recepción (primer evento). */
   creadoEn: string;
   eventos: EventoProcedimiento[];
+}
+
+export interface LlamadaExtra {
+  en: string;
+  telefono?: string;
+  descripcion?: string;
+  /** Folio del procedimiento que se cerró como duplicado (si se creó antes de unirlo). */
+  folio?: string;
+  porNombre: string;
+}
+
+/** Nota de alerta de un domicilio o lugar (por ejemplo «perros sueltos»), visible al crear procedimientos cerca. */
+export interface NotaDomicilio {
+  id: string;
+  direccion: string;
+  ubicacion: Punto;
+  texto: string;
+  porNombre: string;
+  creadaEn: string;
 }
 
 export type EstadoUnidad = "asignado" | "en_camino" | "en_el_lugar" | "liberado";
@@ -312,7 +337,9 @@ export type TipoAccion =
   | "reporte_leido"
   | "turno_central"
   | "datos_demo"
-  | "descarga";
+  | "descarga"
+  | "duplicado"
+  | "nota_domicilio";
 
 /** Cada acción queda con quién, cuándo y qué cambió. No se edita ni se borra. */
 export interface RegistroAccion {

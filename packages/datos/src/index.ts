@@ -21,3 +21,4 @@ export * from "./flota";
 export * from "./turno-central";
 export * from "./senal";
 export * from "./kml";
+export * from "./antecedentes";

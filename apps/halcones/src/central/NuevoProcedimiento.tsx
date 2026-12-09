@@ -4,13 +4,14 @@ import { buscarDireccionesGoogle, direccionGoogle, enlaceGoogleMaps, googleConfi
 import { avisar, Boton, Campo, EntradaDireccion, Modal, useUsuario } from "@plataforma/ui";
 import { BuscadorClave } from "./BuscadorClave";
 import { SelectorUnidades } from "./SelectorUnidades";
+import { Antecedentes } from "./Antecedentes";
 
 /**
  * Crear un procedimiento en menos de 30 segundos:
  * clave con semáforo → punto exacto en el mapa → dirección → crear (y despachar al más cercano).
  * La unidad vecinal y el barrio se calculan solos desde el punto.
  */
-export function NuevoProcedimiento({ onCerrar, onCreado }: { onCerrar: () => void; onCreado: (id: string) => void }) {
+export function NuevoProcedimiento({ onCerrar, onCreado, telefonoInicial = "" }: { onCerrar: () => void; onCreado: (id: string) => void; /** Número del que llama (por ejemplo, desde la central telefónica). */ telefonoInicial?: string }) {
   const usuario = useUsuario();
   const { moviles, procedimientos, personal } = useDatos();
   // Unidades que van: la primera queda a cargo, el resto de apoyo. Por defecto, el móvil libre más cercano.
@@ -19,6 +20,7 @@ export function NuevoProcedimiento({ onCerrar, onCreado }: { onCerrar: () => voi
   const [clave, setClave] = useState<number | null>(null);
   const [direccion, setDireccion] = useState("");
   const [descripcion, setDescripcion] = useState("");
+  const [telefono, setTelefono] = useState(telefonoInicial);
   const [punto, setPunto] = useState<Punto | null>(null);
   const [enfoque, setEnfoque] = useState<Punto | null>(null);
   const [errores, setErrores] = useState<Record<string, string>>({});
@@ -99,7 +101,7 @@ export function NuevoProcedimiento({ onCerrar, onCreado }: { onCerrar: () => voi
   function crear(despachar: boolean) {
     if (!validar()) return;
     const cliente = obtenerCliente();
-    const p = cliente.crearProcedimiento({ claveNumero: clave!, direccion, descripcion, ubicacion: punto! }, usuario);
+    const p = cliente.crearProcedimiento({ claveNumero: clave!, direccion, descripcion, ubicacion: punto!, telefono }, usuario);
     if (corrigioPunto.current) recordarDireccion(direccion, punto!);
     let texto = `${p.folio} creado; queda en la cola sin despachar`;
     if (despachar && elegidas.length) {
@@ -112,6 +114,17 @@ export function NuevoProcedimiento({ onCerrar, onCreado }: { onCerrar: () => voi
     }
     avisar(texto);
     onCreado(p.id);
+  }
+
+  function sumarLlamada(id: string) {
+    const otro = procedimientos.find((x) => x.id === id);
+    try {
+      obtenerCliente().agregarLlamada(id, { telefono, descripcion }, usuario);
+      avisar(`Llamada sumada a ${otro?.folio ?? "el procedimiento"}: no se creó uno nuevo`);
+      onCreado(id);
+    } catch (e) {
+      avisar(e instanceof Error ? e.message : "No se pudo sumar la llamada");
+    }
   }
 
   return (
@@ -143,6 +156,9 @@ export function NuevoProcedimiento({ onCerrar, onCreado }: { onCerrar: () => voi
       >
         <div className="nuevo__datos">
           <BuscadorClave valor={clave} onElegir={setClave} error={errores.clave} />
+          <Campo etiqueta="Teléfono del que llama" htmlFor="telefono" ayuda="Opcional. Avisa si este número ya llamó antes.">
+            <input id="telefono" className="ui-entrada" type="tel" inputMode="tel" autoComplete="off" placeholder="Ej.: 9 1234 5678" value={telefono} maxLength={16} onChange={(e) => setTelefono(e.target.value.replace(/[^\d +]/g, ""))} />
+          </Campo>
           <Campo etiqueta="Dirección" htmlFor="direccion" error={errores.direccion} ayuda="Escribe calle y número o una esquina y elige la sugerencia: el punto se marca solo. También puedes hacer clic en el mapa.">
             <EntradaDireccion
               id="direccion"
@@ -166,6 +182,7 @@ export function NuevoProcedimiento({ onCerrar, onCreado }: { onCerrar: () => voi
               }}
             />
           </Campo>
+          {punto && <Antecedentes punto={punto} direccion={direccion} clave={clave} telefono={telefono} onSumarLlamada={sumarLlamada} />}
           <Campo etiqueta="Descripción" htmlFor="descripcion" ayuda="Qué pasa, en pocas palabras. Evita datos personales que no sean necesarios.">
             <textarea id="descripcion" className="ui-entrada" value={descripcion} onChange={(e) => setDescripcion(e.target.value)} maxLength={500} />
           </Campo>

@@ -21,12 +21,22 @@ export function Tablero() {
   // «?proc=ID» abre ese procedimiento (por ejemplo, desde la alerta de pánico).
   const [seleccion, setSeleccion] = useState<Seleccion>(null);
   const ubicacionRuta = useLocation();
-  useEffect(() => {
-    const id = new URLSearchParams(ubicacionRuta.search).get("proc");
-    if (id) setSeleccion({ tipo: "procedimiento", id });
-  }, [ubicacionRuta.search]);
   const [avisoFlota, setAvisoFlota] = useState(false);
   const [creando, setCreando] = useState(false);
+  // «?tel=NÚMERO» abre un procedimiento nuevo con el número del que llama: así una central telefónica IP
+  // puede abrir esta dirección al entrar una llamada («screen pop»).
+  const [telLlamada, setTelLlamada] = useState("");
+  useEffect(() => {
+    const q = new URLSearchParams(ubicacionRuta.search);
+    const id = q.get("proc");
+    if (id) setSeleccion({ tipo: "procedimiento", id });
+    const tel = q.get("tel");
+    if (tel && puede(usuario.rol, "crear_procedimiento")) {
+      setTelLlamada(tel.replace(/[^\d+]/g, "").slice(0, 16));
+      setCreando(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ubicacionRuta.search]);
   const [simular, setSimular] = useState(false);
   const { puntos, fijos } = useLugares();
   const [filtros, setFiltros] = useFiltros();
@@ -221,9 +231,14 @@ export function Tablero() {
       {avisoFlota && <AvisoAFlota onCerrar={() => setAvisoFlota(false)} />}
       {creando && (
         <NuevoProcedimiento
-          onCerrar={() => setCreando(false)}
+          telefonoInicial={telLlamada}
+          onCerrar={() => {
+            setCreando(false);
+            setTelLlamada("");
+          }}
           onCreado={(id) => {
             setCreando(false);
+            setTelLlamada("");
             setSeleccion({ tipo: "procedimiento", id });
           }}
         />

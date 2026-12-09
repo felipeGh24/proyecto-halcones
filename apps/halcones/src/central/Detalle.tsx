@@ -23,6 +23,8 @@ import { avisar, Boton, Campo, EntradaDireccion, Insignia, Modal, Semaforo, useU
 import { enlaceGoogleMaps } from "@plataforma/mapa";
 import { BuscadorClave } from "./BuscadorClave";
 import { SelectorUnidades } from "./SelectorUnidades";
+import { Antecedentes } from "./Antecedentes";
+import { formatearTelefono, notasCerca } from "@plataforma/datos";
 
 const ESTADO_UNIDAD: Record<EstadoUnidad, string> = { asignado: "despachada", en_camino: "en camino", en_el_lugar: "en el lugar", liberado: "liberada" };
 import { ListaDespacho } from "./ListaDespacho";
@@ -33,7 +35,7 @@ export function Detalle({ procedimiento: p, moviles, procedimientos }: { procedi
   const [cancelando, setCancelando] = useState(false);
   const [reasignando, setReasignando] = useState(false);
   const [editando, setEditando] = useState(false);
-  const { auditoria, personal } = useDatos();
+  const { auditoria, personal, notasDomicilio } = useDatos();
   const [eleccion, setEleccion] = useState<string[]>([]);
   const [agregando, setAgregando] = useState(false);
   const [paraAgregar, setParaAgregar] = useState<string[]>([]);
@@ -95,6 +97,8 @@ export function Detalle({ procedimiento: p, moviles, procedimientos }: { procedi
             {ESTADOS[p.estado].etiqueta}
           </Insignia>
           {p.origen === "terreno" && <Insignia tono="alerta">Iniciado en terreno</Insignia>}
+          {notasCerca(notasDomicilio, p.ubicacion).length > 0 && <Insignia tono="alerta">Nota del domicilio</Insignia>}
+          {(p.llamadasExtra?.length ?? 0) > 0 && <Insignia tono="info">{(p.llamadasExtra?.length ?? 0) + 1} llamadas</Insignia>}
           <span className="pequeno texto-3 num" style={{ marginLeft: "auto" }}>
             {p.folio}
           </span>
@@ -111,9 +115,40 @@ export function Detalle({ procedimiento: p, moviles, procedimientos }: { procedi
         <p className="pequeno texto-3">
           {p.unidadVecinal ? `UV ${String(p.unidadVecinal).padStart(2, "0")} · ${p.barrio}` : "Fuera de las unidades vecinales"} · meta {info.respuesta.toLowerCase()}
         </p>
+        {p.telefono && (
+          <p className="pequeno texto-2">
+            Llamó: <a href={`tel:+56${p.telefono}`}>{formatearTelefono(p.telefono)}</a>
+          </p>
+        )}
       </header>
 
       {p.descripcion && <p className="detalle__relato">{p.descripcion}</p>}
+
+      {p.duplicadoDe && (
+        <p className="detalle__relato">
+          Cerrado como duplicado de <strong>{procedimientos.find((x) => x.id === p.duplicadoDe)?.folio ?? "otro procedimiento"}</strong>.
+        </p>
+      )}
+
+      {(p.llamadasExtra?.length ?? 0) > 0 && (
+        <div className="detalle__bloque">
+          <h3>Llamadas por este hecho ({(p.llamadasExtra?.length ?? 0) + 1})</h3>
+          <ul className="detalle__cambios">
+            {p.llamadasExtra!.map((l, i) => (
+              <li key={i}>
+                <span className="pequeno texto-3">
+                  {hora(l.en)} · {l.porNombre}
+                  {l.folio ? ` · venía como ${l.folio}` : ""}
+                  {l.telefono ? ` · ${formatearTelefono(l.telefono)}` : ""}
+                </span>
+                {l.descripcion && <div>{l.descripcion}</div>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+
 
       {activo && p.estado === "recibido" && puedeDespachar && (
         <div className="detalle__bloque">
@@ -143,6 +178,13 @@ export function Detalle({ procedimiento: p, moviles, procedimientos }: { procedi
               </Boton>
             </>
           )}
+        </div>
+      )}
+
+      {activo && (
+        <div className="detalle__bloque">
+          <h3>Antecedentes</h3>
+          <Antecedentes punto={p.ubicacion} direccion={p.direccion} clave={p.claveNumero} telefono={p.telefono} actual={p} />
         </div>
       )}
 

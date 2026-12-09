@@ -786,3 +786,25 @@ kbd { display: inline-grid; place-items: center; min-width: 28px; height: 26px; 
 .consola__detalle { overflow-x: hidden; }
 .consola__detalle .chat__frases { flex-wrap: wrap; overflow-x: visible; }
 .consola__detalle .detalle { min-width: 0; }
+
+/* ===== Antecedentes (historial, duplicados, llamadas, notas) ===== */
+.antecedentes { display: grid; gap: 8px; }
+.antecedentes__nota { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: start; padding: 10px 12px; border-radius: 10px; background: #fff4e5; border: 1px solid #f9c98a; color: #7a2e0e; }
+.antecedentes__nota > svg { color: #b54708; margin-top: 2px; }
+.antecedentes__nota div { display: grid; gap: 2px; }
+.antecedentes__nota .pequeno { color: #93370d; }
+.antecedentes__bloque { display: grid; gap: 6px; padding: 10px 12px; border-radius: 10px; background: var(--superficie); border: 1px solid var(--borde); font-size: 13px; }
+.antecedentes__bloque > strong { font-size: 13px; }
+.antecedentes__bloque ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.antecedentes__bloque li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.antecedentes__bloque li > span:first-child { display: grid; min-width: 0; }
+.antecedentes__bloque li .ui-boton { min-height: 36px; font-size: 13px; }
+.antecedentes__bloque--duplicado { background: #fef3f2; border-color: #fecdca; }
+.antecedentes__bloque--duplicado > strong { color: var(--rojo); }
+.antecedentes__confirmar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex-basis: 100%; }
+.antecedentes__nueva { display: flex; gap: 8px; }
+.antecedentes__nueva .ui-entrada { flex: 1; min-height: 40px; }
+.antecedentes__agregar { justify-self: start; min-height: 32px; }
+.antecedentes button.enlace { all: unset; color: var(--primario); font-weight: 600; cursor: pointer; min-height: 32px; display: inline-flex; align-items: center; }
+.antecedentes button.enlace:focus-visible { box-shadow: var(--foco); border-radius: 4px; }
+.antecedentes__nota button.enlace { color: #93370d; text-decoration: underline; }

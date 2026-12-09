@@ -328,3 +328,12 @@ Revisión de Halcones con las reglas del plugin UI/UX Pro Max (accesibilidad, ta
 - App del patrullero: inicio de turno en pasos numerados, checklist resumido «todo en orden» (se abre solo si hay algo distinto), fotos plegadas y la pantalla siempre parte arriba.
 - Mapa en vivo: enlace al mapa HALCONES en la barra superior y lugares de OpenStreetMap plegados. Colores de las UV más suaves.
 - Análisis: Periodo y Semáforo a la vista; el resto en «Más filtros».
+
+## 28 · Antecedentes de la llamada, como en un CAD (09-12-2026)
+
+- **Teléfono del que llama** (opcional) en «Nuevo procedimiento»: avisa si ese número ya llamó en los últimos 90 días. Se guarda en 9 dígitos y en el detalle se puede llamar con un toque.
+- **Enlace para central telefónica IP**: `…/halcones/central?tel=NÚMERO` abre un procedimiento nuevo con el número puesto. Una central IP (3CX, Asterisk u otra) puede abrir esa dirección al entrar una llamada.
+- **Historial de la dirección**: procedimientos de los últimos 90 días en el mismo punto (40 m) o con la misma calle y número (hasta 300 m).
+- **Notas de alerta del domicilio** («perros sueltos», «acceso por pasaje»): se agregan desde el detalle, aparecen en cada llamada a menos de 60 m y marcan el detalle con «Nota del domicilio». Quedan en la auditoría.
+- **Posible duplicado**: al crear, si hay un procedimiento abierto o reciente a menos de 250 m, se puede «sumar la llamada» sin crear otro. Desde el detalle, un procedimiento recibido se puede **unir** a otro: se cierra como duplicado y su llamada queda en el original. Los duplicados no cuentan en el historial.
+- Arreglado: el panel de detalle saltaba hacia los mensajes al abrirse.

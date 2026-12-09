@@ -1,7 +1,7 @@
 import { CLAVES, obtenerClave } from "../claves";
 import { checklistInicial, ESTADO_MOVIL, novedadesChecklist, type ChecklistMovil } from "../formatos-terreno";
 import { centroideUV, UNIDADES_VECINALES, unidadVecinalDe } from "../geo";
-import type { EstadoProcedimiento, EventoProcedimiento, Movil, Procedimiento, Punto, RegistroAccion, RegistroTurno, Reporte, TipoMovil, TurnoCentral, TurnoPersonal } from "../tipos";
+import type { EstadoProcedimiento, EventoProcedimiento, Movil, Procedimiento, Punto, RegistroAccion, RegistroTurno, Reporte, TipoMovil, TurnoCentral, TurnoPersonal, NotaDomicilio } from "../tipos";
 
 /**
  * Datos de ejemplo para el modo demostración. Todo es ficticio: no hay personas ni hechos reales.
@@ -116,6 +116,7 @@ export interface DatosDemo {
   /** Últimos puntos de cada unidad en turno (máximo 60), para dibujar su recorrido. */
   recorridos?: Record<string, import("../tipos").PuntoRecorrido[]>;
   mensajes?: import("../tipos").Mensaje[];
+  notasDomicilio?: import("../tipos").NotaDomicilio[];
   secuencia: number;
   secuenciaReportes: number;
 }
@@ -249,7 +250,20 @@ export function generarDemo(ahora = Date.now(), dias = 90, semilla = 2026): Dato
     { id: "pers-3", usuarioId: "u-demo-p3", patrullero: "Patrullero 43", acompanante: "Patrullero 44", modalidad: "a_pie", lugar: "Patrullaje a pie · UV 30", ubicacion: puntoEnUV(azar, 30), iniciadoEn: inicioTurno },
   ];
   const { reportes, historialTurnos } = generarTerreno(azar, procedimientos, ahora, Math.min(dias, 45));
-  return { procedimientos, moviles, personal, historialTurnos, reportes, auditoria: [], turnosCentral: [], secuencia, secuenciaReportes: reportes.length };
+
+  // Antecedentes de ejemplo (con su propio azar, para no cambiar el resto de la demo):
+  // números ficticios que se repiten, una llamada extra unida y dos notas de domicilio.
+  const azarTel = prng(semilla + 1);
+  const NUMEROS = Array.from({ length: 400 }, (_, i) => `95555${String(1000 + i * 7).padStart(4, "0")}`);
+  for (const p of procedimientos) if (azarTel() < 0.3) p.telefono = NUMEROS[Math.floor(azarTel() * NUMEROS.length)];
+  const urgente = procedimientos.find((p) => p.estado === "recibido" && p.claveNumero === 13);
+  if (urgente) urgente.llamadasExtra = [{ en: new Date(ahora - 0.5 * MIN).toISOString(), telefono: NUMEROS[3], descripcion: "Otro vecino avisa lo mismo; dice que huyeron a pie.", porNombre: "Central (ejemplo)" }];
+  const rina = procedimientos.find((p) => p.estado === "recibido" && p.claveNumero === 66);
+  const notasDomicilio: NotaDomicilio[] = [
+    ...(rina ? [{ id: "nota-demo-1", direccion: rina.direccion, ubicacion: rina.ubicacion, texto: "Perros sueltos en el antejardín (nota de ejemplo)", porNombre: "Central (ejemplo)", creadaEn: new Date(ahora - 12 * 86400000).toISOString() }] : []),
+    { id: "nota-demo-2", direccion: "Foco de ejemplo · UV 02", ubicacion: centroideUV(2)!, texto: "Acceso por pasaje lateral; portón con candado (nota de ejemplo)", porNombre: "Central (ejemplo)", creadaEn: new Date(ahora - 30 * 86400000).toISOString() },
+  ];
+  return { procedimientos, moviles, personal, historialTurnos, reportes, auditoria: [], turnosCentral: [], secuencia, secuenciaReportes: reportes.length, notasDomicilio };
 
   function historico(azar: Azar, n: number, t0: number, foco?: { uv: number; claves: number[]; radio: number }): Procedimiento {
     const clave = foco ? obtenerClave(foco.claves[Math.floor(azar() * foco.claves.length)])! : elegirPonderado(azar, CLAVES_DEMO, PESOS_DEMO);

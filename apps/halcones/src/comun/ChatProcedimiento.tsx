@@ -28,7 +28,9 @@ export function ChatProcedimiento({
   const sinLeer = lista.filter((m) => m.deCentral !== deCentral).length;
 
   useEffect(() => {
-    if (ver) fin.current?.scrollIntoView({ block: "nearest" });
+    // Solo baja la lista de mensajes: scrollIntoView movía también el panel completo del detalle.
+    const ul = fin.current?.parentElement;
+    if (ver && ul) ul.scrollTop = ul.scrollHeight;
   }, [lista.length, ver]);
 
   function enviar(t: string) {

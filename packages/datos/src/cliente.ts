@@ -6,7 +6,8 @@ import { distanciaMetros, unidadVecinalDe } from "./geo";
 import { accesoTotalActivo } from "./auth";
 import { ESTADOS } from "./estados";
 import { resumirTurnoCentral } from "./turno-central";
-import type { Adjunto, CierreTurno, EstadoUnidad, UnidadAsignada, EstadoMovil, EstadoProcedimiento, Movil, Procedimiento, Punto, PuntoRecorrido, SuscripcionPush, Mensaje, EstadoUbicacionEnVivo, RegistroAccion, RegistroTurno, Reporte, TipoAccion, TipoReporte, Turno, TurnoCentral, TurnoMovil, TurnoPersonal, Usuario } from "./tipos";
+import { normalizarTelefono } from "./antecedentes";
+import type { Adjunto, CierreTurno, EstadoUnidad, UnidadAsignada, EstadoMovil, EstadoProcedimiento, Movil, Procedimiento, Punto, PuntoRecorrido, SuscripcionPush, Mensaje, EstadoUbicacionEnVivo, RegistroAccion, RegistroTurno, Reporte, TipoAccion, TipoReporte, Turno, TurnoCentral, TurnoMovil, TurnoPersonal, Usuario, LlamadaExtra, NotaDomicilio } from "./tipos";
 
 /**
  * Cliente de datos de la plataforma.
@@ -20,6 +21,8 @@ export interface NuevoProcedimiento {
   descripcion: string;
   direccion: string;
   ubicacion: Punto;
+  /** Número del que llama (opcional). */
+  telefono?: string;
 }
 
 export interface Instantanea {
@@ -32,6 +35,7 @@ export interface Instantanea {
   turnosCentral: TurnoCentral[];
   recorridos: Record<string, PuntoRecorrido[]>;
   mensajes: Mensaje[];
+  notasDomicilio: NotaDomicilio[];
   actualizadoEn: number;
 }
 
@@ -102,6 +106,12 @@ export interface ClienteDatos {
   reportarUbicacion(unidadId: string, punto: Punto, precision: number | undefined, por: Usuario): void;
   /** Mensaje en un procedimiento o aviso a toda la flota (procedimientoId null, solo la Central). */
   enviarMensaje(m: { procedimientoId: string | null; texto: string; urgente?: boolean; unidadId?: string }, por: Usuario, deCentral: boolean): Mensaje;
+  /** Suma una llamada más al procedimiento (mismo hecho), sin crear otro. */
+  agregarLlamada(procedimientoId: string, llamada: { telefono?: string; descripcion?: string }, por: Usuario): void;
+  /** Cierra un procedimiento por ser el mismo hecho que otro y deja la llamada unida a ese otro. */
+  marcarDuplicado(procedimientoId: string, deId: string, por: Usuario): void;
+  agregarNotaDomicilio(n: { direccion: string; ubicacion: Punto; texto: string }, por: Usuario): NotaDomicilio;
+  quitarNotaDomicilio(id: string, por: Usuario): void;
   /** El celular informa su batería (para avisar a la Central cuando está baja). */
   reportarBateria(unidadId: string, nivel: number, cargando: boolean, por: Usuario): void;
   /** Guarda la suscripción push de este celular para recibir alertas con la app cerrada. */
@@ -189,6 +199,7 @@ class ClienteDemo implements ClienteDatos {
       reportes: this.datos.reportes ?? [],
       recorridos: this.datos.recorridos ?? {},
       mensajes: this.datos.mensajes ?? [],
+      notasDomicilio: this.datos.notasDomicilio ?? [],
       actualizadoEn: this.datos.actualizadoEn,
     };
   }
@@ -266,6 +277,7 @@ class ClienteDemo implements ClienteDatos {
       barrio: uv?.barrio ?? null,
       estado: "recibido",
       movilId: null,
+      ...(d.telefono && normalizarTelefono(d.telefono) ? { telefono: normalizarTelefono(d.telefono)! } : {}),
       creadoEn: ahora,
       eventos: [{ estado: "recibido", en: ahora, porUsuarioId: por.id, porNombre: this.nombreDe(por) }],
     };
@@ -569,6 +581,47 @@ class ClienteDemo implements ClienteDatos {
     } else return;
     const previo = this.datos.recorridos?.[unidadId] ?? [];
     this.datos.recorridos = { ...(this.datos.recorridos ?? {}), [unidadId]: [...previo, { ...punto, en: ahora }].slice(-60) };
+    this.confirmar();
+  }
+
+  agregarLlamada(procedimientoId: string, llamada: { telefono?: string; descripcion?: string }, por: Usuario) {
+    const proc = this.datos.procedimientos.find((p) => p.id === procedimientoId);
+    if (!proc) throw new Error("Procedimiento no encontrado");
+    const tel = llamada.telefono ? normalizarTelefono(llamada.telefono) : null;
+    const extra: LlamadaExtra = { en: new Date().toISOString(), porNombre: this.nombreDe(por), ...(tel ? { telefono: tel } : {}), ...(llamada.descripcion?.trim() ? { descripcion: llamada.descripcion.trim().slice(0, 500) } : {}) };
+    this.actualizarProc(procedimientoId, (p) => ({ ...p, llamadasExtra: [...(p.llamadasExtra ?? []), extra] }));
+    this.anotar(por, "duplicado", `Otra llamada por el mismo hecho${extra.descripcion ? `: ${extra.descripcion}` : ""}`, proc);
+    this.confirmar();
+  }
+
+  marcarDuplicado(procedimientoId: string, deId: string, por: Usuario) {
+    const dup = this.datos.procedimientos.find((p) => p.id === procedimientoId);
+    const orig = this.datos.procedimientos.find((p) => p.id === deId);
+    if (!dup || !orig || dup.id === orig.id) throw new Error("No se pudo unir");
+    if (!esActivo(dup.estado)) throw new Error("Ese procedimiento ya está cerrado");
+    const extra: LlamadaExtra = { en: dup.creadoEn, porNombre: this.nombreDe(por), folio: dup.folio, ...(dup.telefono ? { telefono: dup.telefono } : {}), ...(dup.descripcion ? { descripcion: dup.descripcion } : {}) };
+    this.actualizarProc(orig.id, (p) => ({ ...p, llamadasExtra: [...(p.llamadasExtra ?? []), extra] }));
+    this.actualizarProc(dup.id, (p) => ({ ...p, duplicadoDe: orig.id }));
+    this.cambiarEstado(dup.id, "cancelado", por, { nota: `Duplicado de ${orig.folio}`, resultado: `Duplicado de ${orig.folio}` });
+    this.anotar(por, "duplicado", `${dup.folio} unido a ${orig.folio} (mismo hecho)`, orig);
+    this.confirmar();
+  }
+
+  agregarNotaDomicilio(n: { direccion: string; ubicacion: Punto; texto: string }, por: Usuario): NotaDomicilio {
+    const texto = n.texto.trim().slice(0, 200);
+    if (texto.length < 3) throw new Error("Escribe la nota");
+    const nota: NotaDomicilio = { id: `nota-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, direccion: n.direccion.trim(), ubicacion: n.ubicacion, texto, porNombre: this.nombreDe(por), creadaEn: new Date().toISOString() };
+    this.datos.notasDomicilio = [nota, ...(this.datos.notasDomicilio ?? [])];
+    this.anotar(por, "nota_domicilio", `${nota.direccion}: ${texto}`);
+    this.confirmar();
+    return nota;
+  }
+
+  quitarNotaDomicilio(id: string, por: Usuario) {
+    const nota = (this.datos.notasDomicilio ?? []).find((x) => x.id === id);
+    if (!nota) return;
+    this.datos.notasDomicilio = (this.datos.notasDomicilio ?? []).filter((x) => x.id !== id);
+    this.anotar(por, "nota_domicilio", `Quitó la nota de ${nota.direccion}: ${nota.texto}`);
     this.confirmar();
   }
 
