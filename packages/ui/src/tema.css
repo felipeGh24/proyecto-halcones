@@ -90,3 +90,4 @@
 [data-tema="oscuro"] .mapa .ui-segmentos button[aria-pressed="true"] { background: var(--primario); color: #fff; }
 [data-tema="oscuro"] .mapa .ui-segmentos { background: #eceff3; }
 [data-tema="oscuro"] .mapa .ui-boton--secundario { background: #fff; color: #161b22; border-color: #c8cfd8; }
+[data-tema="oscuro"] .filtros-mapa { --fondo: #ffffff; --superficie: #f1f3f6; --texto: #161b22; --texto-2: #475467; --texto-3: #556075; --borde: #e0e4ea; --borde-fuerte: #c8cfd8; color: #161b22; }
