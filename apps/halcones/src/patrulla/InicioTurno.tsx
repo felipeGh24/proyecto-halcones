@@ -6,7 +6,7 @@ import { FormularioChecklist } from "./ChecklistMovil";
 import { pedirUbicacion } from "./ubicacionEnVivo";
 import { InstalarApp } from "./InstalarApp";
 import type { EstadoUbicacionEnVivo, Punto } from "@plataforma/datos";
-import { avisar, Boton, Campo, Insignia, Segmentos, SelectorAdjuntos, useUsuario, LogoHalcones, IlustracionModuloPatrulla } from "@plataforma/ui";
+import { avisar, Boton, Campo, Insignia, Segmentos, SelectorAdjuntos, useUsuario, LogoHalcones, FOTO_MODULO, BotonTema } from "@plataforma/ui";
 import type { Adjunto } from "@plataforma/datos";
 
 
@@ -122,12 +122,13 @@ export function InicioTurno() {
   return (
     <div className="patrulla">
       <header className="patrulla__cabeza">
-        <LogoHalcones alto={34} variante="claro" />
+        <LogoHalcones alto={34} variante="azul" />
         <div className="patrulla__cabeza-texto">
           <h1 className="patrulla__titulo">Inicio de turno</h1>
           <div className="pequeno texto-3">Halcones · app del patrullero</div>
         </div>
         <span className="patrulla__cabeza-acciones">
+          <BotonTema className="boton-tema--patrulla" />
           {puedeIniciarComo(usuario.rol, "central") && (
             <Link to="/elegir" className="patrulla__enlace">
               Entrar como Central
@@ -143,7 +144,7 @@ export function InicioTurno() {
           </div>
         )}
         <div className="patrulla__bienvenida">
-          <IlustracionModuloPatrulla className="patrulla__ilustracion" />
+          <img className="patrulla__ilustracion patrulla__foto" src={FOTO_MODULO.patrulla} alt="" />
           <p>
             <strong>Buen turno.</strong> Elige cómo sales hoy y revisa el móvil antes de partir.
           </p>

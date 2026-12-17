@@ -5,6 +5,7 @@ import { Boton, Insignia, Reloj } from "./componentes";
 import { LogoHalcones } from "./Logo";
 import { Icono, type NombreIcono } from "./Icono";
 import { useSesion } from "./sesion";
+import { BotonTema } from "./tema";
 
 export interface ItemNav {
   a: string;
@@ -89,7 +90,7 @@ export function Marco({ titulo, subtitulo, nav, acciones, persona, children }: {
   const otros = (Object.keys(SISTEMAS) as Sistema[]).filter((s) => s !== sistema && tieneAcceso(usuario.rol, s));
 
   return (
-    <div className="ui-marco">
+    <div className={`ui-marco ui-marco--${sistema}${/\/(ajustes|claves|turnos)\b/.test(pathname) ? " ui-marco--config" : ""}`}>
       <aside className="ui-marco__lateral">
         <div className="ui-marco__marca">
           <LogoHalcones alto={34} variante="claro" className="ui-marco__logo-h" />
@@ -149,6 +150,7 @@ export function Marco({ titulo, subtitulo, nav, acciones, persona, children }: {
               Demo
             </Insignia>
           )}
+          <BotonTema />
           <Reloj />
           <div className="ui-usuario">
             <span className="ui-avatar" aria-hidden>

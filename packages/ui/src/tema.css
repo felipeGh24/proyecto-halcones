@@ -1,0 +1,92 @@
+/* =========================================================
+   Fondos de los tableros (modo claro y oscuro) y modo oscuro
+   Central 01 · Patrullero 02 · Mapa en vivo 03 · Análisis 04 · Configuración 05
+   ========================================================= */
+.ui-marco { --tablero: url("./imagenes/tablero-central-claro.webp"); }
+.ui-marco--georreferenciado { --tablero: url("./imagenes/tablero-mapa-claro.webp"); }
+.ui-marco--analisis { --tablero: url("./imagenes/tablero-analisis-claro.webp"); }
+.ui-marco--config { --tablero: url("./imagenes/tablero-config-claro.webp"); }
+[data-tema="oscuro"] .ui-marco { --tablero: url("./imagenes/tablero-central-oscuro.webp"); }
+[data-tema="oscuro"] .ui-marco--georreferenciado { --tablero: url("./imagenes/tablero-mapa-oscuro.webp"); }
+[data-tema="oscuro"] .ui-marco--analisis { --tablero: url("./imagenes/tablero-analisis-oscuro.webp"); }
+[data-tema="oscuro"] .ui-marco--config { --tablero: url("./imagenes/tablero-config-oscuro.webp"); }
+.ui-marco .ui-marco__contenido { background: var(--tablero) center / cover no-repeat fixed, var(--superficie); }
+
+/* Tarjetas con un leve vidrio para que el fondo respire */
+.ui-marco .ui-tarjeta, .ui-marco .consola__estado, .ui-marco .consola__lado, .ui-marco .filtros, .ui-marco .geo__panel { background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+
+/* Botón sol / luna */
+.boton-tema { width: 40px; height: 40px; display: grid; place-items: center; flex: none; border-radius: 10px; border: 1px solid var(--borde-fuerte); background: rgba(255, 255, 255, 0.75); color: #0b2a6b; cursor: pointer; backdrop-filter: blur(4px); transition: background 0.15s, color 0.15s; }
+.boton-tema:hover { background: #fff; }
+.boton-tema:focus-visible { outline: none; box-shadow: var(--foco); }
+.boton-tema--patrulla { width: 44px; height: 44px; }
+
+/* ---------- Modo oscuro ---------- */
+[data-tema="oscuro"] {
+  color-scheme: dark;
+  --fondo: #131c2e;
+  --superficie: #0b1220;
+  --superficie-2: #1b2638;
+  --borde: rgba(148, 163, 184, 0.18);
+  --borde-fuerte: rgba(148, 163, 184, 0.32);
+  --texto: #e6edf7;
+  --texto-2: #b6c2d6;
+  --texto-3: #8e9cb4;
+  --primario: #3b82f6;
+  --primario-hover: #2563eb;
+  --primario-suave: rgba(59, 130, 246, 0.16);
+  --secundario: #2dd4bf;
+  --secundario-suave: rgba(45, 212, 191, 0.12);
+  --rojo: #f87171;
+  --rojo-suave: rgba(248, 113, 113, 0.14);
+  --ambar: #fbbf24;
+  --ambar-suave: rgba(251, 191, 36, 0.12);
+  --verde: #34d399;
+  --verde-suave: rgba(52, 211, 153, 0.12);
+  --acero-suave: #1b2638;
+  --marino: #e6edf7;
+  --sombra: 0 1px 0 rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.35);
+  --sombra-flotante: 0 16px 40px rgba(0, 0, 0, 0.55);
+  --foco: 0 0 0 3px rgba(96, 165, 250, 0.45);
+}
+[data-tema="oscuro"] body { background: var(--superficie); color: var(--texto); }
+[data-tema="oscuro"] .ui-marco .ui-tarjeta, [data-tema="oscuro"] .ui-marco .consola__estado, [data-tema="oscuro"] .ui-marco .consola__lado, [data-tema="oscuro"] .ui-marco .filtros, [data-tema="oscuro"] .ui-marco .geo__panel { background: rgba(17, 25, 41, 0.84); border-color: var(--borde); }
+[data-tema="oscuro"] .ui-marco__lateral { background: linear-gradient(180deg, #060b16 0%, #0a1222 60%, #0c162a 100%); box-shadow: inset -1px 0 0 rgba(96, 165, 250, 0.14); }
+[data-tema="oscuro"] .ui-marco .ui-marco__superior { background: linear-gradient(90deg, rgba(8, 13, 24, 0.92), rgba(8, 13, 24, 0.75)), var(--fondo-sistema) center 62% / cover no-repeat; box-shadow: 0 1px 0 rgba(96, 165, 250, 0.2); }
+[data-tema="oscuro"] .ui-marco__titulo h1, [data-tema="oscuro"] .ui-marco__superior .ui-reloj { color: #f1f5f9; text-shadow: none; }
+[data-tema="oscuro"] .ui-marco__titulo > span { color: #93c5fd; }
+[data-tema="oscuro"] .ui-marco__superior .ui-boton--fantasma { background: rgba(255, 255, 255, 0.06); color: var(--texto); }
+[data-tema="oscuro"] .boton-tema { background: rgba(255, 255, 255, 0.06); color: #fde68a; border-color: rgba(148, 163, 184, 0.3); }
+[data-tema="oscuro"] .boton-tema:hover { background: rgba(255, 255, 255, 0.12); }
+
+/* Controles */
+[data-tema="oscuro"] .ui-boton--secundario { background: #1b2638; border-color: var(--borde-fuerte); color: var(--texto); box-shadow: none; }
+[data-tema="oscuro"] .ui-boton--secundario:hover:not(:disabled) { background: #243149; }
+[data-tema="oscuro"] .ui-boton--fantasma { color: var(--texto-2); }
+[data-tema="oscuro"] .ui-boton--primario:disabled { background: #2a3650; color: #7f8ca3; }
+[data-tema="oscuro"] .ui-entrada, [data-tema="oscuro"] select.ui-entrada, [data-tema="oscuro"] textarea.ui-entrada { background-color: #0f1726; color: var(--texto); border-color: var(--borde-fuerte); }
+[data-tema="oscuro"] .ui-entrada::placeholder { color: #6b7a93; }
+[data-tema="oscuro"] .ui-campo__etiqueta { color: var(--texto); }
+[data-tema="oscuro"] .ui-segmentos { background: #0f1726; border-color: var(--borde); }
+[data-tema="oscuro"] .ui-segmentos button { color: var(--texto-2); }
+[data-tema="oscuro"] .ui-segmentos button[aria-pressed="true"] { background: #243149; color: #fff; }
+[data-tema="oscuro"] .ui-segmentos button:hover:not([aria-pressed="true"]) { background: rgba(255, 255, 255, 0.05); color: #fff; }
+[data-tema="oscuro"] .ui-tabla th { background: #0f1726; color: var(--texto-3); }
+[data-tema="oscuro"] .ui-tabla td { border-color: var(--borde); }
+[data-tema="oscuro"] .ui-tabla tbody tr:hover { background: rgba(59, 130, 246, 0.08); }
+[data-tema="oscuro"] .ui-modal { background: #131c2e; border-color: var(--borde); }
+[data-tema="oscuro"] .ui-modal__pie { background: #0f1726; }
+[data-tema="oscuro"] .ui-insignia--demo { background: rgba(45, 212, 191, 0.12); }
+[data-tema="oscuro"] .ui-indicador__etiqueta svg, [data-tema="oscuro"] .ui-indicador:nth-child(n) .ui-indicador__etiqueta svg { background: #1b2638; color: #93c5fd; }
+[data-tema="oscuro"] .ui-indicador__valor { color: #f8fafc; }
+[data-tema="oscuro"] .ui-vacio__icono { background: #1b2638; color: #93c5fd; }
+[data-tema="oscuro"] .texto-compartir__texto { background: #0f1726; color: var(--texto); }
+[data-tema="oscuro"] kbd { background: #1b2638; color: var(--texto); border-color: var(--borde-fuerte); }
+[data-tema="oscuro"] a { color: #93c5fd; }
+[data-tema="oscuro"] .ui-alerta { color: var(--texto); }
+
+/* El mapa sigue claro también en modo oscuro: sus controles y etiquetas usan los colores claros */
+[data-tema="oscuro"] .mapa { --fondo: #ffffff; --superficie: #f1f3f6; --texto: #161b22; --texto-2: #475467; --texto-3: #556075; --borde: #e0e4ea; --borde-fuerte: #c8cfd8; --primario-suave: #e8efff; color: #161b22; }
+[data-tema="oscuro"] .mapa .ui-segmentos button[aria-pressed="true"] { background: var(--primario); color: #fff; }
+[data-tema="oscuro"] .mapa .ui-segmentos { background: #eceff3; }
+[data-tema="oscuro"] .mapa .ui-boton--secundario { background: #fff; color: #161b22; border-color: #c8cfd8; }

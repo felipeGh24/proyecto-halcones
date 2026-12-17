@@ -8,6 +8,7 @@ import { Icono } from "./Icono";
 import { useSesion } from "./sesion";
 import { LogoHalcones } from "./Logo";
 import { debeMostrarEntrada, EntradaAnimada } from "./Entrada";
+import { IngresoCiudad } from "./IngresoCiudad";
 
 /** «Pantalla al lado» del ingreso de Halcones: la Central y el celular del patrullero, con datos de ejemplo. */
 function VistaHalcones() {
@@ -82,6 +83,15 @@ export function PantallaIngreso({ puntos, destino }: { puntos: string[]; destino
     const desde = (ubicacion.state as { desde?: string } | null)?.desde;
     // En Halcones siempre se elige cómo iniciar (Central o patrullero), aunque la sesión anterior quedara en otra pantalla.
     navegar(!esHalcones && desde && desde !== "/ingreso" ? desde : destino(r.sesion), { replace: true });
+  }
+
+  if (esHalcones) {
+    return (
+      <main className="ui-ingreso-ciudad">
+        {entrada && <EntradaAnimada onFin={() => setEntrada(false)} />}
+        <IngresoCiudad correo={correo} setCorreo={setCorreo} contrasena={contrasena} setContrasena={setContrasena} error={error} setError={setError} enviando={enviando} onEnviar={enviar} />
+      </main>
+    );
   }
 
   return (

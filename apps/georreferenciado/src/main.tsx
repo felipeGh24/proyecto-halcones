@@ -5,6 +5,11 @@ import workerMapa from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { configurarWorkerMapa } from "@plataforma/mapa";
 import { App } from "./App";
 import "./app.css";
+import "@plataforma/ui/src/tema.css";
+import "./tema-app.css";
+import { aplicarTema } from "@plataforma/ui";
+
+aplicarTema();
 
 configurarWorkerMapa(workerMapa);
 

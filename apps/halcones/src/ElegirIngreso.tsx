@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { PLATAFORMA, ROLES, puedeIniciarComo, tieneAcceso, useDatos, type Rol } from "@plataforma/datos";
-import { Boton, IlustracionModuloAnalisis, IlustracionModuloCentral, IlustracionModuloMapa, IlustracionModuloPatrulla, Insignia, LogoHalcones, urlSistema, useSesion } from "@plataforma/ui";
+import { Boton, Insignia, LogoHalcones, urlSistema, useSesion, FOTO_MODULO } from "@plataforma/ui";
 
 type Modo = "central" | "patrulla" | "analisis" | "mapa";
 
@@ -58,15 +58,9 @@ export function ElegirIngreso() {
             const permitido = permite(u.rol, o.modo);
             return (
               <button key={o.modo} type="button" data-modo={o.modo} className={`elegir__opcion${permitido ? "" : " elegir__opcion--bloqueada"}`} onClick={() => elegir(o)}>
-                {o.modo === "central" ? (
-                  <IlustracionModuloCentral className="elegir__ilustracion" />
-                ) : o.modo === "patrulla" ? (
-                  <IlustracionModuloPatrulla className="elegir__ilustracion" />
-                ) : o.modo === "mapa" ? (
-                  <IlustracionModuloMapa className="elegir__ilustracion" />
-                ) : (
-                  <IlustracionModuloAnalisis className="elegir__ilustracion" />
-                )}
+                <span className="elegir__foto">
+                  <img src={FOTO_MODULO[o.modo]} alt="" loading="eager" />
+                </span>
                 <span className="elegir__cuerpo">
                   <strong>{o.titulo}</strong>
                   <span className="texto-2">{o.texto}</span>

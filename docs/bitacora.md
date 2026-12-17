@@ -352,3 +352,12 @@ Revisión de Halcones con las reglas del plugin UI/UX Pro Max (accesibilidad, ta
 - Entrada animada e ingreso sobre fondo azul noche con el halcón blanco y el ala cian. «¿A qué módulo quieres entrar?» con tarjetas de color y botón «Entrar →».
 - Portada azul en el inicio de turno de la Central; encabezado azul y bienvenida ámbar en la app del patrullero.
 - Las pantallas de trabajo (tablero, mapa, análisis) mantienen el estilo grafito y acero para no distraer.
+
+## 31 · Imagen corporativa: ingreso, fondos y modo claro / oscuro (17-12-2026)
+
+- **Ingreso** según el diseño «Halcones en ciudad inteligente»: ciudad de noche a los lados, logo con halo, tarjeta de vidrio con correo y contraseña, botón con flecha y los tres módulos al pie. Mantiene la cinta «Modo demostración» y las cuentas de ejemplo bajo «Usar una cuenta de demostración».
+- **Entrada animada** cada vez que se abre el ingreso (estelas, destello sobre el logo, subtítulo y «Demo»).
+- **Elegir módulo** con las cuatro imágenes corporativas: sala de monitoreo → Central, halcón con cámara y móvil → Patrullero, plano con pines → Mapa en vivo, panel de gráficos → Análisis.
+- **Fondos de tablero** por sistema, en versión clara y oscura (Central, Patrullero, Mapa en vivo, Análisis y Configuración para Ajustes, Claves y Turnos). Barra superior con la franja corporativa de cada sistema.
+- **Modo claro / oscuro**: botón sol / luna en la barra superior y en la app del patrullero; se recuerda en el navegador y vale para los tres sistemas. El mapa sigue claro para leer bien las calles. En el patrullero, el modo noche automático sigue funcionando y usa los mismos colores oscuros.
+- Menú lateral en azul corporativo.

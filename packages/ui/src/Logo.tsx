@@ -17,6 +17,8 @@ const COLORES = {
   claro: { ave: "#ffffff", ala: "#22d3ee", texto: "#ffffff" },
   /** Para fondos claros: halcón grafito, ala acero. */
   oscuro: { ave: "#161b22", ala: "#6b7785", texto: "#161b22" },
+  /** Para los fondos corporativos claros: halcón azul marino, ala celeste. */
+  azul: { ave: "#0b2a6b", ala: "#1fa3d6", texto: "#0b2a6b" },
 };
 
 export function LogoHalcones({

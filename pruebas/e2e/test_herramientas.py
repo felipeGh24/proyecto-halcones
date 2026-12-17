@@ -79,7 +79,7 @@ def test_modo_noche_y_aviso_a_la_flota(pagina):
     p.locator("[role=group][aria-label='Modo noche']").get_by_text("Siempre").click()
     assert p.evaluate("document.documentElement.dataset.tema") == "noche"
     p.locator("[role=group][aria-label='Modo noche']").get_by_text("Nunca").click()
-    assert p.evaluate("document.documentElement.dataset.tema") == ""
+    assert p.evaluate("document.documentElement.dataset.tema") == "claro"
 
     _central(pagina, "Operadora Avisos")
     p.click("button[title^=\"Aviso a la flota\"]")

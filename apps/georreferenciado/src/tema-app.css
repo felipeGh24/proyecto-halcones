@@ -1,0 +1,4 @@
+/* Mapa en vivo: modo oscuro de piezas propias */
+[data-tema="oscuro"] .interruptor:hover { background: rgba(255, 255, 255, 0.05); }
+[data-tema="oscuro"] .geo__grupo-cuenta:not(:empty) { background: rgba(59, 130, 246, 0.2); color: #bfdbfe; }
+[data-tema="oscuro"] .recintos__aviso { background: rgba(251, 191, 36, 0.1); border-color: rgba(251, 191, 36, 0.35); color: #fde68a; }

@@ -13,3 +13,5 @@ export * from "./Logo";
 export * from "./Entrada";
 export * from "./ImportarKml";
 export * from "./IlustracionesModulos";
+export * from "./FotosModulos";
+export * from "./tema";

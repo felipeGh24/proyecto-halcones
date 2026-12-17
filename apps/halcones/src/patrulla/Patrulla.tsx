@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { distanciaMetros, ESTADOS, SIGUIENTE, hace, hora, infoDeClave, obtenerClave, obtenerCliente, procedimientoDeUnidad, unidadesActivas, useDatos, type EstadoProcedimiento, type EstadoUnidad } from "@plataforma/datos";
 import { AvisoDespacho } from "./AvisoDespacho";
-import { avisar, Boton, Icono, Insignia, Modal, Semaforo, useUsuario, type NombreIcono, LogoHalcones } from "@plataforma/ui";
+import { avisar, Boton, Icono, Insignia, Modal, Semaforo, useUsuario, type NombreIcono, LogoHalcones, BotonTema, aplicarTema } from "@plataforma/ui";
 import { ChatProcedimiento } from "../comun/ChatProcedimiento";
 import { PestanaLugares } from "./PestanaLugares";
 import { AvisoFlotaNuevo, BannerConexion, kmRecorridos, ReporteRapido, ResumenTurno, useAvisosFlota, useBateria, useModoNoche } from "./Herramientas";
@@ -53,10 +53,10 @@ export function Patrulla() {
   const cola = useColaEnvios((n) => avisar(`Volvió la señal: ${n} envío${n === 1 ? "" : "s"} pendiente${n === 1 ? "" : "s"} enviado${n === 1 ? "" : "s"}`));
   const noche = useModoNoche();
   useEffect(() => {
-    document.documentElement.dataset.tema = noche.activo ? "noche" : "";
-    return () => {
-      document.documentElement.dataset.tema = "";
-    };
+    // De noche manda el modo noche del patrullero; si no, el modo claro u oscuro elegido.
+    if (noche.activo) document.documentElement.dataset.tema = "noche";
+    else aplicarTema();
+    return () => aplicarTema();
   }, [noche.activo]);
   const bateria = useBateria(turno?.unidadId ?? null, usuario);
   const avisosFlota = useAvisosFlota(turno?.iniciadoEn ?? new Date().toISOString());
@@ -123,7 +123,7 @@ export function Patrulla() {
   return (
     <div className="patrulla patrulla--con-pestanas">
       <header className="patrulla__cabeza">
-        <LogoHalcones alto={34} variante="claro" />
+        <LogoHalcones alto={34} variante="azul" />
         <div className="patrulla__cabeza-texto">
           <strong className="patrulla__titulo">
             {turno.halcon ? `Halcón ${turno.halcon} · ` : ""}
@@ -138,6 +138,7 @@ export function Patrulla() {
             <Insignia tono="demo">Demo</Insignia>
           </div>
         </div>
+        <BotonTema className="boton-tema--patrulla" />
       </header>
       <BannerConexion conexion={cola.conexion} pendientes={cola.pendientes} />
 

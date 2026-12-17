@@ -3,6 +3,11 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, HashRouter } from "react-router-dom";
 import { App } from "./App";
 import "./app.css";
+import "@plataforma/ui/src/tema.css";
+import "./tema-app.css";
+import { aplicarTema } from "@plataforma/ui";
+
+aplicarTema();
 import { registrarServiceWorker } from "./appInstalable";
 
 registrarServiceWorker();

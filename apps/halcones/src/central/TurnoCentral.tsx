@@ -21,7 +21,7 @@ import {
   type Turno,
   type TurnoCentral,
 } from "@plataforma/datos";
-import { avisar, Boton, Campo, Icono, Indicador, Insignia, Modal, Segmentos, Semaforo, useSesion, useUsuario, IlustracionModuloCentral } from "@plataforma/ui";
+import { avisar, Boton, Campo, Icono, Indicador, Insignia, Modal, Segmentos, Semaforo, useSesion, useUsuario, FOTO_MODULO } from "@plataforma/ui";
 
 const CLAVE_ULTIMO_CIERRE = "plataforma.central.ultimo-cierre";
 
@@ -92,7 +92,7 @@ function InicioTurnoCentral() {
     <main className="turno-central">
       <header className="turno-central__cabeza no-imprimir">
         <div className="turno-central__portada">
-          <IlustracionModuloCentral />
+          <img className="turno-central__foto" src={FOTO_MODULO.central} alt="" />
           <div>
             <span className="pequeno texto-3">Halcones · Central de Operaciones</span>
             <h1>Inicio de turno en la Central</h1>
