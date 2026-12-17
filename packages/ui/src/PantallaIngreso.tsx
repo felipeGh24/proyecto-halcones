@@ -90,7 +90,7 @@ export function PantallaIngreso({ puntos, destino }: { puntos: string[]; destino
       {esHalcones ? (
         <aside className="ui-ingreso__lado ingreso-h">
           <div className="ingreso-h__marca">
-            <LogoHalcones alto={400} conTexto className="ingreso-h__logo" />
+            <LogoHalcones alto={400} conTexto variante="claro" className="ingreso-h__logo" />
           </div>
           <VistaHalcones />
         </aside>
@@ -129,7 +129,7 @@ export function PantallaIngreso({ puntos, destino }: { puntos: string[]; destino
       <section className="ui-ingreso__form">
         {esHalcones && (
           <div className="ingreso-h__movil">
-            <LogoHalcones alto={150} conTexto className="ingreso-h__logo" />
+            <LogoHalcones alto={150} conTexto variante="claro" className="ingreso-h__logo" />
           </div>
         )}
         <div className="ingreso-demo-cinta" role="note">

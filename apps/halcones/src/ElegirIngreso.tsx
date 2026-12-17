@@ -39,7 +39,7 @@ export function ElegirIngreso() {
     <main className="elegir">
       <div className="elegir__caja">
         <header className="elegir__cabeza">
-          <LogoHalcones alto={56} />
+          <LogoHalcones alto={64} variante="claro" />
           <div>
             <p className="elegir__plataforma">{PLATAFORMA.nombre}</p>
             <h1>¿A qué módulo quieres entrar?</h1>
@@ -67,10 +67,13 @@ export function ElegirIngreso() {
                 ) : (
                   <IlustracionModuloAnalisis className="elegir__ilustracion" />
                 )}
-                <strong>{o.titulo}</strong>
-                <span className="texto-2">{o.texto}</span>
-                {!permitido && <Insignia tono="neutro">Tu rol no lo permite</Insignia>}
-                {permitido && o.modo === "patrulla" && enTurno && <Insignia tono="ok">Tienes un turno abierto</Insignia>}
+                <span className="elegir__cuerpo">
+                  <strong>{o.titulo}</strong>
+                  <span className="texto-2">{o.texto}</span>
+                  {!permitido && <Insignia tono="neutro">Tu rol no lo permite</Insignia>}
+                  {permitido && o.modo === "patrulla" && enTurno && <Insignia tono="ok">Tienes un turno abierto</Insignia>}
+                  {permitido && <span className="elegir__entrar" aria-hidden="true">Entrar →</span>}
+                </span>
               </button>
             );
           })}

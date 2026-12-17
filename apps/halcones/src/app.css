@@ -824,3 +824,45 @@ kbd { display: inline-grid; place-items: center; min-width: 28px; height: 26px; 
 .derivar .ui-segmentos button { flex: 1; }
 .derivar .interruptor { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; }
 .derivar .interruptor input { width: 18px; height: 18px; accent-color: var(--primario); }
+
+/* ===== Inicio con color: elegir módulo ===== */
+.elegir { position: relative; overflow: hidden; background: radial-gradient(900px 500px at 10% -10%, rgba(47, 107, 255, 0.55), transparent 60%), radial-gradient(700px 500px at 100% 0%, rgba(139, 92, 246, 0.45), transparent 60%), radial-gradient(800px 500px at 50% 120%, rgba(16, 185, 129, 0.35), transparent 60%), linear-gradient(160deg, #0a1430, #111c46 60%, #0b1532); color: #fff; }
+.elegir::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px); background-size: 22px 22px; pointer-events: none; }
+.elegir__caja { position: relative; width: min(1180px, 100%); gap: 26px; }
+.elegir__cabeza h1 { font-size: 30px; color: #fff; letter-spacing: -0.02em; }
+.elegir__cabeza .texto-2 { color: #c7d2fe; }
+.elegir__plataforma { color: #67e8f9; }
+.elegir__opciones { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 18px; }
+.elegir__opcion { --c: #2f6bff; --c-claro: #dce7ff; position: relative; padding: 0; gap: 0; overflow: hidden; border: 0; border-radius: 20px; background: #fff; box-shadow: 0 10px 30px rgba(3, 7, 30, 0.35); transition: transform 0.18s ease, box-shadow 0.18s ease; align-content: start; }
+.elegir__opcion[data-modo="patrulla"] { --c: #f59e0b; --c-claro: #fef3c7; }
+.elegir__opcion[data-modo="mapa"] { --c: #10b981; --c-claro: #d1fae5; }
+.elegir__opcion[data-modo="analisis"] { --c: #8b5cf6; --c-claro: #ede9fe; }
+.elegir__opcion::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 2px transparent; transition: box-shadow 0.18s; pointer-events: none; }
+.elegir__opcion:hover:not(.elegir__opcion--bloqueada), .elegir__opcion:focus-visible { transform: translateY(-4px); border-color: transparent; box-shadow: 0 18px 40px rgba(3, 7, 30, 0.45); }
+.elegir__opcion:hover::after, .elegir__opcion:focus-visible::after { box-shadow: inset 0 0 0 3px var(--c); }
+.elegir__ilustracion { border-radius: 0; }
+.elegir__cuerpo { display: grid; gap: 8px; justify-items: start; padding: 16px 20px 20px; border-top: 5px solid var(--c); }
+.elegir__opcion strong { font-size: 19px; color: #0f172a; }
+.elegir__entrar { margin-top: 4px; padding: 6px 14px; border-radius: 999px; background: var(--c-claro); color: color-mix(in srgb, var(--c) 70%, #000); font-weight: 700; font-size: 13px; }
+.elegir__opcion--bloqueada { opacity: 1; }
+.elegir__opcion--bloqueada .elegir__ilustracion { filter: grayscale(1) brightness(0.9); opacity: 0.55; }
+.elegir__opcion--bloqueada .elegir__cuerpo { border-top-color: #cbd5e1; }
+.elegir__caja > .ui-boton { justify-self: center; min-width: 260px; background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.25); color: #fff; }
+.elegir__caja > .ui-boton:hover:not(:disabled) { background: rgba(255, 255, 255, 0.18); }
+.elegir .ui-alerta { background: #fff; }
+
+/* ===== Inicio de turno en la Central: portada ===== */
+.turno-central__cabeza { position: relative; overflow: hidden; padding: 22px 26px; border-radius: 20px; color: #fff; background: radial-gradient(500px 240px at 85% 0%, rgba(34, 211, 238, 0.35), transparent 60%), linear-gradient(120deg, #0a1430, #1c2f78 70%, #2f6bff); box-shadow: 0 12px 30px rgba(10, 20, 48, 0.25); }
+.turno-central__cabeza .texto-3 { color: #a5b4fc; }
+.turno-central__cabeza h1 { color: #fff; font-size: 26px; }
+.turno-central__cabeza .ui-boton--fantasma { color: #e0e7ff; }
+.turno-central__cabeza .ui-boton--fantasma:hover:not(:disabled) { background: rgba(255, 255, 255, 0.1); }
+.turno-central__portada { display: flex; align-items: center; gap: 18px; min-width: 0; }
+.turno-central__portada svg { width: 150px; height: auto; flex: none; border-radius: 14px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
+@media (max-width: 700px) { .turno-central__portada svg { display: none; } }
+
+/* ===== App del patrullero: bienvenida con color ===== */
+.patrulla__bienvenida { background: linear-gradient(120deg, #fff7e6, #fde7c2); border-color: #fcd34d; }
+.patrulla__bienvenida svg { border-radius: 12px; }
+.paso-turno__titulo span { background: linear-gradient(135deg, #f59e0b, #ea580c); }
+.patrulla__cabeza { background: radial-gradient(360px 160px at 100% 0%, rgba(34, 211, 238, 0.3), transparent 60%), linear-gradient(120deg, #0a1430, #1c2f78 75%, #2f6bff); box-shadow: 0 2px 12px rgba(10, 20, 48, 0.35); }

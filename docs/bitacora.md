@@ -344,3 +344,11 @@ Revisión de Halcones con las reglas del plugin UI/UX Pro Max (accesibilidad, ta
 - La ventana arma la **ficha para derivar** (folio, clave y prioridad, dirección con UV, enlace de ubicación, relato y unidades municipales en el lugar) para leerla por teléfono o radio, copiarla o abrirla en WhatsApp. El teléfono del que llamó solo se incluye si la Central lo marca.
 - Al registrar queda: institución, medio (teléfono, radio, WhatsApp, correo), hora, referencia (n.º de parte o quién recibió) y nota. Aparece en el detalle, en la bitácora del turno, en la auditoría y en la ficha PDF de Análisis; las unidades en el procedimiento reciben «Central avisó a Carabineros» en su chat.
 - Análisis: nueva tarjeta «Derivaciones a otras instituciones» en el panel de jefatura, con la mediana de tiempo desde la llamada hasta el aviso.
+
+## 30 · Inicio con más color e ilustraciones nuevas (17-12-2026)
+
+- Cada módulo tiene su color: Central azul, Patrullero ámbar, Mapa en vivo esmeralda y Análisis violeta.
+- Ilustraciones nuevas, con degradados y luces: sala de la Central de noche con el muro de pantallas, móvil municipal al atardecer con balizas encendidas, plano de la comuna con UV de colores y móviles, e informes con barras, tendencia, mapa de calor y lupa.
+- Entrada animada e ingreso sobre fondo azul noche con el halcón blanco y el ala cian. «¿A qué módulo quieres entrar?» con tarjetas de color y botón «Entrar →».
+- Portada azul en el inicio de turno de la Central; encabezado azul y bienvenida ámbar en la app del patrullero.
+- Las pantallas de trabajo (tablero, mapa, análisis) mantienen el estilo grafito y acero para no distraer.

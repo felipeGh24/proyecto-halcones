@@ -46,14 +46,14 @@ export function EntradaAnimada({ onFin }: { onFin: () => void }) {
       <div className="entrada__centro">
         <div className="entrada__logo" role="img" aria-label="Halcones">
           <svg className="entrada__capa entrada__capa--ala" viewBox={CAJA_COMPLETA} aria-hidden="true">
-            <path d={TRAZO_ALA} fill="#6b7785" fillRule="evenodd" />
+            <path d={TRAZO_ALA} fill="#22d3ee" fillRule="evenodd" />
           </svg>
           <svg className="entrada__capa entrada__capa--ave" viewBox={CAJA_COMPLETA} aria-hidden="true">
-            <path d={TRAZO_AVE} fill="#161b22" fillRule="evenodd" />
-            <circle className="entrada__ojo" cx="895" cy="452" r="30" fill="#ffffff" />
+            <path d={TRAZO_AVE} fill="#ffffff" fillRule="evenodd" />
+            <circle className="entrada__ojo" cx="895" cy="452" r="30" fill="#fde68a" />
           </svg>
           <svg className="entrada__capa entrada__capa--texto" viewBox={CAJA_COMPLETA} aria-hidden="true">
-            <path d={TRAZO_TEXTO} fill="#161b22" fillRule="evenodd" />
+            <path d={TRAZO_TEXTO} fill="#ffffff" fillRule="evenodd" />
           </svg>
         </div>
       </div>
