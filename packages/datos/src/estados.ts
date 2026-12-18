@@ -35,3 +35,18 @@ export const TIPOS_REPORTE: Record<import("./tipos").TipoReporte, string> = {
   procedimiento: "Procedimiento",
   punto_estatico: "Punto estático",
 };
+
+/** Actividades propias del turno: el patrullero las marca desde su app y la Central las ve al instante (y puede asignarlas). */
+export const ACTIVIDADES: Record<import("./tipos").TipoActividad, { etiqueta: string; icono: string; ayuda: string }> = {
+  colacion: { etiqueta: "Colación", icono: "reloj", ayuda: "Hora de almuerzo o comida" },
+  servicio_especial: { etiqueta: "Servicio especial", icono: "escudo", ayuda: "Estival, fiscalización, MTT, patrulla mixta, copamiento…" },
+  combustible_taller: { etiqueta: "Combustible / taller", icono: "auto", ayuda: "Carga de combustible, mecánico o lavado" },
+  tramite: { etiqueta: "Trámite en cuartel", icono: "documento", ayuda: "Cuartel, fiscalía, entrega de detenido u otro" },
+};
+
+/** «Colación», «Servicio especial · Fiscalización vehicular». */
+export function textoActividad(a: import("./tipos").Actividad | null | undefined): string {
+  if (!a) return "";
+  const det = a.detalle ? a.detalle.charAt(0) + a.detalle.slice(1).toLowerCase() : "";
+  return `${ACTIVIDADES[a.tipo].etiqueta}${det ? ` · ${det}` : ""}`;
+}

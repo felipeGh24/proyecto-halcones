@@ -66,6 +66,8 @@ export interface Procedimiento {
   llamadasExtra?: LlamadaExtra[];
   /** Avisos a otras instituciones (Carabineros, PDI, SAMU, Bomberos u otra). */
   derivaciones?: Derivacion[];
+  /** Campos de la planilla de transcripción (tipo de ingreso, tipo de reporte, tipo de procedimiento, lugar, estado…). */
+  clasificacion?: import("./planilla").Clasificacion;
   /** ISO 8601 de la recepción (primer evento). */
   creadoEn: string;
   eventos: EventoProcedimiento[];
@@ -236,6 +238,8 @@ export interface Reporte {
   /** Lo que se añade después al mismo reporte. */
   complementos: EntradaReporte[];
   leidoPorCentral: boolean;
+  /** Campos de la planilla de transcripción. */
+  clasificacion?: import("./planilla").Clasificacion;
 }
 
 export interface Movil {
@@ -252,6 +256,21 @@ export interface Movil {
   fuentePosicion?: "gps" | "estimada";
   procedimientoId: string | null;
   turno: TurnoMovil | null;
+  /** Actividad propia del turno (colación, servicio especial…): mientras dure no se le propone para despachos. */
+  actividad?: Actividad | null;
+}
+
+export type TipoActividad = "colacion" | "servicio_especial" | "combustible_taller" | "tramite";
+
+/** Actividad que informa el patrullero o que le asigna la Central. */
+export interface Actividad {
+  tipo: TipoActividad;
+  /** Servicio especial: tipo de servicio de la planilla (Servicio estival, Fiscalización vehicular…). Otros: detalle libre. */
+  detalle?: string;
+  desde: string;
+  porNombre: string;
+  /** true si la asignó la Central (el patrullero la ve como aviso). */
+  porCentral: boolean;
 }
 
 export type Rol = "administrador" | "jefatura" | "supervisor" | "operador" | "patrullero" | "analista";
@@ -297,6 +316,7 @@ export interface TurnoPersonal {
   /** Última posición recibida del celular (ISO 8601) y su precisión en metros. */
   ultimaSenal?: string;
   precision?: number;
+  actividad?: Actividad | null;
 }
 
 /** Turno ya cerrado, para la bitácora y el análisis de dotación. */
@@ -357,7 +377,8 @@ export type TipoAccion =
   | "descarga"
   | "duplicado"
   | "derivar"
-  | "nota_domicilio";
+  | "nota_domicilio"
+  | "actividad";
 
 /** Cada acción queda con quién, cuándo y qué cambió. No se edita ni se borra. */
 export interface RegistroAccion {

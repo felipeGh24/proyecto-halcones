@@ -1,5 +1,5 @@
-import { ESTADOS, obtenerClave, unidadesEnTurno, type Movil, type Procedimiento, type Punto, type TurnoPersonal } from "@plataforma/datos";
-import { Insignia } from "@plataforma/ui";
+import { ESTADOS, obtenerClave, obtenerCliente, textoActividad, unidadesEnTurno, type Movil, type Procedimiento, type Punto, type TurnoPersonal } from "@plataforma/datos";
+import { avisar, Insignia, useUsuario } from "@plataforma/ui";
 
 const distancia = (m: number) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1).replace(".", ",")} km`);
 
@@ -29,6 +29,7 @@ export function SelectorUnidades({
   excluir?: string[];
   conACargo?: boolean;
 }) {
+  const usuario = useUsuario();
   const todas = unidadesEnTurno(moviles, personal, punto).filter((u) => !excluir.includes(u.id));
   const libres = todas.filter((u) => u.libre);
   const ocupadas = todas.filter((u) => !u.libre);
@@ -111,9 +112,32 @@ export function SelectorUnidades({
                   <span className="pequeno texto-2">{u.patrullero}</span>
                 </span>
                 <span className="pequeno texto-3 num">{distancia(u.metros)}</span>
-                <Insignia tono="info" punto>
-                  {p ? `${ESTADOS[p.estado].etiqueta} · ${p.folio}` : "Ocupada"}
-                </Insignia>
+                {!p && u.actividad ? (
+                  <>
+                    <Insignia tono="alerta" punto>
+                      {textoActividad(u.actividad)}
+                    </Insignia>
+                    <button
+                      type="button"
+                      className="enlace pequeno"
+                      title="Termina su actividad y queda libre para despachar"
+                      onClick={() => {
+                        try {
+                          obtenerCliente().fijarActividad(u.id, null, usuario);
+                          avisar(`${u.nombre} quedó disponible. Ya puedes enviarlo.`);
+                        } catch (e) {
+                          avisar(e instanceof Error ? e.message : "No se pudo liberar");
+                        }
+                      }}
+                    >
+                      Dejar disponible
+                    </button>
+                  </>
+                ) : (
+                  <Insignia tono="info" punto>
+                    {p ? `${ESTADOS[p.estado].etiqueta} · ${p.folio}` : "Ocupada"}
+                  </Insignia>
+                )}
               </div>
               {p && <span className="pequeno texto-3 unidades__en">{`${p.claveNumero} ${obtenerClave(p.claveNumero)?.nombre ?? ""} · ${p.direccion}`}</span>}
             </li>

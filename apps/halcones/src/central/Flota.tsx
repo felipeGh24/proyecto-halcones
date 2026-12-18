@@ -1,4 +1,4 @@
-import { compararMoviles, describirSenal, ESTADOS_MOVIL, type Bateria, type Movil, type Punto, type TurnoPersonal } from "@plataforma/datos";
+import { compararMoviles, describirSenal, ESTADOS_MOVIL, textoActividad, type Bateria, type Movil, type Punto, type TurnoPersonal } from "@plataforma/datos";
 
 /** Unidades en turno (móviles, puntos estáticos y otros servicios) con su estado y la señal de GPS. */
 export function Flota({
@@ -29,7 +29,7 @@ export function Flota({
         return (
           <li key={m.id}>
             <button type="button" className="flota__fila" aria-pressed={seleccionId === m.id} onClick={() => onMovil(m.id)}>
-              <span className={`flota__estado flota__estado--${m.estado}`} aria-hidden="true" />
+              <span className={`flota__estado flota__estado--${m.actividad ? "actividad" : m.estado}`} aria-hidden="true" />
               <span className="flota__texto">
                 <strong>
                   {m.nombre}
@@ -38,7 +38,7 @@ export function Flota({
                 <span>{m.turno?.patrullero}</span>
               </span>
               <span className="flota__lado">
-                <span className="flota__etiqueta">{ESTADOS_MOVIL[m.estado].etiqueta}</span>
+                <span className={`flota__etiqueta${m.actividad ? " flota__etiqueta--actividad" : ""}`}>{m.actividad ? textoActividad(m.actividad) : ESTADOS_MOVIL[m.estado].etiqueta}</span>
                 {m.turno?.bateria && <BateriaChip b={m.turno.bateria} />}
                 <span className={`senal-gps senal-gps--${s.tipo}`} title={s.texto}>
                   {s.tipo === "vivo" ? "GPS" : s.tipo === "sin" ? "Sin GPS" : "—"}
@@ -53,7 +53,7 @@ export function Flota({
         return (
           <li key={p.id}>
             <button type="button" className="flota__fila" onClick={() => onPersonal(p.ubicacion)}>
-              <span className={`flota__estado flota__estado--${p.procedimientoId ? "asignado" : "disponible"}`} aria-hidden="true" />
+              <span className={`flota__estado flota__estado--${p.procedimientoId ? "asignado" : p.actividad ? "actividad" : "disponible"}`} aria-hidden="true" />
               <span className="flota__texto">
                 <strong>
                   {p.modalidad === "punto_fijo" ? "Punto estático" : "Otro servicio"}
@@ -64,7 +64,7 @@ export function Flota({
                 </span>
               </span>
               <span className="flota__lado">
-                <span className="flota__etiqueta">{p.procedimientoId ? "En procedimiento" : "Disponible"}</span>
+                <span className={`flota__etiqueta${p.actividad ? " flota__etiqueta--actividad" : ""}`}>{p.procedimientoId ? "En procedimiento" : p.actividad ? textoActividad(p.actividad) : "Disponible"}</span>
                 {p.bateria && <BateriaChip b={p.bateria} />}
                 <span className={`senal-gps senal-gps--${s.tipo}`} title={s.texto}>
                   {s.tipo === "vivo" ? "GPS" : s.tipo === "sin" ? "Sin GPS" : "—"}

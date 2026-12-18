@@ -1,5 +1,7 @@
-import { describirSenal, ESTADOS, ESTADOS_MOVIL, hora, obtenerClave, obtenerCliente, puede, useDatos, type EstadoMovil, type Movil, compararMoviles } from "@plataforma/datos";
+import { useState } from "react";
+import { describirSenal, ESTADOS, ESTADOS_MOVIL, hora, obtenerClave, obtenerCliente, puede, useDatos, type EstadoMovil, type Movil, type Actividad, compararMoviles } from "@plataforma/datos";
 import { avisar, Boton, Insignia, useUsuario } from "@plataforma/ui";
+import { ElegirActividad, InsigniaActividad } from "../comun/Actividad";
 import { MarcoCentral } from "./MarcoCentral";
 
 const GRUPOS: { titulo: string; estados: EstadoMovil[]; ayuda: string }[] = [
@@ -12,6 +14,7 @@ const GRUPOS: { titulo: string; estados: EstadoMovil[]; ayuda: string }[] = [
 export function Moviles() {
   const { moviles, procedimientos, personal } = useDatos();
   const usuario = useUsuario();
+  const [actividadDe, setActividadDe] = useState<{ id: string; nombre: string; actual: Actividad | null | undefined } | null>(null);
   const enTurno = moviles.filter((m) => m.turno).length;
 
   function cerrar(m: Movil) {
@@ -54,9 +57,13 @@ export function Moviles() {
                 <article key={p.id} className="ui-tarjeta tarjeta-movil">
                   <header>
                     <h3>{p.modalidad === "punto_fijo" ? "Punto fijo" : "A pie"}</h3>
-                    <Insignia tono="ok" punto>
-                      En servicio
-                    </Insignia>
+                    {p.actividad ? (
+                      <InsigniaActividad a={p.actividad} />
+                    ) : (
+                      <Insignia tono="ok" punto>
+                        En servicio
+                      </Insignia>
+                    )}
                   </header>
                   <p>
                     <strong>{p.patrullero}</strong>
@@ -65,6 +72,11 @@ export function Moviles() {
                   <p className="pequeno texto-3">
                     {p.lugar} · desde {hora(p.iniciadoEn)}
                   </p>
+                  {!p.procedimientoId && puede(usuario.rol, "despachar") && (
+                    <Boton variante="secundario" icono="escudo" onClick={() => setActividadDe({ id: p.id, nombre: p.modalidad === "punto_fijo" ? `Punto fijo · ${p.lugar}` : `A pie · ${p.lugar}`, actual: p.actividad })}>
+                      {p.actividad ? "Cambiar actividad" : "Asignar servicio"}
+                    </Boton>
+                  )}
                   {puede(usuario.rol, "cancelar_procedimiento") && (
                     <Boton variante="fantasma" onClick={() => cerrarPersonal(p.id, p.patrullero)}>
                       Cerrar turno
@@ -96,6 +108,11 @@ export function Moviles() {
                           {ESTADOS_MOVIL[m.estado].etiqueta}
                         </Insignia>
                       </header>
+                      {m.actividad && (
+                        <p>
+                          <InsigniaActividad a={m.actividad} />
+                        </p>
+                      )}
                       {m.turno ? (
                         <>
                           <p>
@@ -116,6 +133,11 @@ export function Moviles() {
                           {ESTADOS[proc.estado].etiqueta}: {proc.claveNumero} · {obtenerClave(proc.claveNumero)?.nombre} — {proc.folio}
                         </p>
                       )}
+                      {m.turno && !proc && puede(usuario.rol, "despachar") && (
+                        <Boton variante="secundario" icono="escudo" onClick={() => setActividadDe({ id: m.id, nombre: m.nombre, actual: m.actividad })}>
+                          {m.actividad ? "Cambiar actividad" : "Asignar servicio"}
+                        </Boton>
+                      )}
                       {m.turno && !proc && puede(usuario.rol, "cancelar_procedimiento") && (
                         <Boton variante="fantasma" onClick={() => cerrar(m)}>
                           Cerrar turno
@@ -129,6 +151,7 @@ export function Moviles() {
           );
         })}
       </div>
+      {actividadDe && <ElegirActividad unidadId={actividadDe.id} nombreUnidad={actividadDe.nombre} actual={actividadDe.actual} desdeCentral onCerrar={() => setActividadDe(null)} />}
     </MarcoCentral>
   );
 }
