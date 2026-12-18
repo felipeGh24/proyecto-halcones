@@ -131,6 +131,8 @@ export interface ClienteDatos {
   fijarActividad(unidadId: string, actividad: { tipo: TipoActividad; detalle?: string } | null, por: Usuario): void;
   /** El patrullero envía un reporte a la Central. */
   enviarReporte(r: NuevoReporte, por: Usuario): Reporte;
+  /** Trae reportes desde una planilla de transcripción anterior (se omiten los ya importados). Devuelve cuántos agregó. */
+  importarReportes(rs: import("./planilla-filas").ReporteImportado[], por: Usuario): number;
   /** Añade texto, fotos o videos a un reporte ya enviado. */
   complementarReporte(id: string, texto: string, adjuntos: Adjunto[], por: Usuario): void;
   marcarReporteLeido(id: string, por?: Usuario): void;
@@ -899,6 +901,48 @@ class ClienteDemo implements ClienteDatos {
     this.anotar(por, "reporte", `${reporte.folio} · ${r.tipo === "patrullaje_preventivo" ? "Patrullaje preventivo" : r.tipo === "punto_estatico" ? "Punto estático" : "Procedimiento"} · ${reporte.direccion}`);
     this.confirmar();
     return reporte;
+  }
+
+  importarReportes(rs: import("./planilla-filas").ReporteImportado[], por: Usuario): number {
+    const ya = new Set((this.datos.reportes ?? []).map((r) => r.huellaPlanilla).filter(Boolean));
+    const nuevos: Reporte[] = [];
+    for (const r of rs) {
+      if (ya.has(r.huella)) continue;
+      ya.add(r.huella);
+      const n = (this.datos.secuenciaReportes ?? 0) + 1;
+      this.datos.secuenciaReportes = n;
+      nuevos.push({
+        id: `IMP-${n}-${Date.now()}`,
+        folio: `I-${String(n).padStart(5, "0")}`,
+        creadoEn: r.creadoEn,
+        usuarioId: por.id,
+        patrullero: r.patrullero,
+        halcon: r.halcon,
+        unidad: "",
+        tipo: r.tipo,
+        direccion: r.direccion,
+        ubicacion: null,
+        unidadVecinal: r.unidadVecinal,
+        barrio: r.barrio,
+        procedimientoId: null,
+        observaciones: r.observaciones,
+        adjuntos: [],
+        complementos: [],
+        leidoPorCentral: true,
+        clasificacion: limpiarClasificacion(r.clasificacion),
+        origen: "planilla",
+        ...(r.turno ? { turnoPlanilla: r.turno } : {}),
+        ...(r.rango ? { rangoPlanilla: r.rango } : {}),
+        ...(r.operador ? { operadorPlanilla: r.operador } : {}),
+        ...(r.horaTermino ? { horaTerminoPlanilla: r.horaTermino } : {}),
+        huellaPlanilla: r.huella,
+      });
+    }
+    if (!nuevos.length) return 0;
+    this.datos.reportes = [...nuevos, ...(this.datos.reportes ?? [])];
+    this.anotar(por, "reporte", `Importación de planilla: ${nuevos.length} registro${nuevos.length === 1 ? "" : "s"}`);
+    this.confirmar();
+    return nuevos.length;
   }
 
   complementarReporte(id: string, texto: string, adjuntos: Adjunto[], por: Usuario) {

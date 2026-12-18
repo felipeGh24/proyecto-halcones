@@ -26,3 +26,4 @@ export * from "./derivacion";
 export * from "./tipificacion";
 export * from "./kpis";
 export * from "./planilla";
+export * from "./planilla-filas";

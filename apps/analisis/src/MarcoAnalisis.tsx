@@ -11,6 +11,7 @@ export function MarcoAnalisis({ titulo, subtitulo, children }: { titulo: string;
         { a: "/patrones", texto: "Patrones e inteligencia", icono: "capas" },
         { a: "/terreno", texto: "Trabajo en terreno", icono: "navegar" },
         { a: "/reportes", texto: "Reportes y tipificación", icono: "lista" },
+        { a: "/planilla", texto: "Planilla de transcripción", icono: "documento" },
         { a: "/flota", texto: "Flota y checklist", icono: "auto" },
         { a: "/buscar", texto: "Buscar procedimiento", icono: "buscar", seccion: "Documentos" },
         { a: "/informes", texto: "Informes", icono: "documento" },

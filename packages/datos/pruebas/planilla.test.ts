@@ -70,3 +70,47 @@ describe("estados propios del patrullero", () => {
     expect(() => c.fijarActividad("MOVIL-03", { tipo: "tramite" }, otro)).toThrow();
   });
 });
+
+import { codigoBarrio, filasPlanilla, leerFilasPlanilla, valoresFila } from "../src/planilla-filas";
+
+describe("filas de la planilla, exportar e importar", () => {
+  const BARRIOS = ["Barrio Vivaceta-Barón", "Barrio El Cortijo", "Barrio Sur"];
+
+  it("códigos de barrio como en la planilla", () => {
+    expect(codigoBarrio("Barrio Vivaceta-Barón")).toBe("VIVACETA_BARON");
+    expect(codigoBarrio("Barrio El Cortijo")).toBe("EL_CORTIJO");
+  });
+
+  it("lee filas llenas, ignora las vacías de la plantilla y no repite las ya importadas", () => {
+    const filas = [
+      { FECHA: new Date(Date.UTC(2026, 0, 15)), HORA: new Date(Date.UTC(1899, 11, 30, 22, 40)), TURNO: "N-1", HALCON: "D3-Funcionario Ejemplo", "DIRECCIÓN": "Pasaje Ejemplo 1234", LUGAR: "VÍA PÚBLICA", BARRIO: "EL_CORTIJO", "UNIDAD VECINAL": 32, "TIPO DE INGRESO": "DEMANDA_ESPONTANEA", "TIPO REPORTE": "PATRULLAJE PREVENTIVO", "TIPO PROCEDIMIENTO": "RUIDOS MOLESTOS", ESTADO: "SOLUCIONADO", OBSERVACION: "Se solicita bajar el volumen" },
+      { BARRIO: "JUANITA_AGUIRRE", "UNIDAD VECINAL": 28, "TIPO DE INGRESO": "DEMANDA_ESPONTANEA", ESTADO: "PENDIENTE" },
+      { FECHA: "16-01-2026", HORA: "08:05", "DIRECCIÓN": "Av. Ejemplo 500", "TIPO REPORTE": "PUNTO ESTÁTICO", "TIPO DE INGRESO": "SERVICIOS_ESPECIALES" },
+    ];
+    const ya = new Set<string>();
+    const r = leerFilasPlanilla([{ hoja: "Enero", filas }], BARRIOS, ya);
+    expect(r.reportes).toHaveLength(2);
+    const [a, b] = r.reportes;
+    expect(a.barrio).toBe("Barrio El Cortijo");
+    expect(a.halcon).toBe("D3");
+    expect(a.tipo).toBe("procedimiento");
+    expect(a.clasificacion.tipoProcedimiento).toBe("RUIDOS MOLESTOS");
+    expect(new Date(a.creadoEn).toISOString()).toBe("2026-01-16T01:40:00.000Z");
+    expect(b.tipo).toBe("punto_estatico");
+    expect(leerFilasPlanilla([{ hoja: "Enero", filas }], BARRIOS, ya).reportes).toHaveLength(0);
+  });
+
+  it("al importar quedan como filas «planilla anterior» con sus valores", () => {
+    const c = obtenerCliente();
+    c.reiniciar("vacio");
+    const { reportes } = leerFilasPlanilla([{ hoja: "Enero", filas: [{ FECHA: "15-01-2026", HORA: "10:00", TURNO: "A-1", "DIRECCIÓN": "Calle Ejemplo 1", BARRIO: "SUR", "UNIDAD VECINAL": 3, "TIPO DE INGRESO": "ACCIÓN_PREVENTIVA", "TIPO REPORTE": "PATRULLAJE PREVENTIVO", "TIPO PROCEDIMIENTO": "SIN NOVEDAD", ESTADO: "SOLUCIONADO", NOMBRE: "Vecino Ejemplo" }] }], ["Barrio Sur"], new Set());
+    expect(c.importarReportes(reportes, operador)).toBe(1);
+    expect(c.importarReportes(reportes, operador)).toBe(0);
+    const [fila] = filasPlanilla(c.instantanea().procedimientos, c.instantanea().reportes);
+    expect(fila.origen).toBe("importado");
+    const v = valoresFila(fila, false);
+    expect(v.slice(2, 5)).toEqual(["MAÑANA", "A-1", ""]);
+    expect(v[11]).toBe("SUR");
+    expect(valoresFila(fila, true)[4]).toBe("Vecino Ejemplo");
+  });
+});

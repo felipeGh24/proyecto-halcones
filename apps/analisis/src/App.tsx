@@ -9,6 +9,7 @@ import { Panel } from "./Panel";
 const Patrones = lazy(async () => ({ default: (await import("./Patrones")).Patrones }));
 import { Terreno } from "./Terreno";
 import { Reportes } from "./Reportes";
+import { Planilla } from "./Planilla";
 
 export function App() {
   return (
@@ -26,6 +27,7 @@ export function App() {
                   <Route path="/patrones" element={<Suspense fallback={<Cargando texto="Cargando el mapa…" />}><Patrones /></Suspense>} />
                   <Route path="/terreno" element={<Terreno />} />
                   <Route path="/reportes" element={<Reportes />} />
+                  <Route path="/planilla" element={<Planilla />} />
                   <Route path="/flota" element={<Flota />} />
                   <Route path="/buscar" element={<Buscar />} />
                   <Route path="/informes" element={<Informes />} />

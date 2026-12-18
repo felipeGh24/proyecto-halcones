@@ -381,3 +381,14 @@ Revisión de Halcones con las reglas del plugin UI/UX Pro Max (accesibilidad, ta
 - **Tipificación automática sin IA** (`packages/datos/src/tipificacion.ts`): 19 categorías con palabras clave (sin tildes, plurales y raíces con «*»). En reportes de procedimiento también usa el nombre de la clave. Jefatura, administración y analistas pueden agregar palabras propias desde «Palabras clave» (por ahora se guardan en el navegador; con la base de datos quedarán para todos).
 - Observaciones ficticias más variadas en los datos de ejemplo.
 - Pendiente: integrar el formato de planilla que entrega el municipio para exportar con esas columnas.
+
+## 34 · KPI, planilla de transcripción y estados propios del patrullero (18-12-2026)
+
+- **KPI del Panel:** cada indicador compara con el periodo anterior (verde si mejora, rojo si empeora); tablas «Tiempos por turno, barrio y móvil» y «Carga de trabajo y patrullaje preventivo» (por móvil o patrullero; % del turno libre de procedimientos). Ambas también en el informe PDF. Cálculos en `packages/datos/src/kpis.ts`.
+- **Planilla de transcripción** (archivo de la Central `TRANSCRIPCION_actualizada_2026.xlsx`): listas oficiales en `planilla-listas.ts` (4 tipos de ingreso con sus tipos de reporte, 8 categorías con 66 tipos de procedimiento, 19 lugares, estados, resolución). **No** se copiaron los nombres de funcionarios de la hoja «Datos» (datos reales).
+- **Turnos renombrados a A-1, B-1 y N-1** (como la planilla). Horarios sin cambios hasta que la municipalidad los confirme. **Rango horario** supuesto: madrugada 00–06, mañana 06–12, tarde 12–20, noche 20–24.
+- **Central:** «Datos de la planilla» en Nuevo procedimiento (el tipo de procedimiento se sugiere por la clave; vecino con nombre, RUN y teléfono como dato reservado) y bloque «Planilla» en el detalle con estado (solucionado / pendiente / transferido a…) y resolución. Cada cambio queda en la auditoría.
+- **App del patrullero:** los reportes traen la planilla propuesta según el tipo (preventivo, punto estático, servicio especial o procedimiento).
+- **Estados propios del patrullero:** colación, servicio especial (con el tipo de la planilla), combustible/taller y trámite en cuartel. La Central recibe el aviso, los ve en la flota y en Móviles, no los propone para despachar y puede asignarlos o dejarlos disponibles (también desde la lista de unidades al despachar).
+- **Análisis › Planilla de transcripción:** una fila por atención (Central, terreno, reportes y planillas anteriores) con filtros por todas las columnas, indicadores, donas, barras y multibarras; **Exportar a Excel con el formato oficial** (una hoja por mes, 19 columnas; sin datos del vecino si el rol no puede verlos) e **Importar planilla** llena (no repite filas ya importadas).
+- Migración `0006_planilla_y_estados.sql` para el servidor. Pruebas: 107 de datos y e2e nuevas en `test_planilla.py`.

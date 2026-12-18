@@ -1,0 +1,296 @@
+import { TURNOS, turnoDe } from "./formato";
+import { categoriaDeSubgrupo, rangoHorario, type Clasificacion } from "./planilla";
+import { TIPOS_INGRESO } from "./planilla-listas";
+import { obtenerClave } from "./claves";
+import type { Procedimiento, Reporte, TipoReporte } from "./tipos";
+
+/** Columnas de la planilla de transcripción, en su orden. */
+export const COLUMNAS_PLANILLA = [
+  "FECHA",
+  "HORA",
+  "RANGO HORARIO",
+  "TURNO",
+  "NOMBRE",
+  "RUN",
+  "TELEFONO",
+  "HALCON",
+  "OPERADOR (RA) CENTRAL",
+  "DIRECCIÓN",
+  "LUGAR",
+  "BARRIO",
+  "UNIDAD VECINAL",
+  "TIPO DE INGRESO",
+  "TIPO REPORTE",
+  "TIPO PROCEDIMIENTO",
+  "ESTADO",
+  "OBSERVACION",
+  "HORA TERMINO",
+] as const;
+
+/** Columnas con datos del vecino (reservadas). */
+export const COLUMNAS_RESERVADAS = new Set(["NOMBRE", "RUN", "TELEFONO"]);
+
+export interface FilaPlanilla {
+  /** Id del procedimiento o reporte de origen. */
+  id: string;
+  origen: "central" | "terreno" | "reporte" | "importado";
+  /** Instante (ms) de la fila. */
+  t: number;
+  folio: string;
+  turno: string;
+  rango: string;
+  halcon: string;
+  operador: string;
+  direccion: string;
+  barrio: string;
+  uv: number | null;
+  /** Clave radial (solo procedimientos), para mostrar. */
+  clave: string;
+  c: Clasificacion;
+  categoria: string | null;
+  observacion: string;
+  horaTermino: string | null;
+}
+
+const fmtFecha = new Intl.DateTimeFormat("es-CL", { timeZone: "America/Santiago", day: "2-digit", month: "2-digit", year: "numeric" });
+const fmtHora = new Intl.DateTimeFormat("es-CL", { timeZone: "America/Santiago", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+/** «Barrio Vivaceta-Barón» → «VIVACETA_BARON» (como lo escribe la planilla). */
+export function codigoBarrio(barrio: string | null | undefined): string {
+  if (!barrio) return "";
+  return barrio
+    .replace(/^Barrio /, "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "_")
+    .replace(/^_|_$/g, "");
+}
+
+/** «VIVACETA_BARON» → «Barrio Vivaceta-Barón» (nombres del sistema). */
+export function barrioDeCodigo(codigo: string | null | undefined, barrios: string[]): string | null {
+  if (!codigo) return null;
+  const c = String(codigo).trim().toUpperCase().replace(/\s+/g, "_");
+  return barrios.find((b) => codigoBarrio(b) === c) ?? null;
+}
+
+/**
+ * Una fila por atención: cada procedimiento (con su reporte de terreno, si lo hay) y cada reporte sin procedimiento
+ * (patrullaje preventivo, punto estático, servicios) o traído desde una planilla anterior.
+ */
+export function filasPlanilla(procedimientos: Procedimiento[], reportes: Reporte[]): FilaPlanilla[] {
+  const reportePorProc = new Map<string, Reporte>();
+  for (const r of reportes) if (r.procedimientoId && !reportePorProc.has(r.procedimientoId)) reportePorProc.set(r.procedimientoId, r);
+  const filas: FilaPlanilla[] = [];
+  for (const p of procedimientos) {
+    if (p.estado === "cancelado" || p.duplicadoDe) continue;
+    const r = reportePorProc.get(p.id);
+    const c: Clasificacion = { ...(r?.clasificacion ?? {}), ...(p.clasificacion ?? {}) };
+    if (!c.reportante && r?.clasificacion?.reportante) c.reportante = r.clasificacion.reportante;
+    // Lo que informó terreno al cerrar (estado, resolución) completa lo que la Central dejó vacío.
+    for (const k of ["estado", "transferidoA", "resolucion", "lugar", "tipoProcedimiento"] as const) if (!p.clasificacion?.[k] && r?.clasificacion?.[k]) (c as Record<string, unknown>)[k] = r.clasificacion[k];
+    const fin = p.eventos.find((e) => e.estado === "finalizado")?.en ?? null;
+    const unidad = (p.unidades ?? []).find((u) => u.aCargo);
+    filas.push({
+      id: p.id,
+      origen: p.origen === "terreno" ? "terreno" : "central",
+      t: Date.parse(p.creadoEn),
+      folio: p.folio,
+      turno: TURNOS[turnoDe(p.creadoEn)].etiqueta,
+      rango: rangoHorario(p.creadoEn),
+      halcon: r ? `${r.halcon ? `${r.halcon}-` : ""}${r.patrullero}` : unidad ? unidad.patrullero : "",
+      operador: p.origen === "terreno" ? "" : (p.eventos[0]?.porNombre ?? ""),
+      direccion: p.direccion,
+      barrio: codigoBarrio(p.barrio),
+      uv: p.unidadVecinal,
+      clave: `${p.claveNumero} · ${obtenerClave(p.claveNumero)?.nombre ?? ""}`,
+      c: { ...c, estado: c.estado ?? (p.estado === "finalizado" ? "SOLUCIONADO" : "PENDIENTE") },
+      categoria: categoriaDeSubgrupo(c.tipoProcedimiento),
+      observacion: [p.descripcion, p.resultado, r?.observaciones].filter((x, i, a) => x && a.indexOf(x) === i).join(" · "),
+      horaTermino: fin,
+    });
+  }
+  for (const r of reportes) {
+    if (r.procedimientoId && procedimientos.some((p) => p.id === r.procedimientoId)) continue;
+    const c = r.clasificacion ?? {};
+    filas.push({
+      id: r.id,
+      origen: r.origen === "planilla" ? "importado" : "reporte",
+      t: Date.parse(r.creadoEn),
+      folio: r.folio,
+      turno: r.turnoPlanilla ?? TURNOS[turnoDe(r.creadoEn)].etiqueta,
+      rango: r.rangoPlanilla ?? rangoHorario(r.creadoEn),
+      halcon: `${r.halcon ? `${r.halcon}-` : ""}${r.patrullero}`.replace(/-$/, ""),
+      operador: r.operadorPlanilla ?? "",
+      direccion: r.direccion,
+      barrio: codigoBarrio(r.barrio),
+      uv: r.unidadVecinal,
+      clave: "",
+      c,
+      categoria: categoriaDeSubgrupo(c.tipoProcedimiento),
+      observacion: [r.observaciones, ...r.complementos.map((x) => x.texto)].filter(Boolean).join(" · "),
+      horaTermino: r.horaTerminoPlanilla ?? null,
+    });
+  }
+  return filas.sort((a, b) => b.t - a.t);
+}
+
+/** Valores de una fila en el orden de COLUMNAS_PLANILLA (fecha y horas como texto). Sin datos del vecino si no corresponde. */
+export function valoresFila(f: FilaPlanilla, conDatosPersonales: boolean): (string | number)[] {
+  const d = new Date(f.t);
+  const r = conDatosPersonales ? f.c.reportante : undefined;
+  return [
+    fmtFecha.format(d),
+    fmtHora.format(d),
+    f.rango,
+    f.turno,
+    r?.nombre ?? "",
+    r?.run ?? "",
+    r?.telefono ?? "",
+    f.halcon,
+    f.operador,
+    f.direccion,
+    f.c.lugar ?? "",
+    f.barrio,
+    f.uv ?? "",
+    f.c.tipoIngreso ?? "",
+    f.c.tipoReporte ?? "",
+    f.c.tipoProcedimiento ?? "",
+    f.c.estado ?? "",
+    f.observacion,
+    f.horaTermino ? (f.horaTermino.includes("T") ? fmtHora.format(new Date(f.horaTermino)) : f.horaTermino) : "",
+  ];
+}
+
+/* ---------- Importar una planilla llena ---------- */
+
+/** Una fila leída de la planilla (valores crudos por nombre de columna). */
+export type FilaLeida = Partial<Record<(typeof COLUMNAS_PLANILLA)[number], unknown>>;
+
+export interface ResultadoLectura {
+  reportes: ReporteImportado[];
+  omitidas: { fila: number; hoja: string; motivo: string }[];
+}
+
+/** Lo necesario para crear un reporte desde una fila de la planilla. */
+export interface ReporteImportado {
+  creadoEn: string;
+  tipo: TipoReporte;
+  halcon: string;
+  patrullero: string;
+  direccion: string;
+  unidadVecinal: number | null;
+  barrio: string | null;
+  observaciones: string;
+  clasificacion: Clasificacion;
+  turno: string;
+  rango: string;
+  operador: string;
+  horaTermino: string;
+  /** Clave para no importar dos veces la misma fila. */
+  huella: string;
+}
+
+const texto = (v: unknown) => (v == null ? "" : v instanceof Date ? "" : typeof v === "object" && "text" in (v as object) ? String((v as { text: unknown }).text) : String(v)).trim();
+
+/** Fecha y hora de la planilla (Date de Excel, número de serie o texto dd-mm-aaaa / hh:mm) → ISO en hora de Santiago. */
+export function fechaHoraPlanilla(fecha: unknown, hora: unknown): string | null {
+  let y: number, m: number, d: number;
+  if (fecha instanceof Date) {
+    y = fecha.getUTCFullYear();
+    m = fecha.getUTCMonth() + 1;
+    d = fecha.getUTCDate();
+  } else if (typeof fecha === "number") {
+    const dt = new Date(Math.round((fecha - 25569) * 86400000));
+    y = dt.getUTCFullYear();
+    m = dt.getUTCMonth() + 1;
+    d = dt.getUTCDate();
+  } else {
+    const x = texto(fecha).match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/) ?? null;
+    const iso = texto(fecha).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (iso) [y, m, d] = [Number(iso[1]), Number(iso[2]), Number(iso[3])];
+    else if (x) [d, m, y] = [Number(x[1]), Number(x[2]), Number(x[3].length === 2 ? `20${x[3]}` : x[3])];
+    else return null;
+  }
+  let hh = 0,
+    mm = 0;
+  if (hora instanceof Date) {
+    hh = hora.getUTCHours();
+    mm = hora.getUTCMinutes();
+  } else if (typeof hora === "number") {
+    const min = Math.round((hora % 1) * 1440);
+    hh = Math.floor(min / 60);
+    mm = min % 60;
+  } else {
+    const h = texto(hora).match(/^(\d{1,2})[:.](\d{2})/);
+    if (h) [hh, mm] = [Number(h[1]), Number(h[2])];
+  }
+  if (!(y > 2000 && m >= 1 && m <= 12 && d >= 1 && d <= 31)) return null;
+  // Chile continental: UTC−3 en verano (sep–abr) y UTC−4 en invierno (abr–sep). Aproximación suficiente para análisis.
+  const invierno = m >= 5 && m <= 8;
+  const off = invierno ? "-04:00" : "-03:00";
+  return new Date(`${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}T${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:00${off}`).toISOString();
+}
+
+function tipoDeReporte(tipoReporte: string, tipoProcedimiento: string): TipoReporte {
+  if (/PUNTO EST/i.test(tipoReporte)) return "punto_estatico";
+  if (/PATRULLAJE/i.test(tipoReporte) && (!tipoProcedimiento || /SIN NOVEDAD/i.test(tipoProcedimiento))) return "patrullaje_preventivo";
+  return tipoProcedimiento ? "procedimiento" : "patrullaje_preventivo";
+}
+
+/** Convierte las filas leídas de una planilla en reportes, sin repetir las que ya están. */
+export function leerFilasPlanilla(hojas: { hoja: string; filas: FilaLeida[] }[], barrios: string[], ya: Set<string>): ResultadoLectura {
+  const reportes: ReporteImportado[] = [];
+  const omitidas: ResultadoLectura["omitidas"] = [];
+  const codigosIngreso = new Set(TIPOS_INGRESO.map((t) => t.codigo));
+  for (const { hoja, filas } of hojas) {
+    filas.forEach((f, i) => {
+      const fila = i + 2;
+      const tieneDatos = ["FECHA", "DIRECCIÓN", "OBSERVACION", "TIPO PROCEDIMIENTO", "HALCON"].some((k) => texto(f[k as keyof FilaLeida]));
+      if (!tieneDatos) return; // fila de plantilla vacía
+      const creadoEn = fechaHoraPlanilla(f.FECHA, f.HORA);
+      if (!creadoEn) {
+        omitidas.push({ hoja, fila, motivo: "sin fecha válida" });
+        return;
+      }
+      const tipoIngreso = texto(f["TIPO DE INGRESO"]).toUpperCase().replace(/\s+/g, "_");
+      const tipoReporte = texto(f["TIPO REPORTE"]).toUpperCase();
+      const tipoProcedimiento = texto(f["TIPO PROCEDIMIENTO"]).toUpperCase();
+      const halconTxt = texto(f.HALCON);
+      const [halcon, ...nombre] = halconTxt.includes("-") ? halconTxt.split("-") : ["", halconTxt];
+      const uvNum = Number(texto(f["UNIDAD VECINAL"]));
+      const estado = texto(f.ESTADO).toUpperCase();
+      const r: ReporteImportado = {
+        creadoEn,
+        tipo: tipoDeReporte(tipoReporte, tipoProcedimiento),
+        halcon: halcon.trim(),
+        patrullero: nombre.join("-").trim() || halconTxt,
+        direccion: texto(f["DIRECCIÓN"]),
+        unidadVecinal: uvNum >= 1 && uvNum <= 48 ? uvNum : null,
+        barrio: barrioDeCodigo(texto(f.BARRIO), barrios),
+        observaciones: texto(f.OBSERVACION),
+        clasificacion: {
+          ...(codigosIngreso.has(tipoIngreso) ? { tipoIngreso } : {}),
+          ...(tipoReporte ? { tipoReporte } : {}),
+          ...(tipoProcedimiento ? { tipoProcedimiento } : {}),
+          ...(texto(f.LUGAR) ? { lugar: texto(f.LUGAR).toUpperCase() } : {}),
+          ...(["SOLUCIONADO", "PENDIENTE", "TRANSFERIDO"].includes(estado) ? { estado: estado as "SOLUCIONADO" } : {}),
+          ...(texto(f.NOMBRE) || texto(f.RUN) || texto(f.TELEFONO) ? { reportante: { nombre: texto(f.NOMBRE), run: texto(f.RUN), telefono: texto(f.TELEFONO) } } : {}),
+        },
+        turno: texto(f.TURNO).toUpperCase(),
+        rango: texto(f["RANGO HORARIO"]).toUpperCase(),
+        operador: texto(f["OPERADOR (RA) CENTRAL"]),
+        horaTermino: f["HORA TERMINO"] instanceof Date ? `${String((f["HORA TERMINO"] as Date).getUTCHours()).padStart(2, "0")}:${String((f["HORA TERMINO"] as Date).getUTCMinutes()).padStart(2, "0")}` : texto(f["HORA TERMINO"]),
+        huella: "",
+      };
+      r.huella = [creadoEn, r.direccion.toUpperCase(), tipoReporte, tipoProcedimiento, halconTxt.toUpperCase()].join("|");
+      if (ya.has(r.huella)) {
+        omitidas.push({ hoja, fila, motivo: "ya estaba importada" });
+        return;
+      }
+      ya.add(r.huella);
+      reportes.push(r);
+    });
+  }
+  return { reportes, omitidas };
+}

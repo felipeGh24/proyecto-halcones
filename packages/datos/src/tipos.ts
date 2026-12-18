@@ -240,6 +240,14 @@ export interface Reporte {
   leidoPorCentral: boolean;
   /** Campos de la planilla de transcripción. */
   clasificacion?: import("./planilla").Clasificacion;
+  /** «planilla»: traído desde una planilla de transcripción anterior (Análisis → Planilla → Importar). */
+  origen?: "app" | "planilla";
+  /** Valores tal como venían en la planilla importada. */
+  turnoPlanilla?: string;
+  rangoPlanilla?: string;
+  operadorPlanilla?: string;
+  horaTerminoPlanilla?: string;
+  huellaPlanilla?: string;
 }
 
 export interface Movil {

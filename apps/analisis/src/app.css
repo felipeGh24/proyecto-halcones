@@ -214,3 +214,9 @@
 .barrita__fondo { flex: 1; height: 8px; border-radius: 4px; background: var(--superficie-2, #EEF1F6); overflow: hidden; min-width: 80px; }
 .barrita__fondo > span { display: block; height: 100%; border-radius: 4px; }
 .barrita strong { font-size: 12.5px; min-width: 38px; text-align: right; }
+
+/* Planilla de transcripción */
+.planilla-acciones { padding: 16px 20px; display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between; }
+.planilla-acciones p { margin: 0; max-width: 720px; }
+.planilla-acciones__botones { display: flex; flex-wrap: wrap; gap: 8px; }
+.tabla-planilla td { vertical-align: top; }
