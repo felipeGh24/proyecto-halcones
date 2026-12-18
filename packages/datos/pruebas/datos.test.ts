@@ -200,9 +200,9 @@ describe("acceso: roles separados (también en la demo)", () => {
 
 import { TURNOS, turnoDe } from "../src/formato";
 
-describe("turnos A-1, B-2 y C-3", () => {
+describe("turnos A-1, B-1 y N-1", () => {
   it("tienen los nombres y horarios de la Central", () => {
-    expect([TURNOS.manana.etiqueta, TURNOS.tarde.etiqueta, TURNOS.noche.etiqueta]).toEqual(["A-1", "B-2", "C-3"]);
+    expect([TURNOS.manana.etiqueta, TURNOS.tarde.etiqueta, TURNOS.noche.etiqueta]).toEqual(["A-1", "B-1", "N-1"]);
     expect(TURNOS.manana.horario).toBe("07:00 – 14:00");
   });
   it("cambian a las 07:00, 14:00 y 22:00 de Chile", () => {

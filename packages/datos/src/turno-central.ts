@@ -71,4 +71,5 @@ export const TEXTO_ACCION: Record<RegistroAccion["accion"], string> = {
   duplicado: "Unió llamada",
   derivar: "Derivó",
   nota_domicilio: "Nota de domicilio",
+  actividad: "Estado de unidad",
 };

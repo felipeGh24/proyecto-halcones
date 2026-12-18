@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { distanciaMetros, ESTADOS, SIGUIENTE, hace, hora, infoDeClave, obtenerClave, obtenerCliente, procedimientoDeUnidad, unidadesActivas, useDatos, type EstadoProcedimiento, type EstadoUnidad } from "@plataforma/datos";
+import { distanciaMetros, ESTADOS, SIGUIENTE, hace, hora, infoDeClave, obtenerClave, obtenerCliente, procedimientoDeUnidad, textoActividad, unidadesActivas, useDatos, type EstadoProcedimiento, type EstadoUnidad } from "@plataforma/datos";
 import { AvisoDespacho } from "./AvisoDespacho";
 import { avisar, Boton, Icono, Insignia, Modal, Semaforo, useUsuario, type NombreIcono, LogoHalcones, BotonTema, fijarModoNoche } from "@plataforma/ui";
+import { ElegirActividad } from "../comun/Actividad";
 import { ChatProcedimiento } from "../comun/ChatProcedimiento";
 import { PestanaLugares } from "./PestanaLugares";
 import { AvisoFlotaNuevo, BannerConexion, kmRecorridos, ReporteRapido, ResumenTurno, useAvisosFlota, useBateria, useModoNoche } from "./Herramientas";
@@ -74,6 +75,15 @@ export function Patrulla() {
   const [iniciando, setIniciando] = useState(false);
   // Procedimiento cuyo reporte se está completando (el asignado o uno ya finalizado).
   const [reporteDe, setReporteDe] = useState<string | null>(null);
+  const [cambiandoEstado, setCambiandoEstado] = useState(false);
+  const actividad = turno?.movil?.actividad ?? turno?.puesto?.actividad ?? null;
+  const asignadaPorCentral = actividad?.porCentral ? actividad.desde : null;
+  useEffect(() => {
+    // La Central le asignó una actividad (servicio especial…): vibra y avisa.
+    if (!asignadaPorCentral) return;
+    navigator.vibrate?.([200, 100, 200]);
+    avisar("La Central te asignó una actividad. Revísala en Inicio.");
+  }, [asignadaPorCentral]);
 
   if (!turno) return <InicioTurno />;
 
@@ -210,13 +220,47 @@ export function Patrulla() {
                 />
               </section>
             ) : (
-              <section className="estado-unidad" aria-live="polite">
-                <span className="estado-unidad__punto" aria-hidden="true" />
-                <div>
-                  <h1>{turno.movil ? "Disponible" : "En servicio"}</h1>
-                  <p>{turno.movil ? `La Central te ve libre en ${turno.movil.nombre}. Si te despacha, suena la alerta.` : `La Central te ve en ${turno.puesto!.lugar}.`}</p>
-                </div>
-              </section>
+              actividad ? (
+                <section className="estado-unidad estado-unidad--actividad" aria-live="polite">
+                  <span className="estado-unidad__punto" aria-hidden="true" />
+                  <div>
+                    <h1>{textoActividad(actividad)}</h1>
+                    <p>
+                      {actividad.porCentral ? `Asignado por la Central (${actividad.porNombre}) a las ${hora(actividad.desde)}.` : `Desde las ${hora(actividad.desde)}.`} La Central lo ve y no te propone para despachos.
+                    </p>
+                    <div className="estado-unidad__acciones">
+                      <Boton
+                        variante="primario"
+                        icono="check"
+                        onClick={() => {
+                          try {
+                            obtenerCliente().fijarActividad(turno.unidadId, null, usuario);
+                            avisar("Volviste a estar disponible. La Central ya lo ve.");
+                          } catch (e) {
+                            avisar(e instanceof Error ? e.message : "No se pudo cambiar el estado");
+                          }
+                        }}
+                      >
+                        Volver a disponible
+                      </Boton>
+                      <Boton onClick={() => setCambiandoEstado(true)}>Cambiar</Boton>
+                    </div>
+                  </div>
+                </section>
+              ) : (
+                <section className="estado-unidad" aria-live="polite">
+                  <span className="estado-unidad__punto" aria-hidden="true" />
+                  <div>
+                    <h1>{turno.movil ? "Disponible" : "En servicio"}</h1>
+                    <p>{turno.movil ? `La Central te ve libre en ${turno.movil.nombre}. Si te despacha, suena la alerta.` : `La Central te ve en ${turno.puesto!.lugar}.`}</p>
+                    <div className="estado-unidad__acciones">
+                      <Boton icono="reloj" onClick={() => setCambiandoEstado(true)}>
+                        Cambiar mi estado
+                      </Boton>
+                    </div>
+                  </div>
+                </section>
+              )
             )}
 
             <div className="acciones" role="group" aria-label="Acciones">
@@ -323,6 +367,7 @@ export function Patrulla() {
           }}
         />
       )}
+      {cambiandoEstado && <ElegirActividad unidadId={turno.unidadId} nombreUnidad={turno.movil?.nombre ?? turno.puesto?.lugar ?? ""} actual={actividad} onCerrar={() => setCambiandoEstado(false)} />}
       {finalizando && asignado && (
         <Finalizar
           onCerrar={() => setFinalizando(false)}

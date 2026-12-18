@@ -47,7 +47,7 @@ export function Informes() {
   const usuario = useUsuario();
   const { sesion } = useSesion();
   const demo = sesion?.modo === "demo";
-  const { actual, estado } = useFiltros();
+  const { actual, estado, cambiar } = useFiltros();
   const puedeExportar = puede(usuario.rol, "exportar");
   const conDatos = puede(usuario.rol, "ver_datos_personales");
   const d = useInforme();
@@ -87,6 +87,11 @@ export function Informes() {
                 <Boton variante="primario" icono="descargar" disabled={actual.length === 0} onClick={() => setImprimiendo(true)}>
                   Descargar PDF
                 </Boton>
+                {estado.periodo !== 30 && (
+                  <Boton icono="reloj" onClick={() => cambiar({ periodo: 30 })}>
+                    Ver informe mensual
+                  </Boton>
+                )}
                 <Boton icono="descargar" disabled={!puedeExportar || actual.length === 0} onClick={() => exportarCsv(actual, conDatos)}>
                   Planilla Excel
                 </Boton>

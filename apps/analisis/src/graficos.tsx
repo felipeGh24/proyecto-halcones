@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { numero } from "@plataforma/datos";
 
 /**
@@ -411,4 +412,217 @@ function etiquetasSinChoque(items: { texto: string; x: number; y: number }[]) {
     }
   }
   return puestas;
+}
+
+/* ---------------- Torta (dona), multibarras y líneas por serie ---------------- */
+
+export interface Rebanada {
+  id: string;
+  etiqueta: string;
+  n: number;
+  color: string;
+}
+
+/** Leyenda clicable: muestra u oculta series y resalta al pasar el mouse. */
+function Leyenda({ items, ocultas, onAlternar, onResaltar }: { items: { id: string; etiqueta: string; color: string; valor?: string }[]; ocultas?: Set<string>; onAlternar?: (id: string) => void; onResaltar?: (id: string | null) => void }) {
+  return (
+    <ul className="leyenda-grafico">
+      {items.map((it) => (
+        <li key={it.id}>
+          <button
+            type="button"
+            className={ocultas?.has(it.id) ? "apagada" : ""}
+            onClick={() => onAlternar?.(it.id)}
+            onMouseEnter={() => onResaltar?.(it.id)}
+            onMouseLeave={() => onResaltar?.(null)}
+            onFocus={() => onResaltar?.(it.id)}
+            onBlur={() => onResaltar?.(null)}
+            aria-pressed={onAlternar ? !ocultas?.has(it.id) : undefined}
+            disabled={!onAlternar && !onResaltar}
+          >
+            <i style={{ background: it.color }} aria-hidden />
+            <span>{it.etiqueta}</span>
+            {it.valor && <strong className="num">{it.valor}</strong>}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Torta con hueco al centro (dona): total al medio, porcentaje en la leyenda y resalte al pasar el mouse. */
+export function Dona({ datos, unidad, total: totalTexto }: { datos: Rebanada[]; unidad: string; total?: string }) {
+  const [resaltada, setResaltada] = useState<string | null>(null);
+  // Más de 8 rebanadas no se leen: las más chicas se juntan en «Otras».
+  const conDatos = datos.filter((d) => d.n > 0).sort((a, b) => b.n - a.n);
+  const visibles = conDatos.length > 8 ? [...conDatos.slice(0, 7), { id: "_otras", etiqueta: `Otras (${conDatos.length - 7})`, n: conDatos.slice(7).reduce((s, d) => s + d.n, 0), color: "#98A2B3" }] : conDatos;
+  const total = visibles.reduce((s, d) => s + d.n, 0);
+  const R = 90, r = 56, C = 110;
+  let angulo = -Math.PI / 2;
+  const arco = (a0: number, a1: number, ext: number, int: number) => {
+    const grande = a1 - a0 > Math.PI ? 1 : 0;
+    const p = (rad: number, a: number) => `${C + rad * Math.cos(a)} ${C + rad * Math.sin(a)}`;
+    return `M ${p(ext, a0)} A ${ext} ${ext} 0 ${grande} 1 ${p(ext, a1)} L ${p(int, a1)} A ${int} ${int} 0 ${grande} 0 ${p(int, a0)} Z`;
+  };
+  const activa = visibles.find((d) => d.id === resaltada);
+  return (
+    <div className="dona">
+      <svg viewBox="0 0 220 220" className="dona__svg" role="img" aria-label={`${unidad}: ${visibles.map((d) => `${d.etiqueta} ${d.n}`).join(", ")}`}>
+        {total === 0 && <circle cx={C} cy={C} r={(R + r) / 2} fill="none" stroke={REJILLA} strokeWidth={R - r} />}
+        {visibles.map((d) => {
+          const a0 = angulo;
+          const a1 = angulo + (d.n / total) * Math.PI * 2 - (visibles.length > 1 ? 0.012 : 0);
+          angulo += (d.n / total) * Math.PI * 2;
+          const fuera = resaltada === d.id ? 6 : 0;
+          return (
+            <path
+              key={d.id}
+              d={visibles.length === 1 ? `M ${C} ${C - R} A ${R} ${R} 0 1 1 ${C - 0.01} ${C - R} L ${C - 0.01} ${C - r} A ${r} ${r} 0 1 0 ${C} ${C - r} Z` : arco(a0, a1, R + fuera, r)}
+              fill={d.color}
+              opacity={resaltada && resaltada !== d.id ? 0.35 : 1}
+              onMouseEnter={() => setResaltada(d.id)}
+              onMouseLeave={() => setResaltada(null)}
+            >
+              <title>{`${d.etiqueta}: ${numero(d.n)} (${Math.round((d.n / total) * 100)} %)`}</title>
+            </path>
+          );
+        })}
+        <text x={C} y={C - 4} textAnchor="middle" fontSize="26" fontWeight="700" fill="currentColor">
+          {activa ? `${Math.round((activa.n / total) * 100)} %` : totalTexto ?? numero(total)}
+        </text>
+        <text x={C} y={C + 18} textAnchor="middle" fontSize="11" fill={TEXTO}>
+          {activa ? activa.etiqueta.slice(0, 22) : "total"}
+        </text>
+      </svg>
+      <Leyenda
+        items={visibles.map((d) => ({ id: d.id, etiqueta: d.etiqueta, color: d.color, valor: `${numero(d.n)} · ${Math.round((d.n / Math.max(1, total)) * 100)} %` }))}
+        onResaltar={setResaltada}
+      />
+    </div>
+  );
+}
+
+export interface Serie {
+  id: string;
+  etiqueta: string;
+  color: string;
+}
+
+/** Multibarras: varias series lado a lado por categoría (por ejemplo, tipo de reporte por barrio). La leyenda muestra u oculta series. */
+export function BarrasAgrupadas({ categorias, series, valores, unidad, apiladas = false, ancho = 720 }: { categorias: string[]; series: Serie[]; valores: Record<string, number[]>; unidad: string; apiladas?: boolean; ancho?: number }) {
+  const [ocultas, setOcultas] = useState<Set<string>>(new Set());
+  const [resaltada, setResaltada] = useState<string | null>(null);
+  const vis = series.filter((s) => !ocultas.has(s.id));
+  const W = ancho, H = ancho < 600 ? 240 : 260, izq = 40, der = 8, arr = 16, aba = 46;
+  const maxValor = apiladas
+    ? Math.max(1, ...categorias.map((_, i) => vis.reduce((s, x) => s + (valores[x.id]?.[i] ?? 0), 0)))
+    : Math.max(1, ...vis.flatMap((s) => valores[s.id] ?? [0]));
+  const ticks = pasos(maxValor);
+  const top = ticks[ticks.length - 1];
+  const grupo = (W - izq - der) / Math.max(1, categorias.length);
+  const y = (v: number) => H - aba - (v / top) * (H - arr - aba);
+  const anchoBarra = apiladas ? grupo * 0.6 : (grupo * 0.8) / Math.max(1, vis.length);
+  return (
+    <div>
+      <svg viewBox={`0 0 ${W} ${H}`} className="grafico" role="img" aria-label={unidad}>
+        {ticks.map((t) => (
+          <g key={t}>
+            <line x1={izq} x2={W - der} y1={y(t)} y2={y(t)} stroke={REJILLA} />
+            <text x={izq - 6} y={y(t) + 4} textAnchor="end" fontSize="11" fill={TEXTO}>
+              {numero(t)}
+            </text>
+          </g>
+        ))}
+        {categorias.map((c, i) => {
+          let acumulado = 0;
+          return (
+            <g key={c}>
+              {vis.map((s, k) => {
+                const v = valores[s.id]?.[i] ?? 0;
+                const x = apiladas ? izq + i * grupo + grupo * 0.2 : izq + i * grupo + grupo * 0.1 + k * anchoBarra;
+                const y0 = apiladas ? y(acumulado + v) : y(v);
+                const alto = apiladas ? y(acumulado) - y(acumulado + v) : H - aba - y(v);
+                acumulado += v;
+                return (
+                  <rect key={s.id} x={x + 0.5} y={y0} width={Math.max(1, anchoBarra - 1)} height={Math.max(0, alto)} rx={apiladas ? 0 : 2} fill={s.color} opacity={resaltada && resaltada !== s.id ? 0.25 : 1}>
+                    <title>{`${c} · ${s.etiqueta}: ${numero(v)}`}</title>
+                  </rect>
+                );
+              })}
+              <text x={izq + i * grupo + grupo / 2} y={H - aba + 15} textAnchor="middle" fontSize="11" fill={TEXTO}>
+                {c.length > (W < 600 ? 10 : 14) ? `${c.slice(0, W < 600 ? 9 : 13)}…` : c}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+      <Leyenda
+        items={series.map((s) => ({ id: s.id, etiqueta: s.etiqueta, color: s.color, valor: numero((valores[s.id] ?? []).reduce((a, b) => a + b, 0)) }))}
+        ocultas={ocultas}
+        onAlternar={(id) => setOcultas((o) => {
+          const n = new Set(o);
+          if (n.has(id)) n.delete(id);
+          else n.add(id);
+          return n;
+        })}
+        onResaltar={setResaltada}
+      />
+    </div>
+  );
+}
+
+/** Líneas de tendencia por serie (por ejemplo, por tipificación a lo largo de los días). */
+export function LineasSeries({ fechas, series, valores, unidad }: { fechas: string[]; series: Serie[]; valores: Record<string, number[]>; unidad: string }) {
+  const [ocultas, setOcultas] = useState<Set<string>>(new Set());
+  const [resaltada, setResaltada] = useState<string | null>(null);
+  const vis = series.filter((s) => !ocultas.has(s.id));
+  const W = 720, H = 240, izq = 40, der = 12, arr = 12, aba = 28;
+  const ticks = pasos(Math.max(1, ...vis.flatMap((s) => valores[s.id] ?? [0])));
+  const top = ticks[ticks.length - 1];
+  const x = (i: number) => izq + (i / Math.max(1, fechas.length - 1)) * (W - izq - der);
+  const y = (v: number) => H - aba - (v / top) * (H - arr - aba);
+  const etiquetas = fechas.map((f, i) => ({ f, i })).filter(({ i }) => i % Math.ceil(fechas.length / 6) === 0);
+  return (
+    <div>
+      <svg viewBox={`0 0 ${W} ${H}`} className="grafico" role="img" aria-label={unidad}>
+        {ticks.map((t) => (
+          <g key={t}>
+            <line x1={izq} x2={W - der} y1={y(t)} y2={y(t)} stroke={REJILLA} />
+            <text x={izq - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill={TEXTO}>
+              {numero(t)}
+            </text>
+          </g>
+        ))}
+        {vis.map((s) => (
+          <polyline
+            key={s.id}
+            fill="none"
+            stroke={s.color}
+            strokeWidth={resaltada === s.id ? 3.5 : 2}
+            strokeLinejoin="round"
+            opacity={resaltada && resaltada !== s.id ? 0.2 : 1}
+            points={(valores[s.id] ?? []).map((v, i) => `${x(i)},${y(v)}`).join(" ")}
+          >
+            <title>{s.etiqueta}</title>
+          </polyline>
+        ))}
+        {etiquetas.map(({ f, i }) => (
+          <text key={i} x={x(i)} y={H - 8} textAnchor="middle" fontSize="11" fill={TEXTO}>
+            {new Date(f + "T12:00:00").toLocaleDateString("es-CL", { day: "numeric", month: "short" })}
+          </text>
+        ))}
+      </svg>
+      <Leyenda
+        items={series.map((s) => ({ id: s.id, etiqueta: s.etiqueta, color: s.color, valor: numero((valores[s.id] ?? []).reduce((a, b) => a + b, 0)) }))}
+        ocultas={ocultas}
+        onAlternar={(id) => setOcultas((o) => {
+          const n = new Set(o);
+          if (n.has(id)) n.delete(id);
+          else n.add(id);
+          return n;
+        })}
+        onResaltar={setResaltada}
+      />
+    </div>
+  );
 }

@@ -10,3 +10,4 @@ dist/
 coverage/
 dist-artefacto/
 test-results/
+__pycache__/
