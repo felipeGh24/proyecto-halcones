@@ -1,0 +1,35 @@
+/* Halcones: fondos del patrullero y modo oscuro de la Central y la app */
+.patrulla { background: url("../../../packages/ui/src/imagenes/tablero-patrulla-claro.webp") center / cover no-repeat fixed, var(--superficie); }
+[data-tema="oscuro"] .patrulla { background: url("../../../packages/ui/src/imagenes/tablero-patrulla-oscuro.webp") center / cover no-repeat fixed, var(--superficie); }
+.turno-central { background: url("../../../packages/ui/src/imagenes/tablero-central-claro.webp") center / cover no-repeat fixed, var(--superficie); max-width: none; }
+[data-tema="oscuro"] .turno-central { background: url("../../../packages/ui/src/imagenes/tablero-central-oscuro.webp") center / cover no-repeat fixed, var(--superficie); }
+
+[data-tema="oscuro"] .tarjeta-proc, [data-tema="oscuro"] .flota__fila, [data-tema="oscuro"] .paso-turno, [data-tema="oscuro"] .checklist, [data-tema="oscuro"] .patrulla__proc, [data-tema="oscuro"] .instalar, [data-tema="oscuro"] .gps-paso, [data-tema="oscuro"] .derivar__boton, [data-tema="oscuro"] .chip-simular, [data-tema="oscuro"] .contador__boton, [data-tema="oscuro"] .chip-clave, [data-tema="oscuro"] .apoyo-central .ui-boton { background: #131c2e; color: var(--texto); border-color: var(--borde-fuerte); }
+[data-tema="oscuro"] .tarjeta-proc:hover { background: #18233a; }
+[data-tema="oscuro"] .tarjeta-proc[aria-current="true"], [data-tema="oscuro"] .tarjeta-proc--activa { background: #1a2a4a; }
+[data-tema="oscuro"] .consola__dato--alerta { background: linear-gradient(180deg, rgba(248, 113, 113, 0.18), rgba(248, 113, 113, 0.08)); }
+[data-tema="oscuro"] .consola__pestanas { background: transparent; border-color: var(--borde); }
+[data-tema="oscuro"] .consola__pestanas button { color: var(--texto-2); }
+[data-tema="oscuro"] .consola__pestanas button[aria-selected="true"] { color: #fff; }
+[data-tema="oscuro"] .despacho-rapido { background: linear-gradient(180deg, rgba(59, 130, 246, 0.16), rgba(59, 130, 246, 0.08)); border-color: rgba(96, 165, 250, 0.35); }
+[data-tema="oscuro"] .antecedentes__bloque { background: #0f1726; }
+[data-tema="oscuro"] .antecedentes__bloque--duplicado { background: rgba(248, 113, 113, 0.1); border-color: rgba(248, 113, 113, 0.35); }
+[data-tema="oscuro"] .antecedentes__nota { background: rgba(251, 191, 36, 0.12); border-color: rgba(251, 191, 36, 0.4); color: #fde68a; }
+[data-tema="oscuro"] .antecedentes__nota .pequeno { color: #fcd34d; }
+[data-tema="oscuro"] .derivar__boton--sugerida { background: rgba(59, 130, 246, 0.18); color: #bfdbfe; border-color: rgba(96, 165, 250, 0.45); }
+[data-tema="oscuro"] .revision-rapida { background: rgba(52, 211, 153, 0.12); border-color: rgba(52, 211, 153, 0.35); }
+[data-tema="oscuro"] .revision-rapida--novedad { background: rgba(251, 191, 36, 0.12); border-color: rgba(251, 191, 36, 0.4); }
+[data-tema="oscuro"] .patrulla__bienvenida { background: linear-gradient(120deg, rgba(245, 158, 11, 0.18), rgba(234, 88, 12, 0.12)); border-color: rgba(251, 191, 36, 0.4); }
+[data-tema="oscuro"] .patrulla__pie, [data-tema="oscuro"] .patrulla__pestanas { background: rgba(11, 18, 32, 0.94); border-color: var(--borde); }
+[data-tema="oscuro"] .patrulla__cabeza { background: linear-gradient(90deg, rgba(8, 13, 24, 0.92), rgba(8, 13, 24, 0.7)), url("../../../packages/ui/src/imagenes/fondo-halcones.webp") 85% 60% / cover no-repeat; color: #f1f5f9; }
+[data-tema="oscuro"] .patrulla__cabeza .patrulla__titulo, [data-tema="oscuro"] .patrulla__cabeza strong { color: #f8fafc; }
+[data-tema="oscuro"] .patrulla__cabeza .texto-3, [data-tema="oscuro"] .patrulla__cabeza .pequeno { color: #93c5fd; }
+[data-tema="oscuro"] .turno-central .ui-tarjeta { background: rgba(17, 25, 41, 0.86); }
+.turno-central .ui-tarjeta { background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(8px); }
+[data-tema="oscuro"] .fotos-movil { border-color: var(--borde); }
+[data-tema="oscuro"] .paso-turno__titulo { color: var(--texto); }
+[data-tema="oscuro"] .ui-segmentos button[aria-pressed="true"] { background: #243149; color: #fff; }
+[data-tema="oscuro"] .elegir__opcion { background: #131c2e; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(148, 163, 184, 0.15); }
+[data-tema="oscuro"] .elegir__opcion strong { color: #f8fafc; }
+[data-tema="oscuro"] .elegir__opcion .texto-2 { color: #b6c2d6; }
+[data-tema="oscuro"] .elegir__entrar { background: color-mix(in srgb, var(--c) 22%, transparent); color: color-mix(in srgb, var(--c) 55%, #fff); }

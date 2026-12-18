@@ -1,0 +1,40 @@
+import { lazy, Suspense } from "react";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { Avisos, Cargando, IrAlIngreso, PantallaSinAcceso, ProveedorSesion, RutaProtegida } from "@plataforma/ui";
+import { ProveedorFiltros } from "./filtros";
+import { Buscar } from "./Buscar";
+import { Flota } from "./Flota";
+import { Informes } from "./Informes";
+import { Panel } from "./Panel";
+const Patrones = lazy(async () => ({ default: (await import("./Patrones")).Patrones }));
+import { Terreno } from "./Terreno";
+
+export function App() {
+  return (
+    <ProveedorSesion sistema="analisis">
+      <Routes>
+        <Route path="/ingreso" element={<IrAlIngreso />} />
+        <Route path="/sin-acceso" element={<PantallaSinAcceso />} />
+        <Route
+          path="/*"
+          element={
+            <RutaProtegida>
+              <ProveedorFiltros>
+                <Routes>
+                  <Route path="/panel" element={<Panel />} />
+                  <Route path="/patrones" element={<Suspense fallback={<Cargando texto="Cargando el mapa…" />}><Patrones /></Suspense>} />
+                  <Route path="/terreno" element={<Terreno />} />
+                  <Route path="/flota" element={<Flota />} />
+                  <Route path="/buscar" element={<Buscar />} />
+                  <Route path="/informes" element={<Informes />} />
+                  <Route path="*" element={<Navigate to="/panel" replace />} />
+                </Routes>
+              </ProveedorFiltros>
+            </RutaProtegida>
+          }
+        />
+      </Routes>
+      <Avisos />
+    </ProveedorSesion>
+  );
+}

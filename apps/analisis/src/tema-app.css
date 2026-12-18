@@ -1,0 +1,4 @@
+/* Análisis: modo oscuro de piezas propias (el informe impreso sigue en blanco) */
+[data-tema="oscuro"] .filtros__mas { border-top-color: var(--borde-fuerte); }
+[data-tema="oscuro"] .cumplimiento__pista { background: #1b2638; }
+[data-tema="oscuro"] .ficha, [data-tema="oscuro"] .informe-vista .informe-doc__pagina { color: #161b22; }
