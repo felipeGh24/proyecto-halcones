@@ -372,3 +372,12 @@ Revisión de Halcones con las reglas del plugin UI/UX Pro Max (accesibilidad, ta
 - **Colores por barrio:** las 48 UV llevan el color de su barrio (7 colores: Central azul, Vivaceta-Barón verde, Balneario celeste, El Cortijo ámbar, Vespucio Oriente violeta, Sur rosado, Juanita Aguirre verde azulado). La leyenda muestra los 7 barrios.
 - **Arreglo:** el modo noche del patrullero se perdía al abrir «Mi turno» (el botón de tema lo pisaba). Ahora `fijarModoNoche` manda mientras está activo.
 - Pruebas: 89 de datos y 34 de navegador, todas pasan.
+
+## 33 · Gráficos nuevos y reportes con tipificación automática (17-12-2026)
+
+- **Gráficos nuevos** (`apps/analisis/src/graficos.tsx`): torta con hueco (dona) con total al centro y porcentaje al pasar el mouse; multibarras lado a lado o apiladas; líneas por serie. Las leyendas son botones: muestran u ocultan series y resaltan al pasar el mouse. Rejilla y rótulos legibles en modo oscuro.
+- **Panel de jefatura:** «Por barrio» (dona con los colores del mapa) y «Gravedad por barrio» (rojo, amarillo y verde por barrio).
+- **Nueva pantalla «Reportes y tipificación»** (`/analisis/reportes`): filtros por tipo de reporte, tipificación, barrio, unidad vecinal, halcón y texto de la observación; indicadores (con novedad, novedad más frecuente, barrio con más novedades, sin clasificar); dona por tipificación y por tipo; multibarras de novedades por barrio y tipo por barrio; tendencia (por semana si el periodo pasa de 3 semanas); reportes por halcón; tabla con las etiquetas (al tocarlas filtra) y **Exportar a Excel** (CSV con «;» y tildes).
+- **Tipificación automática sin IA** (`packages/datos/src/tipificacion.ts`): 19 categorías con palabras clave (sin tildes, plurales y raíces con «*»). En reportes de procedimiento también usa el nombre de la clave. Jefatura, administración y analistas pueden agregar palabras propias desde «Palabras clave» (por ahora se guardan en el navegador; con la base de datos quedarán para todos).
+- Observaciones ficticias más variadas en los datos de ejemplo.
+- Pendiente: integrar el formato de planilla que entrega el municipio para exportar con esas columnas.

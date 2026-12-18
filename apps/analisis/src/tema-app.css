@@ -2,3 +2,7 @@
 [data-tema="oscuro"] .filtros__mas { border-top-color: var(--borde-fuerte); }
 [data-tema="oscuro"] .cumplimiento__pista { background: #1b2638; }
 [data-tema="oscuro"] .ficha, [data-tema="oscuro"] .informe-vista .informe-doc__pagina { color: #161b22; }
+/* Gráficos SVG: rejilla y rótulos legibles en modo oscuro */
+[data-tema="oscuro"] .grafico line[stroke="#E3E8EF"], [data-tema="oscuro"] .dona__svg circle[stroke="#E3E8EF"] { stroke: #263247; }
+[data-tema="oscuro"] .grafico text[fill="#475467"], [data-tema="oscuro"] .dona__svg text[fill="#475467"] { fill: #98A2B3; }
+[data-tema="oscuro"] .grafico text[fill="#0E1A2B"] { fill: #E6EDF7; }

@@ -23,3 +23,4 @@ export * from "./senal";
 export * from "./kml";
 export * from "./antecedentes";
 export * from "./derivacion";
+export * from "./tipificacion";

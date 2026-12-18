@@ -359,7 +359,29 @@ function checklistDemo(azar: Azar, k: number, termino: boolean, previo?: Checkli
   }
   return c;
 }
-const OBS_PREVENTIVO = ["Sin novedad en el sector.", "Se recorre plaza y alrededores, sin novedad.", "Se conversa con vecinos; reportan luminaria apagada.", "Vehículo abandonado en pasaje, se informa.", "Grupo en esquina se retira al paso del móvil."];
+/** Observaciones ficticias de los reportes de terreno (más «sin novedad», como en la realidad). */
+const OBS_PREVENTIVO = [
+  "Sin novedad en el sector.",
+  "SIN NOVEDAD A LA HORA",
+  "SIN NOVEDAD A LA HORA",
+  "Se recorre plaza y alrededores, sin novedad.",
+  "Se conversa con vecinos; reportan luminaria apagada.",
+  "Vehículo abandonado en pasaje, se informa.",
+  "Grupo en esquina se retira al paso del móvil.",
+  "Grupo de jóvenes bebiendo alcohol en la plaza, se les solicita retirarse.",
+  "Vecina informa ruidos molestos por fiesta en domicilio.",
+  "Perros sueltos en el sector, se informa a zoonosis.",
+  "Rayados en muro de sede vecinal.",
+  "Microbasural en esquina, se informa a aseo.",
+  "Persona en situación de calle pernoctando en paradero, se ofrece albergue.",
+  "Comercio ambulante en la vereda, se orienta.",
+  "Choque menor entre dos vehículos, sin lesionados, se espera a Carabineros.",
+  "Adulto mayor desorientado, se acompaña a su domicilio.",
+  "Poste con cable colgando, se informa a la compañía.",
+  "Riña entre dos sujetos, se disuelve al llegar el móvil.",
+  "Vecinos denuncian robo de especies desde vehículo.",
+  "Consumo de marihuana en plaza, se retira el grupo.",
+];
 
 function generarTerreno(azar: Azar, procedimientos: Procedimiento[], ahora: number, dias: number): { reportes: Reporte[]; historialTurnos: RegistroTurno[] } {
   const reportes: Reporte[] = [];

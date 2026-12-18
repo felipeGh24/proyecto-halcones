@@ -25,7 +25,8 @@ import {
   type Semaforo as TipoSemaforo,
 } from "@plataforma/datos";
 import { Indicador, Tarjeta, Vacio } from "@plataforma/ui";
-import { BarrasHorizontales, BarrasSemaforo, BarrasVerticales, GraficoEvolucion, HistogramaRespuesta, MapaCalorHoras } from "./graficos";
+import { BarrasAgrupadas, BarrasHorizontales, BarrasSemaforo, BarrasVerticales, Dona, GraficoEvolucion, HistogramaRespuesta, MapaCalorHoras } from "./graficos";
+import { COLORES_BARRIO } from "@plataforma/mapa";
 import { BarraFiltros, useFiltros, nombrePeriodo } from "./filtros";
 import { MarcoAnalisis } from "./MarcoAnalisis";
 
@@ -86,6 +87,16 @@ export function Panel() {
     const filas = [...cuenta.entries()].map(([nombre, n]) => ({ nombre, n })).sort((a, b) => b.n - a.n);
     minutos.sort((a, b) => a - b);
     return { total, filas, max: Math.max(1, ...filas.map((f) => f.n)), mediana: minutos.length ? minutos[Math.floor(minutos.length / 2)] : null };
+  }, [actual]);
+  const barrios = Object.keys(COLORES_BARRIO);
+  const porBarrio = useMemo(() => barrios.map((b) => ({ id: b, etiqueta: b.replace(/^Barrio /, ""), color: COLORES_BARRIO[b], n: actual.filter((p) => p.barrio === b).length })), [actual]);
+  const semaforoPorBarrio = useMemo(() => {
+    const v: Record<string, number[]> = { rojo: [], amarillo: [], verde: [] };
+    for (const b of barrios) {
+      const ps = actual.filter((p) => p.barrio === b);
+      (["rojo", "amarillo", "verde"] as const).forEach((s) => v[s].push(ps.filter((p) => infoDeClave(p.claveNumero).semaforo === s).length));
+    }
+    return v;
   }, [actual]);
   const respuestas = useMemo(() => actual.map((p) => tiemposDe(p).respuesta).filter((x): x is number => x != null), [actual]);
 
@@ -188,6 +199,20 @@ export function Panel() {
 
               <Tarjeta titulo="Por día de la semana" subtitulo="Procedimientos; en azul oscuro el día con más casos">
                 <BarrasVerticales datos={porDiaSemana} unidad="Procedimientos por día de la semana" />
+              </Tarjeta>
+
+              <Tarjeta titulo="Por barrio" subtitulo="Procedimientos en cada uno de los 7 barrios (mismos colores del mapa)">
+                <Dona unidad="Procedimientos por barrio" datos={porBarrio} />
+              </Tarjeta>
+
+              <Tarjeta titulo="Gravedad por barrio" subtitulo="Procedimientos rojos, amarillos y verdes en cada barrio. Toca la leyenda para ocultar un color.">
+                <BarrasAgrupadas
+                  categorias={barrios.map((b) => b.replace(/^Barrio /, ""))}
+                  series={(["rojo", "amarillo", "verde"] as const).map((s) => ({ id: s, etiqueta: SEMAFOROS[s].etiqueta, color: SEMAFOROS[s].color }))}
+                  valores={semaforoPorBarrio}
+                  unidad="Procedimientos por barrio y semáforo"
+                  ancho={520}
+                />
               </Tarjeta>
 
               <Tarjeta titulo="¿Cuánto tardamos en llegar?" subtitulo="Cantidad de procedimientos según minutos de respuesta, con las metas marcadas" className="ancho-2">
