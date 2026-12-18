@@ -35,17 +35,35 @@ describe("callejero propio", () => {
     expect(buscarLocal("Tte. Yávar con Independencia")[0]?.tipo).toBe("esquina");
   });
 
-  it("estima números entre direcciones conocidas y avisa que es aproximado", () => {
+  it("ubica exacto un número que está en las direcciones de OpenStreetMap", () => {
     const r = buscarLocal("Av. Independencia N° 5663")[0];
     expect(r.tipo).toBe("direccion");
-    expect(r.aproximado).toBe(true);
+    expect(r.aproximado).toBe(false);
+    expect(r.detalle).toMatch(/exacta/);
     // El SAR (Independencia 5663) está en la esquina con Manaos según el municipio.
     expect(metros(r.punto, buscarLocal("Independencia con Manaos")[0].punto)).toBeLessThan(250);
     expect(buscarLocal("5663 independencia")[0].texto).toBe("Avenida Independencia 5663");
   });
 
-  it("sin números conocidos deja el punto en la calle para ajustarlo", () => {
-    const r = buscarLocal("Pedro Fontova 4107")[0];
+  it("calcula los números que faltan entre casas conocidas del mismo lado e informa la precisión en metros", () => {
+    const r = buscarLocal("Pedro Fontova 5000")[0];
+    expect(r.tipo).toBe("direccion");
+    expect(r.detalle).toMatch(/precisión ±\d+ m/);
+    expect(metros(r.punto, buscarLocal("Pedro Fontova 4998")[0].punto)).toBeLessThan(30);
+  });
+
+  it("los lugares con dirección se buscan por nombre", () => {
+    const r = buscarLocal("SAPU Lucas Sierra")[0];
+    expect(r.tipo).toBe("lugar");
+    expect(r.detalle).toContain("Pedro Fontova 4107");
+  });
+
+  it("un clic sobre una casa conocida da calle y número", () => {
+    expect(direccionLocal({ lat: -33.391024, lng: -70.674514 })).toBe("Avenida Independencia 4009");
+  });
+
+  it("sin números conocidos cerca deja el punto en la calle para ajustarlo", () => {
+    const r = buscarLocal("Pedro Fontova 19000")[0];
     expect(r.tipo).toBe("calle");
     expect(r.aproximado).toBe(true);
   });

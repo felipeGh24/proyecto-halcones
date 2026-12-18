@@ -16,10 +16,20 @@ export function temaGuardado(): Tema {
   return "claro";
 }
 
+/** Modo noche del patrullero: mientras está activo manda sobre el claro u oscuro (aunque se abra otra pestaña). */
+let nocheActiva = false;
+
 /** Aplica el tema al documento (atributo data-tema en <html>). Se llama al iniciar cada sistema. */
 export function aplicarTema(t: Tema = temaGuardado()) {
-  document.documentElement.dataset.tema = t;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "oscuro" ? "#0b1220" : "#0a2560");
+  const efectivo = nocheActiva ? "noche" : t;
+  document.documentElement.dataset.tema = efectivo;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", efectivo === "claro" ? "#0a2560" : "#0b1220");
+}
+
+/** Activa o desactiva el modo noche de la app del patrullero. */
+export function fijarModoNoche(activo: boolean) {
+  nocheActiva = activo;
+  aplicarTema();
 }
 
 export function useTema(): [Tema, (t: Tema) => void] {

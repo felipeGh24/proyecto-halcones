@@ -1,5 +1,6 @@
 import type { Punto } from "../tipos";
 import { buscarCalle, calleEnPunto, calles, centroCalle, esquinas, metros, normalizarTexto, puntoMasCercano, type Calle } from "./callejero";
+import { direccionCercana, direccionesConocidas, direccionesDeCalle } from "./direcciones";
 
 /**
  * Buscador de direcciones propio (sin servicios externos). Entiende cómo escribe la gente:
@@ -146,29 +147,92 @@ function buscarEsquinas(t: string): SugerenciaLocal[] {
   return out;
 }
 
-/** Ubica un número en la calle con las anclas conocidas (interpolando o extrapolando a lo largo de la calle). */
-function ubicarNumero(c: Calle, numero: number): { punto: Punto; aproximado: boolean } | null {
-  const propias = anclas()
-    .filter((a) => a.calle === c.nombre)
-    .sort((a, b) => a.numero - b.numero);
-  const exacta = propias.find((a) => a.numero === numero);
-  if (exacta) return { punto: exacta.punto, aproximado: false };
+/** Resultado de ubicar «calle número». */
+interface NumeroUbicado {
+  punto: Punto;
+  aproximado: boolean;
+  detalle: string;
+}
+
+const redondear = (m: number) => (m < 10 ? 5 : Math.round(m / 5) * 5);
+
+/** Interpola entre dos direcciones del mismo lado de la calle (mismo par/impar): el punto queda frente a las casas. */
+function entre(a: Ancla, b: Ancla, numero: number): NumeroUbicado {
+  const k = (numero - a.numero) / (b.numero - a.numero);
+  const punto = { lat: a.punto.lat + (b.punto.lat - a.punto.lat) * k, lng: a.punto.lng + (b.punto.lng - a.punto.lng) * k };
+  // Error esperado: un cuarto de la distancia entre las dos casas conocidas (la numeración no siempre es pareja).
+  const error = metros(a.punto, b.punto) / 4;
+  return {
+    punto,
+    aproximado: error > 25,
+    detalle: `Entre el ${a.numero} y el ${b.numero} · precisión ±${redondear(error)} m`,
+  };
+}
+
+/** Ubica un número en la calle: exacto si se conoce, si no entre los números conocidos más cercanos. */
+function ubicarNumero(c: Calle, numero: number): NumeroUbicado | null {
+  const aprendidas = anclasExtra.filter((a) => a.calle === c.nombre);
+  const exactaAprendida = aprendidas.find((a) => a.numero === numero);
+  if (exactaAprendida) return { punto: exactaAprendida.punto, aproximado: false, detalle: "Dirección confirmada por el equipo" };
+  const osm = direccionesDeCalle(c.nombre);
+  const exactaOsm = osm.find((d) => d.numero === numero);
+  if (exactaOsm) return { punto: exactaOsm.punto, aproximado: false, detalle: exactaOsm.nombre ? `Dirección exacta · ${exactaOsm.nombre}` : "Dirección exacta · Conchalí" };
+
+  const propias = [...osm.map((d) => ({ calle: d.calle, numero: d.numero, punto: d.punto })), ...anclas().filter((a) => a.calle === c.nombre)].sort((a, b) => a.numero - b.numero);
   if (propias.length < 2) return null;
-  // Dos anclas más cercanas al número (o las dos de un extremo, para extrapolar poco).
+
+  // 1) Mismo lado de la calle (pares con pares, impares con impares) y números que encierran al buscado.
+  const opciones: (NumeroUbicado & { error: number })[] = [];
+  const lado = propias.filter((a) => a.numero % 2 === numero % 2);
+  const antes = [...lado].reverse().find((a) => a.numero < numero);
+  const despues = lado.find((a) => a.numero > numero);
+  if (antes && despues && despues.numero - antes.numero <= 600 && metros(antes.punto, despues.punto) <= 700)
+    opciones.push({ ...entre(antes, despues, numero), error: metros(antes.punto, despues.punto) / 4 });
+
+  // 2) Un número conocido muy cercano (en Santiago la numeración avanza cerca de un número por metro;
+  //    si está al otro lado de la calle, el punto queda a unos 12 m).
+  const cercanos = [...propias].sort((x, y) => Math.abs(x.numero - numero) - Math.abs(y.numero - numero) || (y.numero % 2 === numero % 2 ? 1 : -1));
+  const vecino = cercanos[0];
+  const salto = Math.abs(vecino.numero - numero);
+  if (salto <= 40) {
+    // Si el siguiente número conocido queda lejos en el mapa, los datos no son parejos: se informa más margen.
+    const otro = cercanos[1];
+    const dispersion = otro && Math.abs(otro.numero - numero) <= 40 ? metros(vecino.punto, otro.punto) / 2 : 0;
+    const error = Math.max(vecino.numero % 2 === numero % 2 ? 5 : 12, salto, dispersion);
+    opciones.push({ punto: vecino.punto, aproximado: error > 25, detalle: `Junto al ${vecino.numero} · precisión ±${redondear(error)} m`, error });
+  }
+  if (opciones.length) {
+    const { error: _e, ...mejor } = opciones.sort((x, y) => x.error - y.error)[0];
+    return mejor;
+  }
+
+  // 3) Cualquier número conocido (interpolando o extrapolando poco) y el punto se lleva a la calle.
   let [a, b] = [propias[0], propias[1]];
   for (let i = 0; i + 1 < propias.length; i++) if (propias[i].numero <= numero) [a, b] = [propias[i], propias[i + 1]];
+  if (a.numero === b.numero) return null;
   const k = (numero - a.numero) / (b.numero - a.numero);
   if (k < -1.5 || k > 3) return null; // demasiado lejos de lo conocido
   const estimado = { lat: a.punto.lat + (b.punto.lat - a.punto.lat) * k, lng: a.punto.lng + (b.punto.lng - a.punto.lng) * k };
   const sobre = puntoMasCercano(c, estimado);
   if (sobre.distancia > 250) return null;
-  return { punto: sobre.punto, aproximado: true };
+  const error = Math.max(metros(a.punto, b.punto) / 3, k < 0 || k > 1 ? metros(a.punto, estimado) / 2 : 0);
+  return { punto: sobre.punto, aproximado: true, detalle: `Número estimado (±${redondear(error)} m) · confirma el punto en el mapa` };
+}
+
+/** Lugares con nombre que vienen en las direcciones de OpenStreetMap (colegios, bancos, centros de salud…). */
+let lugaresOsm: LugarBuscable[] | null = null;
+function lugaresConocidos(): LugarBuscable[] {
+  if (!lugaresOsm)
+    lugaresOsm = direccionesConocidas()
+      .filter((d) => d.nombre.length >= 3)
+      .map((d) => ({ nombre: d.nombre, claves: [], punto: d.punto, detalle: `${d.calle} ${d.textoNumero} · Conchalí` }));
+  return [...lugares, ...lugaresOsm];
 }
 
 function buscarLugares(t: string): SugerenciaLocal[] {
   const n = normalizarTexto(t);
   if (n.length < 2) return [];
-  return lugares
+  return lugaresConocidos()
     .map((l) => {
       const textos = [l.nombre, ...l.claves].map(normalizarTexto);
       const exacto = textos.some((x) => x === n);
@@ -190,11 +254,14 @@ export function buscarLocal(texto: string, maximo = 6): SugerenciaLocal[] {
   const esq = conNumero ? [] : buscarEsquinas(t);
   out.push(...esq);
   if (conNumero) {
+    let ubicada = false;
     for (const { calle } of buscarCalle(conNumero.calle, 2).filter((c) => c.puntaje >= 0.6)) {
       const u = ubicarNumero(calle, conNumero.numero);
+      if (!u && ubicada) continue; // ya hay una calle parecida con el número ubicado
+      ubicada ||= !!u;
       out.push(
         u
-          ? { texto: `${calle.nombre} ${conNumero.numero}`, detalle: u.aproximado ? "Número estimado · confirma el punto en el mapa" : "Dirección · Conchalí", punto: u.punto, tipo: "direccion", aproximado: u.aproximado }
+          ? { texto: `${calle.nombre} ${conNumero.numero}`, detalle: u.detalle, punto: u.punto, tipo: "direccion", aproximado: u.aproximado }
           : { texto: `${calle.nombre} ${conNumero.numero}`, detalle: "Número sin ubicar: el punto queda en la calle, muévelo a la casa", punto: centroCalle(calle), tipo: "calle", aproximado: true },
       );
     }
@@ -220,6 +287,8 @@ export function esquinaLocal(a: string, b: string): SugerenciaLocal | null {
 
 /** Texto de dirección para un punto tocado en el mapa: «Calle con Calle» o «Calle (cerca de Calle)». */
 export function direccionLocal(p: Punto): string | null {
+  const casa = direccionCercana(p, 25);
+  if (casa) return `${casa.direccion.calle} ${casa.direccion.textoNumero}`;
   const c = calleEnPunto(p);
   if (!c) return null;
   let mejor: { otra: Calle; d: number } | null = null;

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { distanciaMetros, ESTADOS, SIGUIENTE, hace, hora, infoDeClave, obtenerClave, obtenerCliente, procedimientoDeUnidad, unidadesActivas, useDatos, type EstadoProcedimiento, type EstadoUnidad } from "@plataforma/datos";
 import { AvisoDespacho } from "./AvisoDespacho";
-import { avisar, Boton, Icono, Insignia, Modal, Semaforo, useUsuario, type NombreIcono, LogoHalcones, BotonTema, aplicarTema } from "@plataforma/ui";
+import { avisar, Boton, Icono, Insignia, Modal, Semaforo, useUsuario, type NombreIcono, LogoHalcones, BotonTema, fijarModoNoche } from "@plataforma/ui";
 import { ChatProcedimiento } from "../comun/ChatProcedimiento";
 import { PestanaLugares } from "./PestanaLugares";
 import { AvisoFlotaNuevo, BannerConexion, kmRecorridos, ReporteRapido, ResumenTurno, useAvisosFlota, useBateria, useModoNoche } from "./Herramientas";
@@ -54,9 +54,8 @@ export function Patrulla() {
   const noche = useModoNoche();
   useEffect(() => {
     // De noche manda el modo noche del patrullero; si no, el modo claro u oscuro elegido.
-    if (noche.activo) document.documentElement.dataset.tema = "noche";
-    else aplicarTema();
-    return () => aplicarTema();
+    fijarModoNoche(noche.activo);
+    return () => fijarModoNoche(false);
   }, [noche.activo]);
   const bateria = useBateria(turno?.unidadId ?? null, usuario);
   const avisosFlota = useAvisosFlota(turno?.iniciadoEn ?? new Date().toISOString());
