@@ -23,6 +23,9 @@ import {
   obtenerClave,
   zonasDeCalor,
   type ZonaCalor,
+  cambioPuntos,
+  cargaDeTrabajo,
+  tiemposPorGrupo,
 } from "@plataforma/datos";
 import { LogoHalcones } from "@plataforma/ui";
 import { nombrePeriodo, useFiltros, type Periodo } from "./filtros";
@@ -40,7 +43,7 @@ function tituloPeriodo(periodo: Periodo, desde: number, hasta: number) {
 
 /** Junta todo lo que lleva el informe para el periodo y filtros elegidos en Análisis. */
 export function useInforme() {
-  const { procedimientos, reportes, historialTurnos } = useDatos();
+  const { procedimientos, reportes, historialTurnos, moviles } = useDatos();
   const { actual, anterior, estado, filtros } = useFiltros();
   return useMemo(() => {
     const desde = filtros.desde ?? Date.now() - estado.periodo * DIA;
@@ -74,9 +77,11 @@ export function useInforme() {
       turnos: porTurno(actual),
       semaforo: cumplimientoPorSemaforo(actual),
       terreno: analizarTerreno(reportes, procedimientos, historialTurnos, desde, hasta),
+      porBarrio: tiemposPorGrupo(actual, anterior, (p) => [p.barrio ? p.barrio.replace(/^Barrio /, "") : ""]),
+      carga: cargaDeTrabajo(historialTurnos, actual, reportes, moviles, desde, hasta),
       recomendaciones: analizarPatrones(procedimientos, hasta, Math.max(28, Math.min(estado.periodo, 84)), reportes).recomendaciones.slice(0, 5),
     };
-  }, [procedimientos, reportes, historialTurnos, actual, anterior, estado, filtros.desde, filtros.hasta]);
+  }, [procedimientos, reportes, historialTurnos, moviles, actual, anterior, estado, filtros.desde, filtros.hasta]);
 }
 
 export type DatosInforme = ReturnType<typeof useInforme>;
@@ -331,6 +336,31 @@ export function DocumentoInforme({ d, autor, demo, conDatos }: { d: DatosInforme
             ))}
           </tbody>
         </table>
+        <h2>Por barrio</h2>
+        <table className="informe-doc__tabla">
+          <thead>
+            <tr>
+              <th>Barrio</th>
+              <th className="num">Casos</th>
+              <th className="num">Despacho</th>
+              <th className="num">Llegada</th>
+              <th className="num">Dentro de meta</th>
+              <th>Frente al periodo anterior</th>
+            </tr>
+          </thead>
+          <tbody>
+            {d.porBarrio.map((x) => (
+              <tr key={x.grupo}>
+                <td>{x.grupo}</td>
+                <td className="num">{x.n}</td>
+                <td className="num">{duracion(x.despacho)}</td>
+                <td className="num">{duracion(x.llegada)}</td>
+                <td className="num">{x.cumplimiento == null ? "—" : porcentaje(x.cumplimiento)}</td>
+                <td>{cambioPuntos(x.cumplimiento, x.anterior.cumplimiento).texto.replace(" vs periodo anterior", "")}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
         <h2>Tiempos de respuesta por prioridad</h2>
         <table className="informe-doc__tabla">
           <thead>
@@ -356,6 +386,40 @@ export function DocumentoInforme({ d, autor, demo, conDatos }: { d: DatosInforme
 
       {/* Terreno y recomendaciones */}
       <section className="informe-doc__pagina">
+        <h2>Carga de trabajo por móvil</h2>
+        {d.carga.porMovil.length === 0 ? (
+          <p className="informe-doc__nota">Sin turnos cerrados en el periodo.</p>
+        ) : (
+          <>
+            <p className="informe-doc__nota">
+              {d.carga.preventivoFlota == null ? "" : `La flota dedicó ${porcentaje(d.carga.preventivoFlota)} del tiempo de turno a patrullaje preventivo (tiempo libre de procedimientos).`}
+            </p>
+            <table className="informe-doc__tabla">
+              <thead>
+                <tr>
+                  <th>Móvil</th>
+                  <th className="num">Turnos</th>
+                  <th className="num">Procedimientos</th>
+                  <th className="num">Por turno</th>
+                  <th className="num">Patrullaje preventivo</th>
+                  <th className="num">Reportes preventivos</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.carga.porMovil.slice(0, 12).map((x) => (
+                  <tr key={x.nombre}>
+                    <td>{x.nombre}</td>
+                    <td className="num">{x.turnos}</td>
+                    <td className="num">{x.procedimientos}</td>
+                    <td className="num">{x.porTurno == null ? "—" : x.porTurno.toFixed(1).replace(".", ",")}</td>
+                    <td className="num">{x.preventivo == null ? "—" : porcentaje(x.preventivo)}</td>
+                    <td className="num">{x.reportesPreventivos}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        )}
         <h2>Trabajo en terreno</h2>
         <div className="informe-doc__kpis informe-doc__kpis--4">
           <div>

@@ -200,3 +200,17 @@
 .editor-palabras__fila { display: grid; gap: 4px; }
 .editor-palabras__nombre { font-weight: 600; font-size: 13.5px; display: inline-flex; gap: 8px; align-items: center; }
 .editor-palabras__nombre i { width: 10px; height: 10px; border-radius: 3px; }
+
+/* KPI: comparación con el periodo anterior y barras de porcentaje */
+.cambio-mejor { color: #067647; font-weight: 600; }
+.cambio-peor { color: #B42318; font-weight: 600; }
+[data-tema="oscuro"] .cambio-mejor { color: #47CD89; }
+[data-tema="oscuro"] .cambio-peor { color: #F97066; }
+.tabla-kpi td, .tabla-kpi th { white-space: nowrap; }
+.tabla-kpi td.num, .tabla-kpi th.num { text-align: right; }
+.kpi-peor { color: #B42318; font-weight: 700; }
+[data-tema="oscuro"] .kpi-peor { color: #F97066; }
+.barrita { display: inline-flex; align-items: center; gap: 8px; min-width: 150px; }
+.barrita__fondo { flex: 1; height: 8px; border-radius: 4px; background: var(--superficie-2, #EEF1F6); overflow: hidden; min-width: 80px; }
+.barrita__fondo > span { display: block; height: 100%; border-radius: 4px; }
+.barrita strong { font-size: 12.5px; min-width: 38px; text-align: right; }

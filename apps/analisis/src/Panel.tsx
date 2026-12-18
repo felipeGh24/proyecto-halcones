@@ -23,8 +23,14 @@ import {
   resumen,
   SEMAFOROS,
   type Semaforo as TipoSemaforo,
+  cambioMinutos,
+  cambioPuntos,
+  cargaDeTrabajo,
+  tiemposPorGrupo,
+  unidadesDe,
 } from "@plataforma/datos";
-import { Indicador, Tarjeta, Vacio } from "@plataforma/ui";
+import { useState } from "react";
+import { Indicador, Segmentos, Tarjeta, Vacio } from "@plataforma/ui";
 import { BarrasAgrupadas, BarrasHorizontales, BarrasSemaforo, BarrasVerticales, Dona, GraficoEvolucion, HistogramaRespuesta, MapaCalorHoras } from "./graficos";
 import { COLORES_BARRIO } from "@plataforma/mapa";
 import { BarraFiltros, useFiltros, nombrePeriodo } from "./filtros";
@@ -34,6 +40,24 @@ function variacion(actual: number, anterior: number) {
   if (!anterior) return "sin periodo anterior";
   const d = (actual - anterior) / anterior;
   return `${d >= 0 ? "+" : "−"}${numero(Math.abs(d) * 100)} % vs periodo anterior`;
+}
+
+/** Texto de comparación con el periodo anterior, en verde si mejora y en rojo si empeora. */
+function Cambio({ c }: { c: { texto: string; mejor: boolean | null } }) {
+  return <span className={c.mejor == null ? "texto-3" : c.mejor ? "cambio-mejor" : "cambio-peor"}>{c.texto}</span>;
+}
+
+/** Barra de porcentaje con el número al lado. */
+function Barrita({ valor, color = "#1D4ED8" }: { valor: number | null; color?: string }) {
+  if (valor == null) return <span className="texto-3">—</span>;
+  return (
+    <span className="barrita" title={porcentaje(valor)}>
+      <span className="barrita__fondo">
+        <span style={{ width: `${Math.round(valor * 100)}%`, background: color }} />
+      </span>
+      <strong className="num">{porcentaje(valor)}</strong>
+    </span>
+  );
 }
 
 export function Panel() {
@@ -98,6 +122,16 @@ export function Panel() {
     }
     return v;
   }, [actual]);
+  const { historialTurnos, moviles } = useDatos();
+  const nombreMovil = useMemo(() => new Map(moviles.map((m) => [m.id, m.nombre])), [moviles]);
+  const carga = useMemo(() => cargaDeTrabajo(historialTurnos, actual, reportes, moviles, filtros.desde, filtros.hasta), [historialTurnos, actual, reportes, moviles, filtros.desde, filtros.hasta]);
+  const [agrupar, setAgrupar] = useState<"turno" | "barrio" | "movil">("turno");
+  const [verCarga, setVerCarga] = useState<"movil" | "patrullero">("movil");
+  const filasTiempos = useMemo(() => {
+    if (agrupar === "turno") return tiemposPorGrupo(actual, anterior, (p) => [TURNOS[turnoDe(p.creadoEn)].etiqueta], (Object.keys(TURNOS) as Turno[]).map((t) => TURNOS[t].etiqueta));
+    if (agrupar === "barrio") return tiemposPorGrupo(actual, anterior, (p) => [p.barrio ? p.barrio.replace(/^Barrio /, "") : ""], barrios.map((b) => b.replace(/^Barrio /, "")));
+    return tiemposPorGrupo(actual, anterior, (p) => unidadesDe(p, nombreMovil)).slice(0, 15);
+  }, [agrupar, actual, anterior, nombreMovil]);
   const respuestas = useMemo(() => actual.map((p) => tiemposDe(p).respuesta).filter((x): x is number => x != null), [actual]);
 
   return (
@@ -117,14 +151,20 @@ export function Panel() {
               <Indicador
                 etiqueta="Cumplimiento de meta"
                 valor={r.cumplimiento == null ? "—" : porcentaje(r.cumplimiento)}
-                detalle={`llegó dentro del tiempo esperado (${numero(r.conMeta)} con meta)`}
+                detalle={<Cambio c={cambioPuntos(r.cumplimiento, ra.cumplimiento)} />}
                 alerta={cumpleAlerta}
                 icono="check"
               />
-              <Indicador etiqueta="Respuesta (mediana)" valor={duracion(r.respuestaMediana)} detalle={`90 % llega antes de ${duracion(r.respuesta90)}`} icono="navegar" />
-              <Indicador etiqueta="Despacho (mediana)" valor={duracion(r.despachoMediana)} detalle={`antes: ${duracion(ra.despachoMediana)}`} icono="reloj" />
-              <Indicador etiqueta="Llegada (mediana)" valor={duracion(r.llegadaMediana)} detalle={`antes: ${duracion(ra.llegadaMediana)}`} icono="auto" />
+              <Indicador etiqueta="Respuesta (mediana)" valor={duracion(r.respuestaMediana)} detalle={<Cambio c={cambioMinutos(r.respuestaMediana, ra.respuestaMediana)} />} icono="navegar" />
+              <Indicador etiqueta="Despacho (mediana)" valor={duracion(r.despachoMediana)} detalle={<Cambio c={cambioMinutos(r.despachoMediana, ra.despachoMediana)} />} icono="reloj" />
+              <Indicador etiqueta="Llegada (mediana)" valor={duracion(r.llegadaMediana)} detalle={<Cambio c={cambioMinutos(r.llegadaMediana, ra.llegadaMediana)} />} icono="auto" />
               <Indicador etiqueta="Cancelados" valor={numero(r.cancelados)} detalle={r.total ? `${porcentaje(r.cancelados / r.total)} del total` : ""} icono="cerrar" />
+              <Indicador
+                etiqueta="Patrullaje preventivo"
+                valor={carga.preventivoFlota == null ? "—" : porcentaje(carga.preventivoFlota)}
+                detalle={carga.horasTurno ? `del tiempo de turno libre de procedimientos (${numero(Math.round(carga.horasTurno))} h de turno)` : "sin turnos cerrados en el periodo"}
+                icono="escudo"
+              />
             </div>
 
             {destacadas.length > 0 && (
@@ -213,6 +253,103 @@ export function Panel() {
                   unidad="Procedimientos por barrio y semáforo"
                   ancho={520}
                 />
+              </Tarjeta>
+
+              <Tarjeta
+                titulo="Tiempos por turno, barrio y móvil"
+                subtitulo="Medianas de despacho (recepción → asignación), llegada (asignación → en el lugar) y respuesta total, con el cumplimiento de meta frente al periodo anterior"
+                className="ancho-2"
+                acciones={<Segmentos<"turno" | "barrio" | "movil"> etiqueta="Agrupar por" valor={agrupar} onCambio={setAgrupar} opciones={[{ valor: "turno", texto: "Turno" }, { valor: "barrio", texto: "Barrio" }, { valor: "movil", texto: "Móvil" }]} />}
+              >
+                <div className="tabla-scroll">
+                  <table className="ui-tabla tabla-kpi">
+                    <thead>
+                      <tr>
+                        <th>{agrupar === "turno" ? "Turno" : agrupar === "barrio" ? "Barrio" : "Móvil"}</th>
+                        <th className="num">Proced.</th>
+                        <th className="num">Despacho</th>
+                        <th className="num">Llegada</th>
+                        <th className="num">Respuesta</th>
+                        <th>Cumplimiento de meta</th>
+                        <th>vs periodo anterior</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filasTiempos.map((f) => {
+                        const c = cambioPuntos(f.cumplimiento, f.anterior.cumplimiento);
+                        const peor = filasTiempos.length > 1 && f.respuesta != null && f.respuesta === Math.max(...filasTiempos.map((x) => x.respuesta ?? 0));
+                        return (
+                          <tr key={f.grupo}>
+                            <td>
+                              <strong>{f.grupo}</strong>
+                            </td>
+                            <td className="num">{numero(f.n)}</td>
+                            <td className="num">{duracion(f.despacho)}</td>
+                            <td className="num">{duracion(f.llegada)}</td>
+                            <td className={`num${peor ? " kpi-peor" : ""}`} title={peor ? "La respuesta más lenta del grupo" : undefined}>
+                              {duracion(f.respuesta)}
+                            </td>
+                            <td>
+                              <Barrita valor={f.cumplimiento} />
+                            </td>
+                            <td>
+                              <Cambio c={c} />
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </Tarjeta>
+
+              <Tarjeta
+                titulo="Carga de trabajo y patrullaje preventivo"
+                subtitulo="Por cada turno cerrado: procedimientos atendidos, horas ocupadas en ellos (de la asignación al cierre) y la parte del turno que quedó para patrullaje preventivo"
+                className="ancho-2"
+                acciones={<Segmentos<"movil" | "patrullero"> etiqueta="Ver por" valor={verCarga} onCambio={setVerCarga} opciones={[{ valor: "movil", texto: "Móvil" }, { valor: "patrullero", texto: "Patrullero" }]} />}
+              >
+                {(verCarga === "movil" ? carga.porMovil : carga.porPatrullero).length === 0 ? (
+                  <Vacio icono="auto" titulo="Sin turnos cerrados en el periodo">
+                    La carga se calcula con los turnos que los patrulleros abren y cierran en su app.
+                  </Vacio>
+                ) : (
+                  <div className="tabla-scroll">
+                    <table className="ui-tabla tabla-kpi">
+                      <thead>
+                        <tr>
+                          <th>{verCarga === "movil" ? "Móvil" : "Patrullero"}</th>
+                          <th className="num">Turnos</th>
+                          <th className="num">Horas</th>
+                          <th className="num">Proced.</th>
+                          <th className="num">Por turno</th>
+                          <th className="num">Horas en proced.</th>
+                          <th>Patrullaje preventivo</th>
+                          <th className="num">Reportes preventivos</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(verCarga === "movil" ? carga.porMovil : carga.porPatrullero).slice(0, 15).map((f) => (
+                          <tr key={f.nombre}>
+                            <td>
+                              <strong>{f.nombre}</strong>
+                              <div className="pequeno texto-3">{f.detalle}</div>
+                            </td>
+                            <td className="num">{numero(f.turnos)}</td>
+                            <td className="num">{numero(Math.round(f.horas))}</td>
+                            <td className="num">{numero(f.procedimientos)}</td>
+                            <td className="num">{f.porTurno == null ? "—" : f.porTurno.toFixed(1).replace(".", ",")}</td>
+                            <td className="num">{f.horasEnProcedimientos.toFixed(1).replace(".", ",")}</td>
+                            <td>
+                              <Barrita valor={f.preventivo} color="#0F766E" />
+                            </td>
+                            <td className="num">{numero(f.reportesPreventivos)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </Tarjeta>
 
               <Tarjeta titulo="¿Cuánto tardamos en llegar?" subtitulo="Cantidad de procedimientos según minutos de respuesta, con las metas marcadas" className="ancho-2">
