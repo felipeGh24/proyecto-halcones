@@ -1,6 +1,6 @@
 import { useLocation } from "react-router-dom";
 import { useMemo, useState, useEffect } from "react";
-import { describirSenal, analizarPatrones, esActivo, leerPuntosInteres, ubicarPunto, normalizar, obtenerClave, TIPOS_REPORTE, useDatos, type PuntoInteres, type Punto } from "@plataforma/datos";
+import { buscarLocal, describirSenal, analizarPatrones, esActivo, leerPuntosInteres, ubicarPunto, normalizar, obtenerClave, TIPOS_REPORTE, useDatos, type PuntoInteres, type Punto } from "@plataforma/datos";
 import { CAPAS_INICIALES, MAPA_GOOGLE_URL, EscalaCoropleta, LeyendaBarrios, LeyendaMapa, Mapa, type Capas, type MarcaMapa, type Seleccion } from "@plataforma/mapa";
 import { avisar, Icono, Insignia, Semaforo, useUsuario } from "@plataforma/ui";
 import { MarcoGeo } from "./MarcoGeo";
@@ -53,6 +53,8 @@ export function EnVivo() {
   const [seleccion, setSeleccion] = useState<Seleccion>(null);
   const [texto, setTexto] = useState("");
   const [enfoque, setEnfoque] = useState<Punto | null>(null);
+  /** Dirección o lugar buscado: queda marcado en el mapa hasta que se busque otra cosa. */
+  const [buscado, setBuscado] = useState<Punto | null>(null);
   // «?proc=ID» (desde la Central o Análisis): abre ese procedimiento y centra el mapa en él.
   const ruta = useLocation();
   useEffect(() => {
@@ -82,7 +84,12 @@ export function EnVivo() {
     const movs = moviles
       .filter((m) => normalizar(m.nombre).includes(q))
       .map((m) => ({ tipo: "movil" as const, id: m.id, titulo: m.nombre, sub: m.tipo, punto: m.posicion, clave: null }));
-    return [...procs, ...movs].slice(0, 6);
+    // Direcciones, esquinas y lugares de Conchalí (callejero y direcciones embebidas, sin internet).
+    const dirs =
+      q.length >= 3
+        ? buscarLocal(texto, 5).map((s, i) => ({ tipo: "direccion" as const, id: `dir-${i}`, titulo: s.texto, sub: s.detalle, punto: s.punto, clave: null }))
+        : [];
+    return [...procs.slice(0, 4), ...movs.slice(0, 3), ...dirs].slice(0, 9);
   }, [texto, activos, moviles]);
 
   return (
@@ -108,14 +115,20 @@ export function EnVivo() {
                   <button
                     type="button"
                     onClick={() => {
-                      setSeleccion({ tipo: r.tipo, id: r.id });
+                      if (r.tipo === "direccion") {
+                        setSeleccion(null);
+                        setBuscado({ ...r.punto });
+                      } else {
+                        setSeleccion({ tipo: r.tipo, id: r.id });
+                        setBuscado(null);
+                      }
                       setEnfoque({ ...r.punto });
                       setTexto("");
                     }}
                   >
                     <strong>{r.titulo}</strong>
                     <span className="pequeno texto-3">{r.sub}</span>
-                    {r.clave != null ? <Semaforo claveNumero={r.clave} /> : <Insignia>Móvil</Insignia>}
+                    {r.clave != null ? <Semaforo claveNumero={r.clave} /> : <Insignia>{r.tipo === "direccion" ? "Dirección" : "Móvil"}</Insignia>}
                   </button>
                 </li>
               ))}
@@ -193,6 +206,7 @@ export function EnVivo() {
             seleccion={seleccion}
             onSeleccionar={setSeleccion}
             enfocar={enfoque}
+            marcador={buscado}
             coropleta={coropleta}
             etiquetas={{ barrios: extras.barrios, uvs: extras.uvs }}
             marcas={[

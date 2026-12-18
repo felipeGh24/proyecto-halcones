@@ -108,6 +108,7 @@ export const BARRIOS = [...new Set(UNIDADES_VECINALES.features.map((f) => f.prop
 
 export * from "./callejero";
 export * from "./buscador-local";
+export * from "./direcciones";
 
 /**
  * Unidad vecinal del punto o, si cae justo en el borde de la comuna (avenidas límite como Independencia),

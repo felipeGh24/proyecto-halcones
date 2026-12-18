@@ -10,7 +10,7 @@ import {
   type MapLayerMouseEvent,
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { agregarAvenidas, agregarLugares, calleEn, LUGARES, primeraCapaDeTexto, resolverEstilo, type TipoLugar } from "./base";
+import { agregarAvenidas, agregarLugares, calleEn, LUGARES, OPACIDAD_UV_CON_BASE, primeraCapaDeTexto, primeraCapaDeVias, resolverEstilo, type TipoLugar } from "./base";
 import { agregarCallesLocales, agregarSatelite, etiquetarCalles, modoCallesLocales } from "./callesLocales";
 import {
   ESTADOS,
@@ -223,6 +223,10 @@ function fcCalor(procs: Procedimiento[]) {
   };
 }
 
+function metrosEntre(a: Punto, b: Punto) {
+  return Math.hypot((a.lng - b.lng) * 93000, (a.lat - b.lat) * 111000);
+}
+
 export function Mapa({
   procedimientos = [],
   calor = [],
@@ -310,10 +314,10 @@ export function Mapa({
       if (base) agregarAvenidas(m, antesDeTextos);
       m.addSource("uv", { type: "geojson", data: UNIDADES_VECINALES as unknown as Parameters<GeoJSONSource["setData"]>[0] });
       // Con calles, las UV van semitransparentes y debajo de los nombres de calles para no estorbar la lectura.
-      m.addLayer({ id: "uv-relleno", type: "fill", source: "uv", paint: { "fill-color": "#FFFFFF", "fill-opacity": base ? 0.05 : 1 } }, antesDeTextos);
+      m.addLayer({ id: "uv-relleno", type: "fill", source: "uv", paint: { "fill-color": "#FFFFFF", "fill-opacity": base ? 0.05 : 1 } }, base ? primeraCapaDeVias(m) : undefined);
       m.addLayer({ id: "uv-borde", type: "line", source: "uv", paint: { "line-color": base ? "#667085" : "#98A2B3", "line-width": base ? 1.2 : 1, "line-opacity": base ? 0.7 : 1 } }, antesDeTextos);
-      // Fotos satelitales debajo de todo lo nuestro; calles propias cuando no hay mapa base (o sobre el satélite).
-      agregarSatelite(m, "uv-relleno");
+      // Fotos satelitales sobre el mapa base y debajo de los bordes de UV; calles propias cuando no hay mapa base (o sobre el satélite).
+      agregarSatelite(m, base ? "uv-borde" : "uv-relleno");
       agregarCallesLocales(m, base ? "oculto" : "plano");
       if (base) agregarLugares(m);
 
@@ -450,7 +454,7 @@ export function Mapa({
         for (const [b, c] of Object.entries(COLORES_BARRIO)) porBarrio.push(b, c);
         porBarrio.push("#FFFFFF");
         m.setPaintProperty("uv-relleno", "fill-color", ["coalesce", ["get", "color"], porBarrio] as never);
-        m.setPaintProperty("uv-relleno", "fill-opacity", fondo === "satelite" ? 0.18 : conBase ? 0.22 : 0.3);
+        m.setPaintProperty("uv-relleno", "fill-opacity", fondo === "satelite" ? 0.18 : conBase ? (OPACIDAD_UV_CON_BASE as never) : 0.3);
       } else {
         m.setPaintProperty("uv-relleno", "fill-color", "#FFFFFF");
         m.setPaintProperty("uv-relleno", "fill-opacity", fondo === "satelite" ? 0 : conBase ? 0.05 : 0.3);
@@ -469,6 +473,7 @@ export function Mapa({
     const m = mapa.current;
     if (!m || !listo || !m.getLayer("satelite")) return;
     m.setLayoutProperty("satelite", "visibility", fondo === "satelite" ? "visible" : "none");
+    if (conBase) m.moveLayer("uv-relleno", fondo === "satelite" ? "uv-borde" : primeraCapaDeVias(m));
     modoCallesLocales(m, fondo === "satelite" ? "satelite" : conBase ? "oculto" : "plano");
     m.setPaintProperty("uv-borde", "line-color", fondo === "satelite" ? "#FFFFFF" : colorBarrios ? (["coalesce", ["get", "color"], "#98A2B3"] as never) : conBase ? "#667085" : "#98A2B3");
     m.fire("moveend");
@@ -621,10 +626,14 @@ export function Mapa({
     }
   }, [listo, marcador]);
 
+  const marcadorRef = useRef(marcador);
+  marcadorRef.current = marcador;
   useEffect(() => {
     const m = mapa.current;
     if (!m || !listo || !enfocar) return;
-    m.easeTo({ center: [enfocar.lng, enfocar.lat], zoom: Math.max(m.getZoom(), 14.5), duration: 500 });
+    // Si se centra en una dirección marcada, se acerca a nivel de casa (se ven los números y las construcciones).
+    const pinAhi = marcadorRef.current && metrosEntre(marcadorRef.current, enfocar) < 5;
+    m.easeTo({ center: [enfocar.lng, enfocar.lat], zoom: Math.max(m.getZoom(), pinAhi ? (compacto ? 16 : 17) : 14.5), duration: 500 });
   }, [listo, enfocar]);
 
   return (

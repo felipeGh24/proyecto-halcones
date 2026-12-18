@@ -3,12 +3,13 @@ import type { Map as MapaGL, StyleSpecification } from "maplibre-gl";
 /**
  * Mapa base con calles.
  *
- * Por defecto usa OpenFreeMap (estilo «positron», claro): datos de OpenStreetMap, gratuito, sin clave ni registro.
+ * Por defecto usa OpenFreeMap (estilo «liberty»): datos de OpenStreetMap, gratuito, sin clave ni registro.
+ * Muestra calles con su jerarquía de colores, nombres, edificios y, al acercarse, los números de las casas.
  * Es un servicio «tal cual», sin garantía de disponibilidad, así que para la venta conviene un proveedor con contrato
  * o servidor propio: basta con cambiar VITE_MAPA_ESTILO_URL. Con VITE_MAPA_ESTILO_URL=ninguno se usa el mapa sin calles.
  * Si el estilo no carga (sin internet, red municipal que lo bloquea), el mapa sigue funcionando sin calles.
  */
-const PREDETERMINADO = "https://tiles.openfreemap.org/styles/positron";
+const PREDETERMINADO = "https://tiles.openfreemap.org/styles/liberty";
 const CONFIGURADO = ((import.meta.env?.VITE_MAPA_ESTILO_URL as string | undefined) ?? "").trim();
 export const URL_ESTILO = CONFIGURADO.toLowerCase() === "ninguno" ? "" : CONFIGURADO || PREDETERMINADO;
 
@@ -54,6 +55,16 @@ export const LUGARES: Record<TipoLugar, { etiqueta: string; color: string; letra
 export function primeraCapaDeTexto(m: MapaGL): string | undefined {
   return m.getStyle().layers.find((l) => l.type === "symbol")?.id;
 }
+
+/** Primera capa de calles del estilo base: los colores de las unidades vecinales van debajo para no tapar las calles. */
+export function primeraCapaDeVias(m: MapaGL): string | undefined {
+  return (
+    m.getStyle().layers.find((l) => (l as { "source-layer"?: string })["source-layer"] === "transportation")?.id ?? primeraCapaDeTexto(m)
+  );
+}
+
+/** Opacidad del color de las unidades vecinales sobre el mapa base: se aclara al acercarse para que se lean calles y números. */
+export const OPACIDAD_UV_CON_BASE = ["interpolate", ["linear"], ["zoom"], 12, 0.3, 14.5, 0.16, 16.5, 0.06];
 
 function fuenteDelEstilo(m: MapaGL): string[] {
   const conFuente = m.getStyle().layers.find((l) => l.type === "symbol" && (l.layout as Record<string, unknown> | undefined)?.["text-font"]);

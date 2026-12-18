@@ -1,5 +1,5 @@
 import type { Punto } from "./tipos";
-import { buscarLocal, calleYNumero, direccionLocal, esquinaLocal, LIMITES_COMUNA, normalizarTexto, registrarAnclas, registrarLugares, unidadVecinalCercana, unidadVecinalDe, distanciaMetros } from "./geo";
+import { buscarLocal, calleYNumero, direccionesConocidas, direccionLocal, esquinaLocal, LIMITES_COMUNA, normalizarTexto, registrarAnclas, registrarLugares, unidadVecinalCercana, unidadVecinalDe, distanciaMetros } from "./geo";
 import { leerPuntosInteres } from "./puntos-interes";
 import { leerPuntosFijos } from "./puntos-fijos";
 
@@ -54,6 +54,14 @@ export function recordarDireccion(texto: string, punto: Punto) {
   } catch {
     /* sin espacio */
   }
+}
+
+// Las direcciones embebidas tardan unos 300 ms en prepararse: se hace en segundo plano, antes de la primera búsqueda.
+if (typeof window !== "undefined") {
+  const preparar = () => void direccionesConocidas();
+  const ocioso = (window as unknown as { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback;
+  if (ocioso) ocioso(preparar);
+  else setTimeout(preparar, 1500);
 }
 
 /** Lugares y referencias que el buscador local usa además de las calles. */
