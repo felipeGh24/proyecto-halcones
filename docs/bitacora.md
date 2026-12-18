@@ -361,3 +361,14 @@ Revisión de Halcones con las reglas del plugin UI/UX Pro Max (accesibilidad, ta
 - **Fondos de tablero** por sistema, en versión clara y oscura (Central, Patrullero, Mapa en vivo, Análisis y Configuración para Ajustes, Claves y Turnos). Barra superior con la franja corporativa de cada sistema.
 - **Modo claro / oscuro**: botón sol / luna en la barra superior y en la app del patrullero; se recuerda en el navegador y vale para los tres sistemas. El mapa sigue claro para leer bien las calles. En el patrullero, el modo noche automático sigue funcionando y usa los mismos colores oscuros.
 - Menú lateral en azul corporativo.
+
+## 32 · Mapa y direcciones más precisos, colores por barrio (17-12-2026)
+
+- **Sin Google Maps ni tarjeta:** se decidió seguir con mapas gratuitos (OpenStreetMap). El botón «Google Maps / Waze» del patrullero abre la ruta con las coordenadas exactas y no necesita clave.
+- **4.227 direcciones reales de Conchalí** (calle, número y punto de la casa) descargadas de OpenStreetMap y embebidas (`scripts/direcciones-osm.mjs` → `geo/direcciones-osm.ts`). El buscador: número exacto si existe; si no, interpola entre casas del mismo lado (par/impar) o usa el número vecino, e informa la **precisión en metros** («Entre el 4998 y el 5022 · precisión ±5 m»). Antes solo había 3 números conocidos en toda la comuna.
+- **Lugares con nombre** (colegios, SAPU, bancos, farmacias) se encuentran escribiendo su nombre. Un clic sobre una casa conocida da «calle número».
+- **Mapa base «liberty»** de OpenFreeMap: calles con jerarquía de colores, edificios y números de casa al acercarse. El color de las UV queda debajo de las calles y se aclara al acercarse.
+- **Mapa en vivo:** el buscador ahora también encuentra direcciones, esquinas y lugares; al elegir una, marca el punto y acerca a nivel de casa.
+- **Colores por barrio:** las 48 UV llevan el color de su barrio (7 colores: Central azul, Vivaceta-Barón verde, Balneario celeste, El Cortijo ámbar, Vespucio Oriente violeta, Sur rosado, Juanita Aguirre verde azulado). La leyenda muestra los 7 barrios.
+- **Arreglo:** el modo noche del patrullero se perdía al abrir «Mi turno» (el botón de tema lo pisaba). Ahora `fijarModoNoche` manda mientras está activo.
+- Pruebas: 89 de datos y 34 de navegador, todas pasan.

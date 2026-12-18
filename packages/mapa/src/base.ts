@@ -64,7 +64,7 @@ export function primeraCapaDeVias(m: MapaGL): string | undefined {
 }
 
 /** Opacidad del color de las unidades vecinales sobre el mapa base: se aclara al acercarse para que se lean calles y números. */
-export const OPACIDAD_UV_CON_BASE = ["interpolate", ["linear"], ["zoom"], 12, 0.3, 14.5, 0.16, 16.5, 0.06];
+export const OPACIDAD_UV_CON_BASE = ["interpolate", ["linear"], ["zoom"], 12, 0.26, 14.5, 0.16, 16.5, 0.07];
 
 function fuenteDelEstilo(m: MapaGL): string[] {
   const conFuente = m.getStyle().layers.find((l) => l.type === "symbol" && (l.layout as Record<string, unknown> | undefined)?.["text-font"]);
