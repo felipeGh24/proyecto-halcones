@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { buscarDirecciones, buscarEsquina, unidadesEnTurno, type SugerenciaDireccion, centroideUV, direccionDe, partirEsquina, ubicarPunto, historialCercano, leerPuntosInteres, leerPuntosFijos, recordarDireccion, obtenerClave, obtenerCliente, puede, UNIDADES_VECINALES, unidadVecinalDe, useDatos, type Punto } from "@plataforma/datos";
+import { buscarDirecciones, buscarEsquina, unidadesEnTurno, type SugerenciaDireccion, centroideUV, direccionDe, partirEsquina, ubicarPunto, historialCercano, leerPuntosInteres, leerPuntosFijos, recordarDireccion, obtenerClave, obtenerCliente, puede, UNIDADES_VECINALES, unidadVecinalDe, useDatos, sugerirTipoProcedimiento, type Clasificacion, type Punto } from "@plataforma/datos";
 import { buscarDireccionesGoogle, direccionGoogle, enlaceGoogleMaps, googleConfigurado, Mapa, MapaGoogle } from "@plataforma/mapa";
 import { avisar, Boton, Campo, EntradaDireccion, Modal, useUsuario } from "@plataforma/ui";
 import { BuscadorClave } from "./BuscadorClave";
 import { SelectorUnidades } from "./SelectorUnidades";
 import { Antecedentes } from "./Antecedentes";
+import { CamposPlanilla, camposCompletos } from "../comun/CamposPlanilla";
 
 /**
  * Crear un procedimiento en menos de 30 segundos:
@@ -21,6 +22,13 @@ export function NuevoProcedimiento({ onCerrar, onCreado, telefonoInicial = "" }:
   const [direccion, setDireccion] = useState("");
   const [descripcion, setDescripcion] = useState("");
   const [telefono, setTelefono] = useState(telefonoInicial);
+  // Planilla de transcripción: el tipo de procedimiento se sugiere por la clave mientras no se toque.
+  const [planilla, setPlanilla] = useState<Clasificacion>({ tipoIngreso: "CENTRAL_DE_SEGURIDAD_PÚBLICA_1425", tipoReporte: "REQUERIMIENTO ACOGIDOS POR LA CENTRAL 1425" });
+  const tipoTocado = useRef(false);
+  useEffect(() => {
+    if (tipoTocado.current || clave == null) return;
+    setPlanilla((p) => ({ ...p, tipoProcedimiento: sugerirTipoProcedimiento(obtenerClave(clave)?.nombre) }));
+  }, [clave]);
   const [punto, setPunto] = useState<Punto | null>(null);
   const [enfoque, setEnfoque] = useState<Punto | null>(null);
   const [errores, setErrores] = useState<Record<string, string>>({});
@@ -101,7 +109,7 @@ export function NuevoProcedimiento({ onCerrar, onCreado, telefonoInicial = "" }:
   function crear(despachar: boolean) {
     if (!validar()) return;
     const cliente = obtenerCliente();
-    const p = cliente.crearProcedimiento({ claveNumero: clave!, direccion, descripcion, ubicacion: punto!, telefono }, usuario);
+    const p = cliente.crearProcedimiento({ claveNumero: clave!, direccion, descripcion, ubicacion: punto!, telefono, clasificacion: planilla }, usuario);
     if (corrigioPunto.current) recordarDireccion(direccion, punto!);
     let texto = `${p.folio} creado; queda en la cola sin despachar`;
     if (despachar && elegidas.length) {
@@ -186,6 +194,20 @@ export function NuevoProcedimiento({ onCerrar, onCreado, telefonoInicial = "" }:
           <Campo etiqueta="Descripción" htmlFor="descripcion" ayuda="Qué pasa, en pocas palabras. Evita datos personales que no sean necesarios.">
             <textarea id="descripcion" className="ui-entrada" value={descripcion} onChange={(e) => setDescripcion(e.target.value)} maxLength={500} />
           </Campo>
+          <details className="planilla-desplegable">
+            <summary>
+              Datos de la planilla <span className="pequeno texto-3">· tipo de ingreso, tipo de procedimiento, lugar y vecino ({camposCompletos(planilla).llenos} de {camposCompletos(planilla).total})</span>
+            </summary>
+            <CamposPlanilla
+              id="np"
+              valor={planilla}
+              conVecino
+              onCambio={(c) => {
+                if (c.tipoProcedimiento !== planilla.tipoProcedimiento) tipoTocado.current = true;
+                setPlanilla(c);
+              }}
+            />
+          </details>
           {puedeDespachar && (
             <section className="asignacion" aria-label="Unidades que van">
               <span className="ui-campo__etiqueta">Unidades que van</span>
