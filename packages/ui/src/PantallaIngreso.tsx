@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { consultarAcceso, MODO_SERVIDOR, type EstadoAcceso } from "@plataforma/datos";
+import { consultarAcceso, MODO_SERVIDOR, recienSalio, type EstadoAcceso } from "@plataforma/datos";
 import { IngresoServidor } from "./IngresoServidor";
 import { CONTRASENA_DEMO, iniciarSesion, modulosDe, PLATAFORMA, ROLES, SISTEMAS, tieneAlgunAcceso, USUARIOS_DEMO_VISIBLES, type Sesion } from "@plataforma/datos";
 import { urlRuta } from "./Marco";
@@ -67,7 +67,7 @@ export function PantallaIngreso({ puntos, destino }: { puntos: string[]; destino
   const esHalcones = sistema === "halcones";
   const [entrada, setEntrada] = useState(() => esHalcones && debeMostrarEntrada());
   const [acceso, setAcceso] = useState<EstadoAcceso | null>(null);
-  const [revisando, setRevisando] = useState(MODO_SERVIDOR);
+  const [revisando, setRevisando] = useState(MODO_SERVIDOR && !recienSalio());
 
   function irDentro(s: Sesion) {
     entrar(s);
@@ -78,6 +78,10 @@ export function PantallaIngreso({ puntos, destino }: { puntos: string[]; destino
   // Con cuentas reales: si ya hay sesión (o se vuelve de Google), se revisa el acceso sin pedir la contraseña.
   useEffect(() => {
     if (!MODO_SERVIDOR) return;
+    if (recienSalio()) {
+      if (!esHalcones) location.assign(urlRuta("halcones", "/ingreso"));
+      return;
+    }
     let vivo = true;
     void consultarAcceso()
       .then((a) => {

@@ -225,6 +225,11 @@ export async function registrarCuenta(d: { nombre: string; correo: string; contr
 /** Ingreso con la cuenta de Google: abre Google y vuelve a la pantalla de ingreso. */
 export async function ingresarConGoogle(): Promise<{ ok: false; error: string } | { ok: true }> {
   if (!supabase) return { ok: false, error: "La plataforma no está conectada al servidor." };
+  try {
+    sessionStorage.removeItem("plataforma.salio");
+  } catch {
+    /* nada */
+  }
   const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: urlIngreso(), queryParams: { prompt: "select_account" } } });
   return error ? { ok: false, error: mensajeDeError(error) } : { ok: true };
 }
@@ -246,6 +251,11 @@ export async function iniciarSesion(correo: string, contrasena: string, sistema:
     return { ok: false, error: "Demasiados intentos fallidos. Espera unos minutos.", bloqueadoHasta: intentos.hasta };
   }
   if (supabase) {
+    try {
+      sessionStorage.removeItem("plataforma.salio");
+    } catch {
+      /* nada */
+    }
     const { error } = await supabase.auth.signInWithPassword({ email: correo.trim().toLowerCase(), password: contrasena });
     if (error) {
       const n = intentos.n + 1;
@@ -313,5 +323,28 @@ function borrarSesionLocal() {
 
 export function cerrarSesion() {
   borrarSesionLocal();
-  if (supabase) void supabase.auth.signOut();
+  if (supabase) {
+    // Mientras el servidor confirma la salida, la pantalla de ingreso no debe volver a entrar sola.
+    try {
+      sessionStorage.setItem("plataforma.salio", "1");
+    } catch {
+      /* nada */
+    }
+    void supabase.auth.signOut();
+  }
+}
+
+/** ¿Se acaba de cerrar sesión en esta pestaña? (para no reingresar solo con la sesión anterior). */
+export function recienSalio(): boolean {
+  try {
+    const salio = sessionStorage.getItem("plataforma.salio") === "1";
+    // Si se vuelve de Google (?code=…), es un ingreso nuevo.
+    if (salio && new URLSearchParams(location.search).has("code")) {
+      sessionStorage.removeItem("plataforma.salio");
+      return false;
+    }
+    return salio;
+  } catch {
+    return false;
+  }
 }

@@ -2,6 +2,7 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { ClienteDemo, type ClienteDatos } from "./cliente";
 import { datosVacios, type DatosDemo } from "./demo/semilla";
 import { exigirServidor } from "./servidor";
+import { sesionActual } from "./auth";
 import type { SuscripcionPush } from "./tipos";
 
 /**
@@ -23,7 +24,12 @@ const ARREGLOS = ["procedimientos", "moviles", "personal", "historialTurnos", "r
 const SOLO_AGREGAR = new Set<Coleccion>(["auditoria", "historialTurnos", "reportes", "procedimientos", "mensajes"]);
 const BORRADO = "\u0000borrado";
 /** Listas que la app guarda en orden de llegada (lo nuevo al final). */
-const HISTORIAL_COMPLETO = typeof location !== "undefined" && location.pathname.startsWith("/analisis");
+/**
+ * Análisis de eventos no lee la operación: lee su propio ARCHIVO (todo el historial, también lo que la Central
+ * ya quitó por antigüedad). El analista lo recibe sin datos personales. Es de solo lectura.
+ */
+const MODO_ANALISIS = typeof location !== "undefined" && location.pathname.startsWith("/analisis");
+const CLAVE_ULTIMA_SYNC = "plataforma.servidor.ultimaSync";
 const AL_FINAL = new Set<Coleccion>(["procedimientos", "mensajes", "personal"]);
 
 interface Fila {
@@ -81,10 +87,10 @@ export function crearClienteServidor(): ClienteDatos {
     };
 
     protected override get claveAlmacen() {
-      return "plataforma.servidor.datos.v1";
+      return MODO_ANALISIS ? "plataforma.servidor.analisis.v1" : "plataforma.servidor.datos.v1";
     }
     protected override get nombreCanal() {
-      return "plataforma-servidor";
+      return MODO_ANALISIS ? "plataforma-servidor-analisis" : "plataforma-servidor";
     }
 
     constructor() {
@@ -106,10 +112,10 @@ export function crearClienteServidor(): ClienteDatos {
           this.programarEnvio();
         });
         document.addEventListener("visibilitychange", () => {
-          if (document.visibilityState === "visible") void this.ponerseAlDia();
+          if (document.visibilityState === "visible" && !MODO_ANALISIS) void this.ponerseAlDia();
         });
         setInterval(() => {
-          if (this.listo) void this.ponerseAlDia();
+          if (this.listo && !MODO_ANALISIS) void this.ponerseAlDia();
         }, 30_000);
       }
     }
@@ -118,6 +124,10 @@ export function crearClienteServidor(): ClienteDatos {
 
     private async arrancar() {
       try {
+        if (MODO_ANALISIS) {
+          await this.cargarArchivo(true);
+          return;
+        }
         void this.reservar("procedimientos");
         void this.reservar("reportes");
         await this.cargarTodo();
@@ -154,10 +164,12 @@ export function crearClienteServidor(): ClienteDatos {
       const sb = exigirServidor();
       const filas: Fila[] = [];
       for (let desde = 0; ; desde += 1000) {
-        let q = sb.from("entidades").select("coleccion, id, datos, borrado, actualizado_en");
-        // El celular y la Central cargan lo reciente (90 días); Análisis carga todo el historial.
-        if (!HISTORIAL_COMPLETO) q = q.or(`coleccion.in.(moviles,personal,recorridos),actualizado_en.gte.${new Date(Date.now() - 90 * 86_400_000).toISOString()}`);
-        const { data, error } = await q.order("actualizado_en", { ascending: true }).range(desde, desde + 999);
+        // La operación solo guarda el último mes (lo anterior está en el archivo de Análisis).
+        const { data, error } = await sb
+          .from("entidades")
+          .select("coleccion, id, datos, borrado, actualizado_en")
+          .order("actualizado_en", { ascending: true })
+          .range(desde, desde + 999);
         if (error) throw error;
         filas.push(...((data ?? []) as Fila[]));
         if (!data || data.length < 1000) break;
@@ -166,7 +178,9 @@ export function crearClienteServidor(): ClienteDatos {
       const hayFlota = filas.some((f) => f.coleccion === "moviles" && !f.borrado);
       if (!hayFlota && this.datos.moviles.length === 0) this.datos.moviles = datosVacios().moviles;
       for (const f of filas) this.aplicarFila(f, true);
+      this.descartarAntiguos(new Set(filas.map((f) => `${f.coleccion}/${f.id}`)));
       this.listo = true;
+      this.marcarSincronizado();
       fijarEstado({ listo: true, conectado: true });
       this.publicar();
       this.programarEnvio();
@@ -260,7 +274,78 @@ export function crearClienteServidor(): ClienteDatos {
     /* ---------- Enviar lo cambiado ---------- */
 
     protected override alConfirmar() {
-      this.programarEnvio();
+      // Análisis es de solo lectura: nada de lo que se haga ahí se envía.
+      if (!MODO_ANALISIS) this.programarEnvio();
+    }
+
+    private marcarSincronizado() {
+      try {
+        localStorage.setItem(CLAVE_ULTIMA_SYNC, new Date().toISOString());
+      } catch {
+        /* nada */
+      }
+    }
+
+    /**
+     * La copia del equipo puede tener registros que el servidor ya quitó (por antigüedad o porque otro los
+     * borró). Se conservan solo los creados aquí después de la última sincronización (hechos sin señal);
+     * el resto se descarta para no volver a subirlos.
+     */
+    private descartarAntiguos(enServidor: Set<string>) {
+      let desde = 0;
+      try {
+        desde = new Date(localStorage.getItem(CLAVE_ULTIMA_SYNC) ?? 0).getTime() - 10 * 60_000;
+      } catch {
+        /* nada */
+      }
+      const fecha = (x: Record<string, unknown>) => {
+        const f = (x.creadoEn ?? x.en ?? x.iniciadoEn ?? x.cerradoEn) as string | undefined;
+        return f ? new Date(f).getTime() : 0;
+      };
+      const d = this.datos as unknown as Record<string, unknown>;
+      for (const c of ARREGLOS) {
+        if (c === "moviles") continue;
+        const arr = this.coleccion(c) as unknown as Record<string, unknown>[];
+        const quedan = arr.filter((x) => enServidor.has(`${c}/${x.id as string}`) || (desde > 0 && fecha(x) > desde));
+        if (quedan.length !== arr.length) d[c] = quedan;
+      }
+      const rec = this.datos.recorridos ?? {};
+      // El recorrido se vuelve a armar con la próxima posición: lo que no está en el servidor se descarta.
+      for (const id of Object.keys(rec)) if (!enServidor.has(`recorridos/${id}`)) delete rec[id];
+    }
+
+    /* ---------- Análisis: archivo completo, de solo lectura ---------- */
+
+    private async cargarArchivo(inicial: boolean) {
+      const sb = exigirServidor();
+      const completo = ["administrador", "jefatura"].includes(sesionActual()?.usuario.rol ?? "");
+      const desde = inicial || !this.marca ? "1970-01-01T00:00:00Z" : new Date(new Date(this.marca).getTime() - 10_000).toISOString();
+      const filas: Fila[] = [];
+      for (let i = 0; ; i += 1000) {
+        const r = completo
+          ? await sb.from("archivo").select("coleccion, id, datos, actualizado_en").gt("actualizado_en", desde).order("actualizado_en").range(i, i + 999)
+          : await sb.rpc("archivo_estadistico", { p_desde: desde }).range(i, i + 999);
+        if (r.error) throw r.error;
+        const lote = (r.data ?? []) as Fila[];
+        filas.push(...lote.map((f) => ({ ...f, borrado: false })));
+        if (lote.length < 1000) break;
+      }
+      // La flota (nombres de los móviles) viene de la operación.
+      const { data: flota } = await sb.from("entidades").select("coleccion, id, datos, borrado, actualizado_en").eq("coleccion", "moviles");
+      if (inicial) {
+        const vacio = datosVacios();
+        this.datos = { ...vacio, moviles: [], actualizadoEn: Date.now() };
+        this.ultimo.clear();
+      }
+      for (const f of [...((flota ?? []) as Fila[]), ...filas]) this.aplicarFila(f, true);
+      this.listo = true;
+      fijarEstado({ listo: true, conectado: true });
+      this.publicar();
+      if (inicial) {
+        setInterval(() => {
+          if (this.uid) void this.cargarArchivo(false).catch(() => fijarEstado({ conectado: false }));
+        }, 60_000);
+      }
     }
 
     private programarEnvio() {
@@ -323,6 +408,7 @@ export function crearClienteServidor(): ClienteDatos {
           for (const f of lote) this.ultimo.set(`${f.coleccion}/${f.id}`, canonico(f.datos));
         }
         fijarEstado({ conectado: true });
+        this.marcarSincronizado();
       } catch {
         fallo = true;
         fijarEstado({ conectado: false });
