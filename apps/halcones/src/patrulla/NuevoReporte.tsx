@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { CamposPlanilla, camposCompletos } from "../comun/CamposPlanilla";
 import { enviarOGuardar } from "./colaEnvios";
 import { BotonDictar } from "./Herramientas";
 import {
@@ -16,6 +17,7 @@ import {
   type Procedimiento,
   type Punto,
   type TipoReporte,
+  type Clasificacion,
 } from "@plataforma/datos";
 import { avisar, Boton, Campo, EntradaDireccion, Modal, Segmentos, SelectorAdjuntos, useUsuario } from "@plataforma/ui";
 import { participo, posicionActual, type TurnoActual } from "./turnoActual";
@@ -41,6 +43,9 @@ export function NuevoReporte({ turno, procedimientoInicial, onCerrar }: { turno:
   const ahora = useMemo(() => new Date(), []);
   const [enviado, setEnviado] = useState<Reporte | null>(null);
   const [guardadoSinSenal, setGuardadoSinSenal] = useState(false);
+  // Planilla de transcripción: se propone según el tipo de reporte, la actividad o el procedimiento, y se puede cambiar.
+  const [planilla, setPlanilla] = useState<Clasificacion>({});
+  const planillaTocada = useRef(false);
 
   // Procedimientos de este turno que se pueden adjuntar al reporte.
   const mios = procedimientos.filter((p) => participo(p, turno.unidadId) && new Date(p.creadoEn) >= new Date(turno.iniciadoEn)).reverse();
@@ -66,11 +71,20 @@ export function NuevoReporte({ turno, procedimientoInicial, onCerrar }: { turno:
     };
   }, [procedimientoInicial]);
 
+  useEffect(() => {
+    if (planillaTocada.current) return;
+    const act = turno.movil?.actividad ?? turno.puesto?.actividad;
+    if (tipo === "procedimiento") setPlanilla({ tipoIngreso: "DEMANDA_ESPONTANEA", ...(proc?.clasificacion ?? {}), reportante: undefined });
+    else if (act?.tipo === "servicio_especial") setPlanilla({ tipoIngreso: "SERVICIOS_ESPECIALES", tipoReporte: act.detalle });
+    else if (tipo === "punto_estatico") setPlanilla({ tipoIngreso: "SERVICIOS_ESPECIALES", tipoReporte: "PUNTO ESTÁTICO" });
+    else setPlanilla({ tipoIngreso: "ACCIÓN_PREVENTIVA", tipoReporte: "PATRULLAJE PREVENTIVO", tipoProcedimiento: "SIN NOVEDAD", lugar: "VÍA PÚBLICA" });
+  }, [tipo, proc, turno.movil?.actividad, turno.puesto?.actividad]);
+
   const uv = ubicacion ? unidadVecinalDe(ubicacion) : null;
   const valido = direccion.trim().length >= 3 && (tipo !== "procedimiento" || !!procId || observaciones.trim().length >= 5);
 
   function enviar() {
-    const datos = { tipo, halcon: turno.halcon, unidad: turno.unidad, patrullero: turno.patrullero, direccion, ubicacion, procedimientoId: procId || null, observaciones, adjuntos };
+    const datos = { tipo, halcon: turno.halcon, unidad: turno.unidad, patrullero: turno.patrullero, direccion, ubicacion, procedimientoId: procId || null, observaciones, adjuntos, clasificacion: planilla };
     const r = enviarOGuardar<Reporte>({ tipo: "reporte", datos }, usuario, `Reporte ${TIPOS_REPORTE[tipo].toLowerCase()} · ${direccion}`);
     if (r.enviado) {
       avisar(`Reporte ${r.resultado.folio} enviado a la Central`);
@@ -214,6 +228,22 @@ export function NuevoReporte({ turno, procedimientoInicial, onCerrar }: { turno:
             </button>
           ))}
         </div>
+        <details className="planilla-desplegable">
+          <summary>
+            Planilla <span className="pequeno texto-3">· tipo de ingreso, procedimiento, lugar y estado ({camposCompletos(planilla, tipo === "procedimiento").llenos} de {camposCompletos(planilla, tipo === "procedimiento").total})</span>
+          </summary>
+          <CamposPlanilla
+            id="rep"
+            compacto
+            valor={planilla}
+            conEstado={tipo === "procedimiento"}
+            conVecino={tipo === "procedimiento"}
+            onCambio={(c) => {
+              planillaTocada.current = true;
+              setPlanilla(c);
+            }}
+          />
+        </details>
         <SelectorAdjuntos adjuntos={adjuntos} onCambio={setAdjuntos} sello={() => ({ lineas: lineasSello(turno, direccion), ubicacion: ubicacion ?? undefined })} />
         <details className="vista-previa">
           <summary>Ver cómo queda el reporte</summary>

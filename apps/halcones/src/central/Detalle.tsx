@@ -29,6 +29,84 @@ import { formatearTelefono, nombreDerivacion, notasCerca } from "@plataforma/dat
 
 const ESTADO_UNIDAD: Record<EstadoUnidad, string> = { asignado: "despachada", en_camino: "en camino", en_el_lugar: "en el lugar", liberado: "liberada" };
 import { ListaDespacho } from "./ListaDespacho";
+import { CamposPlanilla, camposCompletos } from "../comun/CamposPlanilla";
+import { bonito, nombreIngreso, type Clasificacion } from "@plataforma/datos";
+
+/** Campos de la planilla de transcripción del procedimiento: se ven resumidos y se completan en una ventana. */
+function BloquePlanilla({ p }: { p: Procedimiento }) {
+  const usuario = useUsuario();
+  const [abierto, setAbierto] = useState(false);
+  const [borrador, setBorrador] = useState<Clasificacion>({});
+  const c = p.clasificacion ?? {};
+  const conDatos = puede(usuario.rol, "ver_datos_personales");
+  const { llenos, total } = camposCompletos(c, true);
+  const puedeEditar = puede(usuario.rol, "cambiar_estado") || puede(usuario.rol, "crear_procedimiento");
+  const filas: [string, string | undefined][] = [
+    ["Tipo de ingreso", c.tipoIngreso ? nombreIngreso(c.tipoIngreso) : undefined],
+    ["Tipo de reporte", bonito(c.tipoReporte) || undefined],
+    ["Tipo de procedimiento", bonito(c.tipoProcedimiento) || undefined],
+    ["Lugar", bonito(c.lugar) || undefined],
+    ["Estado", c.estado ? `${bonito(c.estado)}${c.transferidoA ? ` a ${bonito(c.transferidoA)}` : ""}` : undefined],
+    ["Resolución", bonito(c.resolucion) || undefined],
+  ];
+  return (
+    <div className="detalle__bloque">
+      <h3>
+        Planilla <span className="pequeno texto-3">· {llenos} de {total} campos</span>
+      </h3>
+      <dl className="planilla-resumen">
+        {filas.map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd className={v ? "" : "texto-3"}>{v ?? "Sin indicar"}</dd>
+          </div>
+        ))}
+        {conDatos && c.reportante && (
+          <div>
+            <dt>Vecino</dt>
+            <dd>{[c.reportante.nombre, c.reportante.run, c.reportante.telefono].filter(Boolean).join(" · ")}</dd>
+          </div>
+        )}
+      </dl>
+      {puedeEditar && (
+        <Boton
+          icono="lista"
+          onClick={() => {
+            setBorrador(c);
+            setAbierto(true);
+          }}
+        >
+          {llenos < total ? "Completar planilla" : "Editar planilla"}
+        </Boton>
+      )}
+      {abierto && (
+        <Modal
+          titulo={`Planilla · ${p.folio}`}
+          subtitulo="Los mismos campos de la planilla de transcripción. Quedan en la auditoría y se exportan a Excel con ese formato."
+          onCerrar={() => setAbierto(false)}
+          ancho
+          pie={
+            <>
+              <Boton onClick={() => setAbierto(false)}>Cancelar</Boton>
+              <Boton
+                variante="primario"
+                onClick={() => {
+                  obtenerCliente().clasificar(p.id, borrador, usuario);
+                  avisar(`Planilla de ${p.folio} actualizada`);
+                  setAbierto(false);
+                }}
+              >
+                Guardar
+              </Boton>
+            </>
+          }
+        >
+          <CamposPlanilla id={`pl-${p.id}`} valor={borrador} onCambio={setBorrador} conEstado conVecino={conDatos} />
+        </Modal>
+      )}
+    </div>
+  );
+}
 
 export function Detalle({ procedimiento: p, moviles, procedimientos }: { procedimiento: Procedimiento; moviles: Movil[]; procedimientos: Procedimiento[] }) {
   const usuario = useUsuario();
@@ -252,6 +330,8 @@ export function Detalle({ procedimiento: p, moviles, procedimientos }: { procedi
           <ChatProcedimiento procedimientoId={p.id} deCentral abierto onEnviar={(texto) => obtenerCliente().enviarMensaje({ procedimientoId: p.id, texto }, usuario, true)} />
         </div>
       )}
+
+      <BloquePlanilla p={p} />
 
       {cambios.length > 0 && (
         <div className="detalle__bloque">

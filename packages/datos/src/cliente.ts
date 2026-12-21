@@ -4,10 +4,11 @@ import { datosVacios, generarDemo, folio, type DatosDemo } from "./demo/semilla"
 import { esActivo, SIGUIENTE } from "./estados";
 import { distanciaMetros, unidadVecinalDe } from "./geo";
 import { accesoTotalActivo } from "./auth";
-import { ESTADOS } from "./estados";
+import { ESTADOS, textoActividad } from "./estados";
 import { resumirTurnoCentral } from "./turno-central";
 import { normalizarTelefono } from "./antecedentes";
-import type { Adjunto, CierreTurno, EstadoUnidad, UnidadAsignada, EstadoMovil, EstadoProcedimiento, Movil, Procedimiento, Punto, PuntoRecorrido, SuscripcionPush, Mensaje, EstadoUbicacionEnVivo, RegistroAccion, RegistroTurno, Reporte, TipoAccion, TipoReporte, Turno, TurnoCentral, TurnoMovil, TurnoPersonal, Usuario, LlamadaExtra, NotaDomicilio, Derivacion, Institucion, MedioDerivacion } from "./tipos";
+import { bonito, limpiarClasificacion, sugerirTipoProcedimiento, type Clasificacion } from "./planilla";
+import type { Actividad, TipoActividad, Adjunto, CierreTurno, EstadoUnidad, UnidadAsignada, EstadoMovil, EstadoProcedimiento, Movil, Procedimiento, Punto, PuntoRecorrido, SuscripcionPush, Mensaje, EstadoUbicacionEnVivo, RegistroAccion, RegistroTurno, Reporte, TipoAccion, TipoReporte, Turno, TurnoCentral, TurnoMovil, TurnoPersonal, Usuario, LlamadaExtra, NotaDomicilio, Derivacion, Institucion, MedioDerivacion } from "./tipos";
 
 /**
  * Cliente de datos de la plataforma.
@@ -23,6 +24,8 @@ export interface NuevoProcedimiento {
   ubicacion: Punto;
   /** Número del que llama (opcional). */
   telefono?: string;
+  /** Campos de la planilla de transcripción (opcionales). */
+  clasificacion?: Clasificacion;
 }
 
 export interface Instantanea {
@@ -63,6 +66,8 @@ export interface NuevoReporte {
   procedimientoId: string | null;
   observaciones: string;
   adjuntos: Adjunto[];
+  /** Campos de la planilla de transcripción (opcionales). */
+  clasificacion?: Clasificacion;
 }
 
 export interface ClienteDatos {
@@ -87,10 +92,14 @@ export interface ClienteDatos {
   ): void;
   /** Un patrullero pide apoyo: se crea un procedimiento en su ubicación para que la Central envíe las unidades más cercanas. */
   pedirApoyo(unidadId: string, por: Usuario, ubicacion: Punto): Procedimiento;
+  /** Otro patrullero que recibió la alarma de apoyo se suma por su cuenta: queda enviado «en camino» y la Central lo ve. */
+  sumarseApoyo(procedimientoId: string, unidadId: string, por: Usuario): void;
   /** El patrullero se encuentra un procedimiento en la calle: lo crea, queda a cargo y en el lugar; la Central lo ve al instante. */
   iniciarEnTerreno(d: NuevoProcedimiento, unidadId: string, por: Usuario): Procedimiento;
   /** Corrige clave, dirección, descripción o punto. Queda registrado qué cambió y quién lo cambió. */
   editarProcedimiento(id: string, cambios: CambiosProcedimiento, por: Usuario, motivo?: string): void;
+  /** Completa o corrige los campos de la planilla (tipo de ingreso, tipo de procedimiento, lugar, estado…). Queda en la auditoría. */
+  clasificar(procedimientoId: string, c: Clasificacion, por: Usuario): void;
   /** Quien entra a la Central abre su turno (nombre, n.º de halcón, turno). */
   iniciarTurnoCentral(datos: InicioTurnoCentral, por: Usuario): TurnoCentral;
   /** Cierra el turno de Central: guarda el resumen de lo hecho y lo pendiente para el turno siguiente. */
@@ -120,8 +129,12 @@ export interface ClienteDatos {
   guardarSuscripcionPush(s: SuscripcionPush, por: Usuario): void;
   /** El celular informa si comparte la ubicación (permiso dado, denegado o no disponible). */
   estadoUbicacion(unidadId: string, estado: EstadoUbicacionEnVivo, por: Usuario): void;
+  /** Colación, servicio especial, combustible/taller o trámite (null = vuelve a estar disponible). La marca el patrullero de su unidad o la asigna la Central. */
+  fijarActividad(unidadId: string, actividad: { tipo: TipoActividad; detalle?: string } | null, por: Usuario): void;
   /** El patrullero envía un reporte a la Central. */
   enviarReporte(r: NuevoReporte, por: Usuario): Reporte;
+  /** Trae reportes desde una planilla de transcripción anterior (se omiten los ya importados). Devuelve cuántos agregó. */
+  importarReportes(rs: import("./planilla-filas").ReporteImportado[], por: Usuario): number;
   /** Añade texto, fotos o videos a un reporte ya enviado. */
   complementarReporte(id: string, texto: string, adjuntos: Adjunto[], por: Usuario): void;
   marcarReporteLeido(id: string, por?: Usuario): void;
@@ -280,6 +293,10 @@ class ClienteDemo implements ClienteDatos {
       estado: "recibido",
       movilId: null,
       ...(d.telefono && normalizarTelefono(d.telefono) ? { telefono: normalizarTelefono(d.telefono)! } : {}),
+      clasificacion: limpiarClasificacion({
+        tipoProcedimiento: sugerirTipoProcedimiento(obtenerClave(d.claveNumero)?.nombre),
+        ...d.clasificacion,
+      }),
       creadoEn: ahora,
       eventos: [{ estado: "recibido", en: ahora, porUsuarioId: por.id, porNombre: this.nombreDe(por) }],
     };
@@ -292,9 +309,9 @@ class ClienteDemo implements ClienteDatos {
   /** Datos de una unidad en turno (móvil o personal) y si puede recibir un despacho. */
   private unidad(id: string): { tipo: "movil" | "personal"; nombre: string; patrullero: string; libre: boolean } | null {
     const m = this.datos.moviles.find((x) => x.id === id);
-    if (m) return { tipo: "movil", nombre: m.nombre, patrullero: m.turno?.patrullero ?? "", libre: m.estado === "disponible" && !!m.turno };
+    if (m) return { tipo: "movil", nombre: m.nombre, patrullero: m.turno?.patrullero ?? "", libre: m.estado === "disponible" && !!m.turno && !m.actividad };
     const t = (this.datos.personal ?? []).find((x) => x.id === id);
-    if (t) return { tipo: "personal", nombre: t.modalidad === "punto_fijo" ? `Punto fijo · ${t.lugar}` : `A pie · ${t.lugar}`, patrullero: t.patrullero, libre: !t.procedimientoId };
+    if (t) return { tipo: "personal", nombre: t.modalidad === "punto_fijo" ? `Punto fijo · ${t.lugar}` : `A pie · ${t.lugar}`, patrullero: t.patrullero, libre: !t.procedimientoId && !t.actividad };
     return null;
   }
 
@@ -483,6 +500,29 @@ class ClienteDemo implements ClienteDatos {
     return this.datos.procedimientos.find((x) => x.id === p.id)!;
   }
 
+  sumarseApoyo(procedimientoId: string, unidadId: string, por: Usuario) {
+    const p = this.datos.procedimientos.find((x) => x.id === procedimientoId);
+    if (!p || !p.apoyoDe || !esActivo(p.estado)) throw new Error("La solicitud de apoyo ya no está activa");
+    if (p.apoyoDe.unidadId === unidadId) throw new Error("Es tu propia solicitud de apoyo");
+    const m = this.datos.moviles.find((x) => x.id === unidadId);
+    const t = (this.datos.personal ?? []).find((x) => x.id === unidadId);
+    if (por.rol === "patrullero" && (m ? m.turno?.usuarioId : t?.usuarioId) !== por.id) throw new Error("Solo puedes sumar tu propia unidad");
+    if (this.unidadesDe(p).some((u) => u.id === unidadId && u.estado !== "liberado")) return;
+    // Si estaba en colación u otra actividad, la deja para ir al apoyo.
+    if (m?.actividad) this.actualizarMovil(m.id, { actividad: null });
+    if (t?.actividad) this.datos.personal = this.datos.personal.map((x) => (x.id === unidadId ? { ...x, actividad: null } : x));
+    const u = this.unidad(unidadId);
+    if (!u?.libre) throw new Error(`${u?.nombre ?? "Tu unidad"} está en otro procedimiento: avisa a la Central`);
+    this.agregarUnidades(procedimientoId, [unidadId], por);
+    this.confirmarAviso(procedimientoId, unidadId, por);
+    // Si nadie estaba a cargo, el primero en sumarse queda a cargo y el procedimiento pasa a «en desplazamiento».
+    const ahora = this.datos.procedimientos.find((x) => x.id === procedimientoId)!;
+    if (this.unidadesDe(ahora).find((x) => x.id === unidadId)?.aCargo) this.cambiarEstado(procedimientoId, "en_desplazamiento", por);
+    else this.actualizarUnidad(procedimientoId, unidadId, "en_camino", por);
+    this.anotar(por, "apoyo", `${u.nombre} se suma al apoyo de ${p.apoyoDe.unidad}`, p);
+    this.confirmar();
+  }
+
   pedirApoyo(unidadId: string, por: Usuario, ubicacion: Punto): Procedimiento {
     const movil = this.datos.moviles.find((m) => m.id === unidadId);
     const t = (this.datos.personal ?? []).find((x) => x.id === unidadId);
@@ -518,6 +558,28 @@ class ClienteDemo implements ClienteDatos {
       ...(movido ? { ubicacion: cambios.ubicacion!, unidadVecinal: uv?.uv ?? null, barrio: uv?.barrio ?? null } : {}),
     }));
     this.anotar(por, "editar", `${partes.join("; ")}${motivo.trim() ? ` · motivo: ${motivo.trim()}` : ""}`, p);
+    this.confirmar();
+  }
+
+  clasificar(procedimientoId: string, c: Clasificacion, por: Usuario) {
+    const p = this.datos.procedimientos.find((x) => x.id === procedimientoId);
+    if (!p) return;
+    const nueva = limpiarClasificacion({ ...p.clasificacion, ...c, reportante: c.reportante ? { ...p.clasificacion?.reportante, ...c.reportante } : p.clasificacion?.reportante });
+    const antes = p.clasificacion ?? {};
+    const campos: [keyof Clasificacion, string][] = [
+      ["tipoIngreso", "tipo de ingreso"],
+      ["tipoReporte", "tipo de reporte"],
+      ["tipoProcedimiento", "tipo de procedimiento"],
+      ["lugar", "lugar"],
+      ["estado", "estado"],
+      ["transferidoA", "transferido a"],
+      ["resolucion", "resolución"],
+    ];
+    const partes = campos.filter(([k]) => antes[k] !== nueva?.[k]).map(([k, n]) => `${n}: ${bonito(String(nueva?.[k] ?? "—"))}`);
+    if (JSON.stringify(antes.reportante ?? {}) !== JSON.stringify(nueva?.reportante ?? {})) partes.push("datos del vecino");
+    if (!partes.length) return;
+    this.actualizarProc(procedimientoId, (x) => ({ ...x, clasificacion: nueva }));
+    this.anotar(por, "editar", `Planilla · ${partes.join("; ")}`, p);
     this.confirmar();
   }
 
@@ -705,7 +767,7 @@ class ClienteDemo implements ClienteDatos {
     if (!m?.turno) return;
     if (m.turno.usuarioId !== por.id && !accesoTotalActivo() && !["administrador", "supervisor"].includes(por.rol)) throw new Error("Sin permiso para cerrar este turno");
     if (m.procedimientoId) throw new Error("El móvil tiene un procedimiento activo");
-    if (cierre.kmFinal != null && m.turno.kmInicial != null && cierre.kmFinal < m.turno.kmInicial) {
+    if (cierre.kmFinal != null && m.turno.kmInicial != null && cierre.kmFinal < m.turno.kmInicial && !cierre.kmInicialErroneo) {
       throw new Error(`El kilometraje final no puede ser menor que el inicial (${m.turno.kmInicial}).`);
     }
     this.registrar({
@@ -726,9 +788,9 @@ class ClienteDemo implements ClienteDatos {
         : {}),
       ...cierre,
     });
-    this.actualizarMovil(movilId, { estado: "sin_turno", turno: null, procedimientoId: null, fuentePosicion: "estimada", precision: undefined });
+    this.actualizarMovil(movilId, { estado: "sin_turno", turno: null, procedimientoId: null, actividad: null, fuentePosicion: "estimada", precision: undefined });
     this.olvidarRecorrido(movilId);
-    this.anotar(por, "turno_movil", `Cierra turno de ${m.nombre}${cierre.kmFinal != null ? ` · km ${cierre.kmFinal}` : ""}${cierre.novedadesChecklist?.length ? ` · novedades: ${cierre.novedadesChecklist.join(", ")}` : ""}`);
+    this.anotar(por, "turno_movil", `Cierra turno de ${m.nombre}${cierre.kmFinal != null ? ` · km ${cierre.kmFinal}` : ""}${cierre.kmInicialErroneo ? ` · avisa que el km inicial (${m.turno.kmInicial}) estaba mal` : ""}${cierre.novedadesChecklist?.length ? ` · novedades: ${cierre.novedadesChecklist.join(", ")}` : ""}`);
     this.confirmar();
   }
 
@@ -825,6 +887,23 @@ class ClienteDemo implements ClienteDatos {
     this.confirmar();
   }
 
+  fijarActividad(unidadId: string, actividad: { tipo: TipoActividad; detalle?: string } | null, por: Usuario) {
+    const m = this.datos.moviles.find((x) => x.id === unidadId);
+    const t = (this.datos.personal ?? []).find((x) => x.id === unidadId);
+    if (!m && !t) throw new Error("Unidad no encontrada");
+    if (m && !m.turno) throw new Error(`${m.nombre} no tiene turno abierto`);
+    const esCentral = por.rol !== "patrullero";
+    if (!esCentral && (m ? m.turno?.usuarioId : t?.usuarioId) !== por.id) throw new Error("Solo puedes cambiar el estado de tu propia unidad");
+    const nombre = m ? m.nombre : t!.modalidad === "punto_fijo" ? `Punto fijo · ${t!.lugar}` : `A pie · ${t!.lugar}`;
+    const nueva: Actividad | null = actividad
+      ? { tipo: actividad.tipo, ...(actividad.detalle?.trim() ? { detalle: actividad.detalle.trim() } : {}), desde: new Date().toISOString(), porNombre: this.nombreDe(por), porCentral: esCentral }
+      : null;
+    if (m) this.actualizarMovil(m.id, { actividad: nueva });
+    else this.datos.personal = this.datos.personal.map((x) => (x.id === unidadId ? { ...x, actividad: nueva } : x));
+    this.anotar(por, "actividad", `${nombre}: ${nueva ? textoActividad(nueva) : "vuelve a estar disponible"}${esCentral ? " (asignado por la Central)" : ""}`);
+    this.confirmar();
+  }
+
   enviarReporte(r: NuevoReporte, por: Usuario): Reporte {
     const n = (this.datos.secuenciaReportes ?? 0) + 1;
     this.datos.secuenciaReportes = n;
@@ -841,11 +920,54 @@ class ClienteDemo implements ClienteDatos {
       barrio: uv?.barrio ?? null,
       complementos: [],
       leidoPorCentral: false,
+      clasificacion: limpiarClasificacion(r.clasificacion),
     };
     this.datos.reportes = [reporte, ...(this.datos.reportes ?? [])];
     this.anotar(por, "reporte", `${reporte.folio} · ${r.tipo === "patrullaje_preventivo" ? "Patrullaje preventivo" : r.tipo === "punto_estatico" ? "Punto estático" : "Procedimiento"} · ${reporte.direccion}`);
     this.confirmar();
     return reporte;
+  }
+
+  importarReportes(rs: import("./planilla-filas").ReporteImportado[], por: Usuario): number {
+    const ya = new Set((this.datos.reportes ?? []).map((r) => r.huellaPlanilla).filter(Boolean));
+    const nuevos: Reporte[] = [];
+    for (const r of rs) {
+      if (ya.has(r.huella)) continue;
+      ya.add(r.huella);
+      const n = (this.datos.secuenciaReportes ?? 0) + 1;
+      this.datos.secuenciaReportes = n;
+      nuevos.push({
+        id: `IMP-${n}-${Date.now()}`,
+        folio: `I-${String(n).padStart(5, "0")}`,
+        creadoEn: r.creadoEn,
+        usuarioId: por.id,
+        patrullero: r.patrullero,
+        halcon: r.halcon,
+        unidad: "",
+        tipo: r.tipo,
+        direccion: r.direccion,
+        ubicacion: null,
+        unidadVecinal: r.unidadVecinal,
+        barrio: r.barrio,
+        procedimientoId: null,
+        observaciones: r.observaciones,
+        adjuntos: [],
+        complementos: [],
+        leidoPorCentral: true,
+        clasificacion: limpiarClasificacion(r.clasificacion),
+        origen: "planilla",
+        ...(r.turno ? { turnoPlanilla: r.turno } : {}),
+        ...(r.rango ? { rangoPlanilla: r.rango } : {}),
+        ...(r.operador ? { operadorPlanilla: r.operador } : {}),
+        ...(r.horaTermino ? { horaTerminoPlanilla: r.horaTermino } : {}),
+        huellaPlanilla: r.huella,
+      });
+    }
+    if (!nuevos.length) return 0;
+    this.datos.reportes = [...nuevos, ...(this.datos.reportes ?? [])];
+    this.anotar(por, "reporte", `Importación de planilla: ${nuevos.length} registro${nuevos.length === 1 ? "" : "s"}`);
+    this.confirmar();
+    return nuevos.length;
   }
 
   complementarReporte(id: string, texto: string, adjuntos: Adjunto[], por: Usuario) {
@@ -921,6 +1043,8 @@ export interface UnidadEnTurno {
   metros: number;
   libre: boolean;
   procedimientoId: string | null;
+  /** Colación, servicio especial… (no está libre mientras dure). */
+  actividad: Actividad | null;
 }
 
 /** Todas las unidades en turno (móviles y personal a pie o en punto fijo), libres primero y por cercanía. */
@@ -934,8 +1058,9 @@ export function unidadesEnTurno(moviles: Movil[], personal: TurnoPersonal[], pun
       patrullero: `${m.turno!.patrullero}${m.turno!.acompanante ? ` y ${m.turno!.acompanante}` : ""}`,
       detalle: m.turno!.halcon ? `Halcón ${m.turno!.halcon}` : "Móvil",
       metros: distanciaMetros(m.posicion, punto),
-      libre: m.estado === "disponible",
+      libre: m.estado === "disponible" && !m.actividad,
       procedimientoId: m.procedimientoId,
+      actividad: m.actividad ?? null,
     }));
   const ps: UnidadEnTurno[] = personal.map((t) => ({
     id: t.id,
@@ -944,8 +1069,9 @@ export function unidadesEnTurno(moviles: Movil[], personal: TurnoPersonal[], pun
     patrullero: `${t.patrullero}${t.acompanante ? ` y ${t.acompanante}` : ""}`,
     detalle: t.halcon ? `Halcón ${t.halcon}` : t.modalidad === "punto_fijo" ? "Punto fijo" : "A pie",
     metros: distanciaMetros(t.ubicacion, punto),
-    libre: !t.procedimientoId,
+    libre: !t.procedimientoId && !t.actividad,
     procedimientoId: t.procedimientoId ?? null,
+    actividad: t.actividad ?? null,
   }));
   return [...ms, ...ps].sort((a, b) => Number(b.libre) - Number(a.libre) || a.metros - b.metros);
 }

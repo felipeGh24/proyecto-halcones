@@ -1,4 +1,6 @@
 import { CLAVES, obtenerClave } from "../claves";
+import { sugerirTipoProcedimiento } from "../planilla";
+import { tipificar } from "../tipificacion";
 import { institucionesSugeridas } from "../derivacion";
 import { checklistInicial, ESTADO_MOVIL, novedadesChecklist, type ChecklistMovil } from "../formatos-terreno";
 import { centroideUV, UNIDADES_VECINALES, unidadVecinalDe } from "../geo";
@@ -271,6 +273,7 @@ export function generarDemo(ahora = Date.now(), dias = 90, semilla = 2026): Dato
     ...(rina ? [{ id: "nota-demo-1", direccion: rina.direccion, ubicacion: rina.ubicacion, texto: "Perros sueltos en el antejardín (nota de ejemplo)", porNombre: "Central (ejemplo)", creadaEn: new Date(ahora - 12 * 86400000).toISOString() }] : []),
     { id: "nota-demo-2", direccion: "Foco de ejemplo · UV 02", ubicacion: centroideUV(2)!, texto: "Acceso por pasaje lateral; portón con candado (nota de ejemplo)", porNombre: "Central (ejemplo)", creadaEn: new Date(ahora - 30 * 86400000).toISOString() },
   ];
+  clasificarEjemplo(procedimientos, reportes, prng(semilla + 7));
   return { procedimientos, moviles, personal, historialTurnos, reportes, auditoria: [], turnosCentral: [], secuencia, secuenciaReportes: reportes.length, notasDomicilio };
 
   function historico(azar: Azar, n: number, t0: number, foco?: { uv: number; claves: number[]; radio: number }): Procedimiento {
@@ -359,7 +362,29 @@ function checklistDemo(azar: Azar, k: number, termino: boolean, previo?: Checkli
   }
   return c;
 }
-const OBS_PREVENTIVO = ["Sin novedad en el sector.", "Se recorre plaza y alrededores, sin novedad.", "Se conversa con vecinos; reportan luminaria apagada.", "Vehículo abandonado en pasaje, se informa.", "Grupo en esquina se retira al paso del móvil."];
+/** Observaciones ficticias de los reportes de terreno (más «sin novedad», como en la realidad). */
+const OBS_PREVENTIVO = [
+  "Sin novedad en el sector.",
+  "SIN NOVEDAD A LA HORA",
+  "SIN NOVEDAD A LA HORA",
+  "Se recorre plaza y alrededores, sin novedad.",
+  "Se conversa con vecinos; reportan luminaria apagada.",
+  "Vehículo abandonado en pasaje, se informa.",
+  "Grupo en esquina se retira al paso del móvil.",
+  "Grupo de jóvenes bebiendo alcohol en la plaza, se les solicita retirarse.",
+  "Vecina informa ruidos molestos por fiesta en domicilio.",
+  "Perros sueltos en el sector, se informa a zoonosis.",
+  "Rayados en muro de sede vecinal.",
+  "Microbasural en esquina, se informa a aseo.",
+  "Persona en situación de calle pernoctando en paradero, se ofrece albergue.",
+  "Comercio ambulante en la vereda, se orienta.",
+  "Choque menor entre dos vehículos, sin lesionados, se espera a Carabineros.",
+  "Adulto mayor desorientado, se acompaña a su domicilio.",
+  "Poste con cable colgando, se informa a la compañía.",
+  "Riña entre dos sujetos, se disuelve al llegar el móvil.",
+  "Vecinos denuncian robo de especies desde vehículo.",
+  "Consumo de marihuana en plaza, se retira el grupo.",
+];
 
 function generarTerreno(azar: Azar, procedimientos: Procedimiento[], ahora: number, dias: number): { reportes: Reporte[]; historialTurnos: RegistroTurno[] } {
   const reportes: Reporte[] = [];
@@ -451,4 +476,51 @@ function generarTerreno(azar: Azar, procedimientos: Procedimiento[], ahora: numb
   }
   reportes.sort((a, b) => (a.creadoEn < b.creadoEn ? 1 : -1));
   return { reportes, historialTurnos: historialTurnos.reverse() };
+}
+
+/** Tipo de procedimiento de la planilla según la tipificación de la observación (solo para los datos de ejemplo). */
+const TIPO_POR_TIPIFICACION: Record<string, string> = {
+  drogas_alcohol: "CONSUMO ALCOHOL VÍA PÚBLICA",
+  grupos: "DESORDEN PÚBLICOS",
+  ruidos: "RUIDOS MOLESTOS",
+  transito: "ACCIDENTE TRÁNSITO",
+  vehiculo_abandonado: "VEHÍCULO ABANDONADO",
+  calle: "PERSONA SITUACIÓN CALLE",
+  salud: "LESIONES",
+  animales: "MALTRATO ANIMAL",
+  comercio: "COMERCIO ILEGAL",
+  incivilidades: "MICROBASURAL",
+  infraestructura: "ALUMBRADO PÚBLICO FUERA DE SERVICIO",
+  rina: "RIÑA PÚBLICA",
+  robo: "ROBO DE OBJETOS DE O DESDE VEHÍCULO",
+  sospechoso: "ACTIVIDAD SOSPECHOSA",
+  sin_novedad: "SIN NOVEDAD",
+};
+
+/** Completa los campos de la planilla en los datos de ejemplo (con su propio azar, para no cambiar el resto). */
+function clasificarEjemplo(procedimientos: Procedimiento[], reportes: Reporte[], azar: Azar) {
+  const lugar = () => {
+    const x = azar();
+    return x < 0.6 ? "VÍA PÚBLICA" : x < 0.8 ? "DOMICILIO PARTICULAR" : x < 0.88 ? "LOCALES COMERCIALES" : x < 0.93 ? "CENTROS EDUCACIONALES" : x < 0.97 ? "FERIAS LIBRES" : "ESTACIÓN DE METRO";
+  };
+  for (const p of procedimientos) {
+    const terreno = azar() < 0.2;
+    const fin = p.estado === "finalizado";
+    const x = azar();
+    p.clasificacion = {
+      tipoIngreso: terreno ? "DEMANDA_ESPONTANEA" : "CENTRAL_DE_SEGURIDAD_PÚBLICA_1425",
+      tipoReporte: terreno ? "PATRULLAJE PREVENTIVO" : azar() < 0.15 ? "SOSAFE" : "REQUERIMIENTO ACOGIDOS POR LA CENTRAL 1425",
+      ...(sugerirTipoProcedimiento(obtenerClave(p.claveNumero)?.nombre) ? { tipoProcedimiento: sugerirTipoProcedimiento(obtenerClave(p.claveNumero)?.nombre) } : {}),
+      lugar: lugar(),
+      ...(fin ? (x < 0.75 ? { estado: "SOLUCIONADO" as const } : x < 0.9 ? { estado: "TRANSFERIDO" as const, transferidoA: azar() < 0.8 ? "CARABINEROS" : "DIMAO" } : { estado: "PENDIENTE" as const }) : {}),
+    };
+  }
+  for (const r of reportes) {
+    if (r.tipo === "procedimiento") continue;
+    const t = TIPO_POR_TIPIFICACION[tipificar(r.observaciones).principal];
+    r.clasificacion =
+      r.tipo === "punto_estatico"
+        ? { tipoIngreso: "SERVICIOS_ESPECIALES", tipoReporte: "PUNTO ESTÁTICO", tipoProcedimiento: t ?? "SIN NOVEDAD", lugar: "VÍA PÚBLICA", estado: "SOLUCIONADO" }
+        : { tipoIngreso: "ACCIÓN_PREVENTIVA", tipoReporte: azar() < 0.25 ? "PATRULLAJE FOCALIZADO" : "PATRULLAJE PREVENTIVO", tipoProcedimiento: t ?? "SIN NOVEDAD", lugar: lugar(), estado: t && t !== "SIN NOVEDAD" && azar() < 0.2 ? "PENDIENTE" : "SOLUCIONADO" };
+  }
 }

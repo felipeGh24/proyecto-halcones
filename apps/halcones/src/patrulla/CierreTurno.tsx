@@ -9,7 +9,22 @@ import { FormularioChecklist, TextoParaCompartir } from "./ChecklistMovil";
  * estado del móvil, equipamiento, accesorios y novedades), listo para copiar o compartir. Sin móvil: solo novedades.
  * El turno queda en el historial y la Central lo ve en la bitácora.
  */
-export function CierreTurno({ movil, personal, bloqueado, modo = "salir", onCerrar }: { movil?: Movil; personal?: TurnoPersonal; bloqueado: boolean; modo?: "salir" | "cambiar" | "central"; onCerrar: () => void }) {
+export function CierreTurno({
+  movil,
+  personal,
+  bloqueado,
+  modo = "salir",
+  onCerrar,
+  onIrAProcedimiento,
+}: {
+  movil?: Movil;
+  personal?: TurnoPersonal;
+  bloqueado: boolean;
+  modo?: "salir" | "cambiar" | "central";
+  onCerrar: () => void;
+  /** Con un procedimiento activo: lleva a Inicio para finalizarlo. */
+  onIrAProcedimiento?: () => void;
+}) {
   const usuario = useUsuario();
   const { salir } = useSesion();
   const navegar = useNavigate();
@@ -20,8 +35,12 @@ export function CierreTurno({ movil, personal, bloqueado, modo = "salir", onCerr
   const termino = useMemo(() => new Date(), []);
   const [observaciones, setObservaciones] = useState("");
   const [error, setError] = useState("");
+  const [kmInicialErroneo, setKmInicialErroneo] = useState(false);
   const kmInicial = movil?.turno?.kmInicial ?? null;
-  const kmValido = !movil || (/^\d+$/.test(km) && (kmInicial == null || Number(km) >= kmInicial));
+  const kmMenor = !!movil && /^\d+$/.test(km) && kmInicial != null && Number(km) < kmInicial;
+  const kmValido = !movil || (/^\d+$/.test(km) && (!kmMenor || kmInicialErroneo));
+  // Por qué no se puede cerrar todavía (se muestra junto al botón, no arriba del formulario).
+  const falta = bloqueado ? "Tienes un procedimiento activo: finalízalo en Inicio o pide a la Central que lo reasigne." : movil && !/^\d+$/.test(km) ? "Escribe el kilometraje final para cerrar." : kmMenor && !kmInicialErroneo ? "El kilometraje final es menor que el inicial." : "";
   const texto =
     movil?.turno &&
     textoChecklist({
@@ -44,7 +63,7 @@ export function CierreTurno({ movil, personal, bloqueado, modo = "salir", onCerr
     setError("");
     try {
       const cierre = movil
-        ? { kmFinal: Number(km), combustibleFinal: combustible, novedadesChecklist: novedadesChecklist(checklist), observaciones: observaciones || checklist.novedades, checklistTermino: checklist, textoChecklist: texto || undefined }
+        ? { kmFinal: Number(km), kmInicialErroneo: kmMenor && kmInicialErroneo, combustibleFinal: combustible, novedadesChecklist: novedadesChecklist(checklist), observaciones: observaciones || checklist.novedades, checklistTermino: checklist, textoChecklist: texto || undefined }
         : { observaciones };
       if (movil) obtenerCliente().cerrarTurno(movil.id, usuario, cierre);
       else if (personal) obtenerCliente().cerrarTurnoPersonal(personal.id, usuario, cierre);
@@ -63,7 +82,9 @@ export function CierreTurno({ movil, personal, bloqueado, modo = "salir", onCerr
       salir();
       navegar("/ingreso", { replace: true });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "No se pudo cerrar el turno");
+      const m = e instanceof Error ? e.message : "No se pudo cerrar el turno";
+      setError(m);
+      avisar(m);
     }
   }
 
@@ -82,7 +103,17 @@ export function CierreTurno({ movil, personal, bloqueado, modo = "salir", onCerr
       onCerrar={onCerrar}
       pie={
         <>
+          {(error || falta) && (
+            <p className={`cierre__motivo${error ? " cierre__motivo--error" : ""}`} role={error ? "alert" : "status"}>
+              {error || falta}
+            </p>
+          )}
           <Boton onClick={onCerrar}>Volver</Boton>
+          {bloqueado && onIrAProcedimiento && (
+            <Boton variante="secundario" icono="navegar" onClick={onIrAProcedimiento}>
+              Ir a mi procedimiento
+            </Boton>
+          )}
           <Boton variante="primario" disabled={bloqueado || !kmValido} onClick={cerrar}>
             {modo === "cambiar" ? "Cerrar bitácora y continuar" : modo === "central" ? "Cerrar turno y entrar como Central" : "Cerrar turno y salir"}
           </Boton>
@@ -90,15 +121,10 @@ export function CierreTurno({ movil, personal, bloqueado, modo = "salir", onCerr
       }
     >
       <div style={{ display: "grid", gap: 14 }}>
-        {error && (
-          <div className="ui-alerta ui-alerta--error" role="alert">
-            {error}
-          </div>
-        )}
         {movil && (
           <>
             <div className="dos-columnas">
-              <Campo etiqueta="Kilometraje final" htmlFor="kmf" error={km && !kmValido ? `No puede ser menor que el inicial (${kmInicial?.toLocaleString("es-CL")} km)` : undefined} ayuda={kmInicial != null ? `Inicial: ${kmInicial.toLocaleString("es-CL")}` : undefined}>
+              <Campo etiqueta="Kilometraje final" htmlFor="kmf" error={kmMenor && !kmInicialErroneo ? `No puede ser menor que el inicial (${kmInicial?.toLocaleString("es-CL")} km)` : undefined} ayuda={kmInicial != null ? `Inicial: ${kmInicial.toLocaleString("es-CL")}` : undefined}>
                 <input id="kmf" className="ui-entrada" inputMode="numeric" value={km} onChange={(e) => setKm(e.target.value.replace(/\D/g, ""))} />
               </Campo>
               <Campo etiqueta="Combustible término" htmlFor="combf" ayuda={movil.turno ? `Inicio: ${movil.turno.combustible}` : undefined}>
@@ -109,9 +135,15 @@ export function CierreTurno({ movil, personal, bloqueado, modo = "salir", onCerr
                 </select>
               </Campo>
             </div>
-            {kmInicial != null && kmValido && km && <p className="pequeno texto-2">Recorrido del turno: {(Number(km) - kmInicial).toLocaleString("es-CL")} km</p>}
-            <p className="pequeno texto-3">Viene con lo que marcaste al iniciar el turno: corrige solo lo que cambió.</p>
-            <FormularioChecklist valor={checklist} onCambio={setChecklist} />
+            {kmMenor && (
+              <label className="interruptor">
+                <input type="checkbox" checked={kmInicialErroneo} onChange={(e) => setKmInicialErroneo(e.target.checked)} />
+                <span>El kilometraje inicial ({kmInicial?.toLocaleString("es-CL")}) estaba mal escrito. Cerrar igual y avisar a la Central.</span>
+              </label>
+            )}
+            {kmInicial != null && !kmMenor && km && <p className="pequeno texto-2">Recorrido del turno: {(Number(km) - kmInicial).toLocaleString("es-CL")} km</p>}
+            <p className="pequeno texto-3">El checklist viene con lo que marcaste al iniciar. Abre solo la sección que cambió.</p>
+            <FormularioChecklist valor={checklist} onCambio={setChecklist} desplegable />
             {texto && <TextoParaCompartir titulo="Checklist de término para compartir" texto={texto} />}
           </>
         )}

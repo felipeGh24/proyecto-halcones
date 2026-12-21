@@ -12,6 +12,7 @@
     "@plataforma/datos": "*",
     "@plataforma/mapa": "*",
     "@plataforma/ui": "*",
+    "exceljs": "^4.4.0",
     "maplibre-gl": "^6.0.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",

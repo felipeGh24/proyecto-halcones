@@ -13,12 +13,24 @@ def test_analisis_y_mapa_con_ejemplo(pagina):
         ("/analisis/panel", "Cumplimiento de meta"),
         ("/analisis/patrones", "Qué está aprendiendo el sistema"),
         ("/analisis/terreno", "¿Patrullamos donde está el conflicto?"),
+        ("/analisis/reportes", "¿Qué observan los equipos?"),
         ("/analisis/informes", "Informes"),
         ("/georreferenciado/mapa", "Recintos y puntos del municipio"),
         ("/georreferenciado/historico", "Histórico"),
     ]:
         pagina.ir(ruta, 1800)
         assert esperado in pagina.texto(), f"{ruta}: falta «{esperado}»"
+    # Reportes: tipificación automática, filtro por categoría al tocar una etiqueta y descarga a Excel.
+    pagina.ir("/analisis/reportes", 1500)
+    assert "Novedades por barrio" in pagina.texto() and "Detalle de reportes" in pagina.texto()
+    chip = p.locator(".chip-tip").first
+    nombre = chip.inner_text().strip()
+    chip.click()
+    p.wait_for_timeout(300)
+    assert p.locator(".chip-tip", has_text=nombre).count() == p.locator(".tabla-reportes tbody tr").count()
+    with p.expect_download() as descarga:
+        p.click("text=Exportar a Excel")
+    assert descarga.value.suggested_filename.startswith("reportes-terreno-")
     assert "Brecha de cobertura" in (pagina.ir("/analisis/terreno", 1500) or pagina.texto())
     import re
     pagina.ir("/georreferenciado/mapa", 1500)

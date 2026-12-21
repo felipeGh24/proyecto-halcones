@@ -213,7 +213,14 @@ kbd { font-family: var(--fuente); font-size: 11px; border: 1px solid var(--borde
 .checklist__bloque { display: grid; gap: 8px; }
 .checklist__obs { display: grid; gap: 8px; padding: 8px 0 8px 12px; border-left: 3px solid var(--ambar); }
 .patrulla .ui-modal { width: 100%; }
-@media (max-width: 600px) { .patrulla .ui-velo { padding: 0; align-items: end; } .patrulla .ui-modal { border-radius: 14px 14px 0 0; max-height: 94vh; } }
+/* En el celular la ventana sube desde abajo. Se usa la altura VISIBLE (dvh): con 100vh la barra del navegador
+   tapaba el pie de la ventana y no se alcanzaba el botón «Cerrar turno y salir». */
+@media (max-width: 600px) {
+  .patrulla .ui-velo { padding: 0; align-items: end; height: 100vh; height: 100dvh; }
+  .patrulla .ui-modal { border-radius: 14px 14px 0 0; max-height: 94vh; max-height: 94dvh; }
+  .patrulla .ui-modal__pie { position: sticky; bottom: 0; padding-bottom: calc(14px + env(safe-area-inset-bottom)); flex-wrap: wrap; }
+  .patrulla .ui-modal__pie .ui-boton { flex: 1 1 auto; }
+}
 .patrulla__cabeza-acciones { display: flex; align-items: center; gap: 12px; }
 
 /* ---------- Turno de la Central ---------- */
@@ -882,3 +889,58 @@ kbd { display: inline-grid; place-items: center; min-width: 28px; height: 26px; 
 .turno-central__foto { width: 168px; aspect-ratio: 16 / 10; object-fit: cover; flex: none; border-radius: 14px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
 @media (max-width: 700px) { .turno-central__foto { display: none; } }
 .patrulla__foto { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 12px; display: block; }
+
+/* Actividades propias del turno (colación, servicio especial, combustible/taller, trámite) */
+.estado-unidad__acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.estado-unidad--actividad { border-color: #F79009; background: color-mix(in srgb, #F79009 8%, var(--fondo)); }
+.estado-unidad--actividad .estado-unidad__punto { background: #F79009; box-shadow: 0 0 0 5px rgb(247 144 9 / .18); }
+.flota__estado--actividad { background: #F79009; }
+.flota__etiqueta--actividad { color: #B54708; font-weight: 600; }
+:root:is([data-tema="noche"], [data-tema="oscuro"]) .flota__etiqueta--actividad { color: #FDB022; }
+.actividades { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.actividad { display: grid; gap: 4px; justify-items: start; text-align: left; padding: 14px; min-height: 96px; border-radius: 14px; border: 1.5px solid var(--borde); background: var(--superficie, #fff); color: var(--texto); font: inherit; cursor: pointer; }
+.actividad strong { font-size: 15px; }
+.actividad span { font-size: 12.5px; color: var(--texto-2); }
+.actividad:hover, .actividad:focus-visible { border-color: #F79009; }
+.actividad--elegida { border-color: #F79009; background: color-mix(in srgb, #F79009 10%, var(--superficie, #fff)); box-shadow: 0 0 0 3px rgb(247 144 9 / .2); }
+@media (max-width: 420px) { .actividades { grid-template-columns: 1fr; } .actividad { min-height: 0; } }
+
+/* Planilla de transcripción */
+.campos-planilla { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+.campos-planilla--compacto { grid-template-columns: minmax(0, 1fr); }
+.campos-planilla__ancho { grid-column: 1 / -1; }
+.campos-planilla .ui-campo { display: grid; gap: 4px; }
+.campos-planilla__vecino { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 8px; border: 1px dashed var(--borde); border-radius: 10px; padding: 10px 12px 12px; margin: 0; }
+.campos-planilla__vecino legend { font-size: 13px; font-weight: 600; padding: 0 4px; }
+.campos-planilla--compacto .campos-planilla__vecino { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 640px) { .campos-planilla { grid-template-columns: minmax(0, 1fr); } .campos-planilla__vecino { grid-template-columns: minmax(0, 1fr); } }
+.planilla-desplegable { border: 1px solid var(--borde); border-radius: 12px; padding: 10px 14px; }
+.planilla-desplegable summary { cursor: pointer; font-weight: 600; font-size: 14px; min-height: 28px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.planilla-desplegable[open] summary { margin-bottom: 10px; }
+.planilla-resumen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; margin: 0 0 10px; }
+.planilla-resumen dt { font-size: 11.5px; color: var(--texto-3); text-transform: uppercase; letter-spacing: .03em; }
+.planilla-resumen dd { margin: 0; font-size: 13.5px; }
+
+/* Checklist desplegable (cierre de turno) y motivo junto al botón */
+.checklist--desplegable { display: block; padding: 0; }
+.checklist--desplegable > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; padding: 12px 14px; min-height: 52px; }
+.checklist--desplegable > summary::-webkit-details-marker { display: none; }
+.checklist--desplegable > summary::after { content: "▾"; grid-column: 2; grid-row: 1 / span 2; font-size: 18px; color: var(--texto-3); transition: transform .15s; }
+.checklist--desplegable[open] > summary::after { transform: rotate(180deg); }
+.checklist__titulo { font-weight: 600; }
+.checklist__resumen { grid-column: 1; font-size: 13px; color: #067647; }
+.checklist__resumen--alerta { color: #B54708; }
+:root:is([data-tema="noche"], [data-tema="oscuro"]) .checklist__resumen { color: #47CD89; }
+:root:is([data-tema="noche"], [data-tema="oscuro"]) .checklist__resumen--alerta { color: #FDB022; }
+.checklist__cuerpo { display: grid; gap: 8px; padding: 0 12px 12px; }
+.ui-modal__pie:has(.cierre__motivo) { flex-wrap: wrap; }
+.cierre__motivo { flex: 1 0 100%; margin: 0 0 4px; font-size: 13.5px; color: var(--texto-2); }
+.cierre__motivo--error { color: #B42318; font-weight: 600; }
+:root:is([data-tema="noche"], [data-tema="oscuro"]) .cierre__motivo--error { color: #F97066; }
+.alerta--apoyo .alerta__banda { background: #7a0916; }
+.alerta--apoyo .alerta__cuerpo h1 { display: flex; gap: 10px; align-items: center; }
+@keyframes alerta-parpadeo-apoyo { 50% { background: #c01048; } }
+.alerta--apoyo .alerta__banda { animation-name: alerta-parpadeo-apoyo; }
+.instalar__botones { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.alerta--apoyo .alerta__pie .ui-boton--peligro { background: #b91c1c; border-color: #b91c1c; color: #fff; font-weight: 700; }
+.alerta--apoyo .alerta__pie .ui-boton--peligro:hover { background: #991b1b; }

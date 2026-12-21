@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { hace, obtenerCliente, unidadesEnTurno, useDatos } from "@plataforma/datos";
+import { hace, obtenerCliente, textoActividad, unidadesEnTurno, useDatos } from "@plataforma/datos";
 import { Boton, Campo, Icono, Modal, avisar, useUsuario } from "@plataforma/ui";
 import { sonarAlerta } from "../patrulla/AvisoDespacho";
 
@@ -124,4 +124,39 @@ export function AvisoAFlota({ onCerrar }: { onCerrar: () => void }) {
       </div>
     </Modal>
   );
+}
+
+/**
+ * Cuando un patrullero cambia su estado (colación, servicio especial, combustible/taller, trámite o vuelve a disponible),
+ * la Central recibe un aviso en pantalla. Los cambios que hace la propia Central no se avisan.
+ */
+export function CambiosDeActividad() {
+  const { moviles, personal } = useDatos();
+  const previo = useRef<Map<string, string> | null>(null);
+  useEffect(() => {
+    const ahora = new Map<string, string>();
+    const nombres = new Map<string, string>();
+    const quien = new Map<string, boolean>();
+    for (const m of moviles) {
+      if (!m.turno) continue;
+      ahora.set(m.id, m.actividad ? `${m.actividad.tipo}|${m.actividad.detalle ?? ""}|${m.actividad.desde}` : "");
+      nombres.set(m.id, m.nombre);
+      quien.set(m.id, !!m.actividad?.porCentral);
+    }
+    for (const t of personal) {
+      ahora.set(t.id, t.actividad ? `${t.actividad.tipo}|${t.actividad.detalle ?? ""}|${t.actividad.desde}` : "");
+      nombres.set(t.id, t.modalidad === "punto_fijo" ? `Punto fijo · ${t.lugar}` : `A pie · ${t.lugar}`);
+      quien.set(t.id, !!t.actividad?.porCentral);
+    }
+    const antes = previo.current;
+    previo.current = ahora;
+    if (!antes) return;
+    for (const [id, v] of ahora) {
+      const a = antes.get(id);
+      if (a === undefined || a === v || quien.get(id)) continue;
+      const act = [...moviles, ...personal].find((x) => x.id === id)?.actividad;
+      avisar(act ? `${nombres.get(id)} informa: ${textoActividad(act)}` : a ? `${nombres.get(id)} vuelve a estar disponible` : "");
+    }
+  }, [moviles, personal]);
+  return null;
 }
