@@ -213,7 +213,14 @@ kbd { font-family: var(--fuente); font-size: 11px; border: 1px solid var(--borde
 .checklist__bloque { display: grid; gap: 8px; }
 .checklist__obs { display: grid; gap: 8px; padding: 8px 0 8px 12px; border-left: 3px solid var(--ambar); }
 .patrulla .ui-modal { width: 100%; }
-@media (max-width: 600px) { .patrulla .ui-velo { padding: 0; align-items: end; } .patrulla .ui-modal { border-radius: 14px 14px 0 0; max-height: 94vh; } }
+/* En el celular la ventana sube desde abajo. Se usa la altura VISIBLE (dvh): con 100vh la barra del navegador
+   tapaba el pie de la ventana y no se alcanzaba el botón «Cerrar turno y salir». */
+@media (max-width: 600px) {
+  .patrulla .ui-velo { padding: 0; align-items: end; height: 100vh; height: 100dvh; }
+  .patrulla .ui-modal { border-radius: 14px 14px 0 0; max-height: 94vh; max-height: 94dvh; }
+  .patrulla .ui-modal__pie { position: sticky; bottom: 0; padding-bottom: calc(14px + env(safe-area-inset-bottom)); flex-wrap: wrap; }
+  .patrulla .ui-modal__pie .ui-boton { flex: 1 1 auto; }
+}
 .patrulla__cabeza-acciones { display: flex; align-items: center; gap: 12px; }
 
 /* ---------- Turno de la Central ---------- */

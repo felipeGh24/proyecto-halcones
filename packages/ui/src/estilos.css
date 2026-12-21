@@ -156,7 +156,7 @@ select.ui-entrada { padding-right: 32px; appearance: none; background-image: url
 
 /* ---------- Modal ---------- */
 .ui-velo { position: fixed; inset: 0; background: rgba(14, 26, 43, 0.35); display: grid; place-items: center; z-index: 100; padding: 24px; }
-.ui-modal { background: var(--fondo); border-radius: 14px; box-shadow: var(--sombra-flotante); width: min(680px, 100%); max-height: calc(100vh - 48px); display: flex; flex-direction: column; }
+.ui-modal { background: var(--fondo); border-radius: 14px; box-shadow: var(--sombra-flotante); width: min(680px, 100%); max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px); display: flex; flex-direction: column; }
 .ui-modal--ancho { width: min(1040px, 100%); }
 .ui-modal__cabeza { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 20px 24px 12px; border-bottom: 1px solid var(--borde); }
 .ui-modal__cuerpo { padding: 20px 24px; overflow: auto; }
