@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { hace, obtenerCliente, textoActividad, unidadesEnTurno, useDatos } from "@plataforma/datos";
 import { Boton, Campo, Icono, Modal, avisar, useUsuario } from "@plataforma/ui";
-import { sonarAlerta } from "../patrulla/AvisoDespacho";
+import { sonarTutGrave } from "../comun/sirena";
 
 /**
  * Solicitudes de apoyo de los patrulleros: banda arriba de cualquier pantalla de la Central, con tono cada 5 segundos
@@ -18,9 +18,9 @@ export function ApoyoEnCentral() {
 
   useEffect(() => {
     if (!pendientes.length) return;
-    sonarAlerta();
+    sonarTutGrave(3);
     const t = window.setInterval(() => {
-      sonarAlerta();
+      sonarTutGrave(3);
       refrescar((n) => n + 1);
     }, 5000);
     return () => window.clearInterval(t);
@@ -49,7 +49,7 @@ export function ApoyoEnCentral() {
             <div className="apoyo-central__texto">
               <strong>{p.apoyoDe!.unidad} pide apoyo</strong>
               <span>
-                {p.apoyoDe!.patrullero} · {hace(p.creadoEn)} · {libres.length ? `más cercana: ${libres[0].nombre} a ${textoDistancia(libres[0].metros)}` : "no hay unidades libres"}
+                {p.direccion} · {p.apoyoDe!.patrullero} · {hace(p.creadoEn)} · {libres.length ? `más cercana: ${libres[0].nombre} a ${textoDistancia(libres[0].metros)}` : "no hay unidades libres"}
               </span>
             </div>
             <div className="apoyo-central__acciones">

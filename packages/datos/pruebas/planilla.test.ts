@@ -127,7 +127,8 @@ describe("apoyo: suena en toda la flota y cualquiera puede sumarse", () => {
     c.iniciarTurno("MOVIL-03", { patrullero: "Patrullero Uno", acompanante: "", kmInicial: 1000, combustible: "3/4", observaciones: [] }, patrullero, punto);
     c.iniciarTurno("MOVIL-04", { patrullero: "Patrullero Dos", acompanante: "", kmInicial: 2000, combustible: "3/4", observaciones: [] }, otro, punto);
     c.fijarActividad("MOVIL-04", { tipo: "colacion" }, otro);
-    const p = c.pedirApoyo("MOVIL-03", patrullero, punto);
+    const p = c.pedirApoyo("MOVIL-03", patrullero, { lat: -33.391024, lng: -70.674514 });
+    expect(p.direccion).toBe("Avenida Independencia 4009"); // calle y número desde el GPS, no «Ubicación de…»
     c.sumarseApoyo(p.id, "MOVIL-04", otro);
     const x = c.instantanea().procedimientos.find((q) => q.id === p.id)!;
     expect(x.estado).toBe("en_desplazamiento");

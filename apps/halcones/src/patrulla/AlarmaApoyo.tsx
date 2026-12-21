@@ -3,10 +3,10 @@ import { distanciaMetros, esActivo, hace, obtenerCliente, useDatos, type Procedi
 import { Mapa } from "@plataforma/mapa";
 import { avisar, Boton, Icono, useUsuario } from "@plataforma/ui";
 import { cerrarAlertaSistema, mostrarAlertaSistema } from "../appInstalable";
-import { sonarSirena, vibrarEmergencia } from "../comun/sirena";
+import { sonarTutGrave, vibrarApoyo } from "../comun/sirena";
 
 const VIGENCIA_MS = 20 * 60_000; // una solicitud de apoyo suena en la flota durante 20 minutos
-const REPETIR_MS = 4500;
+const REPETIR_MS = 3500; // 3 s de pitidos graves y medio segundo de pausa
 const MAXIMO_MS = 120_000;
 const CLAVE = (usuarioId: string) => `halcones.apoyo-visto.${usuarioId}`;
 
@@ -57,7 +57,7 @@ export function AlarmaApoyo({ unidadId, desde }: { unidadId: string; desde: Punt
     if (!p) return;
     inicio.current = Date.now();
     setSilenciado(false);
-    const alerta = { procedimientoId: p.id, titulo: `🚨 ${p.apoyoDe!.unidad} pide apoyo`, cuerpo: `${p.apoyoDe!.patrullero}${distancia != null ? ` · a ${textoDistancia(distancia)}` : ""}`, lat: p.ubicacion.lat, lng: p.ubicacion.lng };
+    const alerta = { procedimientoId: p.id, titulo: `🚨 ${p.apoyoDe!.unidad} pide apoyo`, cuerpo: `${p.direccion}${distancia != null ? ` · a ${textoDistancia(distancia)}` : ""} · ${p.apoyoDe!.patrullero}`, lat: p.ubicacion.lat, lng: p.ubicacion.lng };
     if (document.visibilityState !== "visible") void mostrarAlertaSistema(alerta);
     const alSalir = () => document.visibilityState === "hidden" && void mostrarAlertaSistema(alerta);
     document.addEventListener("visibilitychange", alSalir);
@@ -68,8 +68,8 @@ export function AlarmaApoyo({ unidadId, desde }: { unidadId: string; desde: Punt
   useEffect(() => {
     if (!p || silenciado) return;
     const sonar = () => {
-      sonarSirena(4);
-      vibrarEmergencia();
+      sonarTutGrave(3);
+      vibrarApoyo();
     };
     sonar();
     const t = window.setInterval(() => {
@@ -101,10 +101,14 @@ export function AlarmaApoyo({ unidadId, desde }: { unidadId: string; desde: Punt
         <h1 id="apoyo-titulo">
           <Icono nombre="personas" tamano={30} /> {p.apoyoDe!.unidad} pide apoyo
         </h1>
-        <p className="alerta__desc">{p.apoyoDe!.patrullero}</p>
-        <p id="apoyo-dir" className="alerta__dir">
+        <p id="apoyo-dir" className="alerta__dir alerta__dir--grande">
           <Icono nombre="pin" /> {p.direccion}
           {distancia != null && <span className="alerta__distancia">a {textoDistancia(distancia)}</span>}
+        </p>
+        <p className="alerta__desc">
+          {p.apoyoDe!.patrullero}
+          {p.unidadVecinal != null ? ` · UV ${String(p.unidadVecinal).padStart(2, "0")}` : ""}
+          {p.barrio ? ` · ${p.barrio.replace(/^Barrio /, "")}` : ""}
         </p>
         <div className="alerta__mapa">
           <Mapa procedimientos={[p]} enfocar={p.ubicacion} marcador={p.ubicacion} compacto marcas={desde ? [{ id: "yo", punto: desde, tipo: "personal", texto: "Yo", titulo: "Tu ubicación" }] : []} />
