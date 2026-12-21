@@ -7,9 +7,9 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
  * Sin ellas, sigue en modo demostración (todo en el navegador).
  * La clave es la pública (publishable/anon): los permisos los aplica la base con RLS.
  */
-const env = ((import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {});
-const URL_SERVIDOR = (env.VITE_SUPABASE_URL ?? "").trim();
-const CLAVE_PUBLICA = (env.VITE_SUPABASE_ANON_KEY ?? "").trim();
+// Se escribe «import.meta.env.VITE_…» completo: Vite reemplaza ese texto exacto al compilar.
+const URL_SERVIDOR = ((import.meta.env?.VITE_SUPABASE_URL as string | undefined) ?? "").trim();
+const CLAVE_PUBLICA = ((import.meta.env?.VITE_SUPABASE_ANON_KEY as string | undefined) ?? "").trim();
 
 export const supabase: SupabaseClient | null =
   URL_SERVIDOR && CLAVE_PUBLICA && typeof window !== "undefined"
