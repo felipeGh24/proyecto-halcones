@@ -944,3 +944,4 @@ kbd { display: inline-grid; place-items: center; min-width: 28px; height: 26px; 
 .instalar__botones { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .alerta--apoyo .alerta__pie .ui-boton--peligro { background: #b91c1c; border-color: #b91c1c; color: #fff; font-weight: 700; }
 .alerta--apoyo .alerta__pie .ui-boton--peligro:hover { background: #991b1b; }
+.alerta__dir--grande { font-size: 22px; line-height: 1.25; }

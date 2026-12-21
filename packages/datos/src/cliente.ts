@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { obtenerClave } from "./claves";
 import { datosVacios, generarDemo, folio, type DatosDemo } from "./demo/semilla";
 import { esActivo, SIGUIENTE } from "./estados";
-import { distanciaMetros, unidadVecinalDe } from "./geo";
+import { direccionLocal, distanciaMetros, unidadVecinalDe } from "./geo";
 import { accesoTotalActivo } from "./auth";
 import { ESTADOS, textoActividad } from "./estados";
 import { resumirTurnoCentral } from "./turno-central";
@@ -530,7 +530,8 @@ class ClienteDemo implements ClienteDatos {
     const patrullero = movil?.turno?.patrullero ?? t?.patrullero ?? por.nombre;
     this.anotar(por, "apoyo", `Solicitud de apoyo desde ${unidad}`);
     const p = this.crearProcedimiento(
-      { claveNumero: 57, descripcion: `Solicitud de apoyo desde ${unidad} (${patrullero}).`, direccion: `Ubicación de ${unidad} (pide apoyo)`, ubicacion },
+      // La dirección se calcula del punto GPS (calle y número, o la esquina más cercana) para que todos sepan a dónde ir.
+      { claveNumero: 57, descripcion: `Solicitud de apoyo desde ${unidad} (${patrullero}).`, direccion: direccionLocal(ubicacion) ?? `Ubicación de ${unidad} (ver mapa)`, ubicacion },
       por,
     );
     this.actualizarProc(p.id, (x) => ({ ...x, apoyoDe: { unidadId, unidad, patrullero } }));
