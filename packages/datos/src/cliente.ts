@@ -92,6 +92,8 @@ export interface ClienteDatos {
   ): void;
   /** Un patrullero pide apoyo: se crea un procedimiento en su ubicación para que la Central envíe las unidades más cercanas. */
   pedirApoyo(unidadId: string, por: Usuario, ubicacion: Punto): Procedimiento;
+  /** Otro patrullero que recibió la alarma de apoyo se suma por su cuenta: queda enviado «en camino» y la Central lo ve. */
+  sumarseApoyo(procedimientoId: string, unidadId: string, por: Usuario): void;
   /** El patrullero se encuentra un procedimiento en la calle: lo crea, queda a cargo y en el lugar; la Central lo ve al instante. */
   iniciarEnTerreno(d: NuevoProcedimiento, unidadId: string, por: Usuario): Procedimiento;
   /** Corrige clave, dirección, descripción o punto. Queda registrado qué cambió y quién lo cambió. */
@@ -498,6 +500,29 @@ class ClienteDemo implements ClienteDatos {
     return this.datos.procedimientos.find((x) => x.id === p.id)!;
   }
 
+  sumarseApoyo(procedimientoId: string, unidadId: string, por: Usuario) {
+    const p = this.datos.procedimientos.find((x) => x.id === procedimientoId);
+    if (!p || !p.apoyoDe || !esActivo(p.estado)) throw new Error("La solicitud de apoyo ya no está activa");
+    if (p.apoyoDe.unidadId === unidadId) throw new Error("Es tu propia solicitud de apoyo");
+    const m = this.datos.moviles.find((x) => x.id === unidadId);
+    const t = (this.datos.personal ?? []).find((x) => x.id === unidadId);
+    if (por.rol === "patrullero" && (m ? m.turno?.usuarioId : t?.usuarioId) !== por.id) throw new Error("Solo puedes sumar tu propia unidad");
+    if (this.unidadesDe(p).some((u) => u.id === unidadId && u.estado !== "liberado")) return;
+    // Si estaba en colación u otra actividad, la deja para ir al apoyo.
+    if (m?.actividad) this.actualizarMovil(m.id, { actividad: null });
+    if (t?.actividad) this.datos.personal = this.datos.personal.map((x) => (x.id === unidadId ? { ...x, actividad: null } : x));
+    const u = this.unidad(unidadId);
+    if (!u?.libre) throw new Error(`${u?.nombre ?? "Tu unidad"} está en otro procedimiento: avisa a la Central`);
+    this.agregarUnidades(procedimientoId, [unidadId], por);
+    this.confirmarAviso(procedimientoId, unidadId, por);
+    // Si nadie estaba a cargo, el primero en sumarse queda a cargo y el procedimiento pasa a «en desplazamiento».
+    const ahora = this.datos.procedimientos.find((x) => x.id === procedimientoId)!;
+    if (this.unidadesDe(ahora).find((x) => x.id === unidadId)?.aCargo) this.cambiarEstado(procedimientoId, "en_desplazamiento", por);
+    else this.actualizarUnidad(procedimientoId, unidadId, "en_camino", por);
+    this.anotar(por, "apoyo", `${u.nombre} se suma al apoyo de ${p.apoyoDe.unidad}`, p);
+    this.confirmar();
+  }
+
   pedirApoyo(unidadId: string, por: Usuario, ubicacion: Punto): Procedimiento {
     const movil = this.datos.moviles.find((m) => m.id === unidadId);
     const t = (this.datos.personal ?? []).find((x) => x.id === unidadId);
@@ -742,7 +767,7 @@ class ClienteDemo implements ClienteDatos {
     if (!m?.turno) return;
     if (m.turno.usuarioId !== por.id && !accesoTotalActivo() && !["administrador", "supervisor"].includes(por.rol)) throw new Error("Sin permiso para cerrar este turno");
     if (m.procedimientoId) throw new Error("El móvil tiene un procedimiento activo");
-    if (cierre.kmFinal != null && m.turno.kmInicial != null && cierre.kmFinal < m.turno.kmInicial) {
+    if (cierre.kmFinal != null && m.turno.kmInicial != null && cierre.kmFinal < m.turno.kmInicial && !cierre.kmInicialErroneo) {
       throw new Error(`El kilometraje final no puede ser menor que el inicial (${m.turno.kmInicial}).`);
     }
     this.registrar({
@@ -765,7 +790,7 @@ class ClienteDemo implements ClienteDatos {
     });
     this.actualizarMovil(movilId, { estado: "sin_turno", turno: null, procedimientoId: null, actividad: null, fuentePosicion: "estimada", precision: undefined });
     this.olvidarRecorrido(movilId);
-    this.anotar(por, "turno_movil", `Cierra turno de ${m.nombre}${cierre.kmFinal != null ? ` · km ${cierre.kmFinal}` : ""}${cierre.novedadesChecklist?.length ? ` · novedades: ${cierre.novedadesChecklist.join(", ")}` : ""}`);
+    this.anotar(por, "turno_movil", `Cierra turno de ${m.nombre}${cierre.kmFinal != null ? ` · km ${cierre.kmFinal}` : ""}${cierre.kmInicialErroneo ? ` · avisa que el km inicial (${m.turno.kmInicial}) estaba mal` : ""}${cierre.novedadesChecklist?.length ? ` · novedades: ${cierre.novedadesChecklist.join(", ")}` : ""}`);
     this.confirmar();
   }
 

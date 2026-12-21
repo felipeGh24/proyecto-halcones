@@ -913,3 +913,27 @@ kbd { display: inline-grid; place-items: center; min-width: 28px; height: 26px; 
 .planilla-resumen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; margin: 0 0 10px; }
 .planilla-resumen dt { font-size: 11.5px; color: var(--texto-3); text-transform: uppercase; letter-spacing: .03em; }
 .planilla-resumen dd { margin: 0; font-size: 13.5px; }
+
+/* Checklist desplegable (cierre de turno) y motivo junto al botón */
+.checklist--desplegable { display: block; padding: 0; }
+.checklist--desplegable > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; padding: 12px 14px; min-height: 52px; }
+.checklist--desplegable > summary::-webkit-details-marker { display: none; }
+.checklist--desplegable > summary::after { content: "▾"; grid-column: 2; grid-row: 1 / span 2; font-size: 18px; color: var(--texto-3); transition: transform .15s; }
+.checklist--desplegable[open] > summary::after { transform: rotate(180deg); }
+.checklist__titulo { font-weight: 600; }
+.checklist__resumen { grid-column: 1; font-size: 13px; color: #067647; }
+.checklist__resumen--alerta { color: #B54708; }
+:root:is([data-tema="noche"], [data-tema="oscuro"]) .checklist__resumen { color: #47CD89; }
+:root:is([data-tema="noche"], [data-tema="oscuro"]) .checklist__resumen--alerta { color: #FDB022; }
+.checklist__cuerpo { display: grid; gap: 8px; padding: 0 12px 12px; }
+.ui-modal__pie:has(.cierre__motivo) { flex-wrap: wrap; }
+.cierre__motivo { flex: 1 0 100%; margin: 0 0 4px; font-size: 13.5px; color: var(--texto-2); }
+.cierre__motivo--error { color: #B42318; font-weight: 600; }
+:root:is([data-tema="noche"], [data-tema="oscuro"]) .cierre__motivo--error { color: #F97066; }
+.alerta--apoyo .alerta__banda { background: #7a0916; }
+.alerta--apoyo .alerta__cuerpo h1 { display: flex; gap: 10px; align-items: center; }
+@keyframes alerta-parpadeo-apoyo { 50% { background: #c01048; } }
+.alerta--apoyo .alerta__banda { animation-name: alerta-parpadeo-apoyo; }
+.instalar__botones { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.alerta--apoyo .alerta__pie .ui-boton--peligro { background: #b91c1c; border-color: #b91c1c; color: #fff; font-weight: 700; }
+.alerta--apoyo .alerta__pie .ui-boton--peligro:hover { background: #991b1b; }

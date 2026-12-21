@@ -5,6 +5,7 @@ import { obtenerCliente } from "@plataforma/datos";
 import { useUsuario } from "@plataforma/ui";
 import { mostrarAlertaSistema, pushConfigurado, suscribirPush, useApp } from "../appInstalable";
 import { sonarAlerta } from "./AvisoDespacho";
+import { sonarSirena, vibrarEmergencia } from "../comun/sirena";
 
 /**
  * Tarjeta para dejar el celular listo: instalar Halcones como app, activar las alertas de despacho y probarlas.
@@ -106,12 +107,24 @@ export function InstalarApp({ compacta = false }: { compacta?: boolean }) {
                 ? "En 5 segundos llega la alerta de prueba: bloquea la pantalla o sal de la app para ver cómo suena."
                 : prueba === "lista"
                   ? "¿Te llegó con sonido y vibración? Si no, revisa el volumen y que el celular no esté en «No molestar»."
-                  : "Manda una alerta de prueba a este celular."}
+                  : "Escucha cómo suena la sirena de despachos y apoyo, o manda una alerta de prueba para ver cómo llega con el celular bloqueado."}
             </p>
           </div>
-          <Boton onClick={probar} disabled={prueba === "esperando"}>
-            Probar alerta
-          </Boton>
+          <div className="instalar__botones">
+            <Boton
+              variante="primario"
+              icono="sirena"
+              onClick={() => {
+                sonarSirena(4);
+                vibrarEmergencia();
+              }}
+            >
+              Escuchar sirena
+            </Boton>
+            <Boton onClick={probar} disabled={prueba === "esperando"}>
+              {prueba === "esperando" ? "Llega en 5 s…" : "Probar con pantalla bloqueada"}
+            </Boton>
+          </div>
         </div>
       )}
     </section>

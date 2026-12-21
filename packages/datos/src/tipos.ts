@@ -359,6 +359,8 @@ export interface RegistroTurno {
 
 export interface CierreTurno {
   kmFinal?: number | null;
+  /** El patrullero indica que el km inicial estaba mal escrito: se acepta un km final menor y queda anotado. */
+  kmInicialErroneo?: boolean;
   combustibleFinal?: string | null;
   novedadesChecklist?: string[];
   observaciones?: string;

@@ -3,29 +3,11 @@ import { distanciaMetros, obtenerClave, obtenerCliente, unidadesActivas, type Pr
 import { Mapa } from "@plataforma/mapa";
 import { Boton, Icono, Semaforo, useUsuario } from "@plataforma/ui";
 import { cerrarAlertaSistema, mostrarAlertaSistema, pedirPermisoAlertas } from "../appInstalable";
+import { sonarSirena } from "../comun/sirena";
 
-/** Tono de alerta tipo sirena (dos tonos alternados, sin archivos de audio). */
+/** Sirena de alerta (despachos, apoyo, pruebas). */
 export function sonarAlerta() {
-  try {
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const ctx = new Ctx();
-    for (let i = 0; i < 6; i++) {
-      const t = i * 0.24;
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.type = "square";
-      o.frequency.value = i % 2 ? 740 : 988;
-      g.gain.setValueAtTime(0.0001, ctx.currentTime + t);
-      g.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + t + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + 0.22);
-      o.connect(g).connect(ctx.destination);
-      o.start(ctx.currentTime + t);
-      o.stop(ctx.currentTime + t + 0.23);
-    }
-    window.setTimeout(() => void ctx.close().catch(() => undefined), 2000);
-  } catch {
-    /* sin audio */
-  }
+  sonarSirena(3.5);
 }
 
 /** Pide permiso de notificaciones (al iniciar turno): así el aviso llega aunque la app esté en segundo plano. */

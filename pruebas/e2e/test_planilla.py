@@ -102,3 +102,64 @@ def test_planilla_exportar_e_importar(pagina, tmp_path):
     p.wait_for_selector(".ui-modal", timeout=20000)
     assert "ya estaba importada" in p.text_content(".ui-modal")
     pagina.sin_errores()
+
+
+def test_apoyo_suena_en_otro_celular_y_cierre_de_turno(pagina):
+    p = pagina.page
+    p.set_viewport_size({"width": 390, "height": 844})
+    # Patrullero 1 (cuenta demo) en Móvil 03.
+    pagina.entrar("patrullero@demo.cl")
+    p.select_option("#movil", "MOVIL-03")
+    p.fill("#halcon", "12")
+    p.fill("#km", "842500")
+    p.click("text=Iniciar turno >> nth=-1")
+    p.wait_for_timeout(700)
+    # Otra unidad en turno (simulada en el mismo navegador): personal a pie de otro usuario.
+    p.evaluate("""() => {
+      const k = Object.keys(localStorage).find(k => k.startsWith('plataforma.datos'));
+      const d = JSON.parse(localStorage.getItem(k));
+      d.personal = [...(d.personal||[]), { id: 'pers-x', usuarioId: 'u-otro', patrullero: 'Patrullero Dos', acompanante: '', modalidad: 'a_pie', lugar: 'Plaza de ejemplo', ubicacion: { lat: -33.39, lng: -70.67 }, iniciadoEn: new Date().toISOString() }];
+      const p = { id: 'PROC-apoyo-x', folio: 'X-1', claveNumero: 57, descripcion: 'Solicitud de apoyo', direccion: 'Ubicación de A pie · Plaza (pide apoyo)', ubicacion: { lat: -33.385, lng: -70.672 }, unidadVecinal: null, barrio: null, estado: 'recibido', movilId: null, creadoEn: new Date().toISOString(), eventos: [{ estado: 'recibido', en: new Date().toISOString(), porNombre: 'Patrullero Dos' }], apoyoDe: { unidadId: 'pers-x', unidad: 'A pie · Plaza de ejemplo', patrullero: 'Patrullero Dos' } };
+      d.procedimientos = [p, ...d.procedimientos];
+      localStorage.setItem(k, JSON.stringify(d));
+    }""")
+    p.reload()
+    p.wait_for_timeout(1200)
+    assert "pide apoyo" in pagina.texto() and "Voy en apoyo" in pagina.texto(), "La alarma de apoyo debe sonar en los demás celulares"
+    p.click("text=Voy en apoyo")
+    p.wait_for_timeout(600)
+    assert "Voy en apoyo" not in pagina.texto()
+    # Con el apoyo en curso no se puede cerrar el turno: el motivo aparece junto al botón.
+    p.click(".patrulla__pestanas >> text=Mi turno")
+    p.click("text=Cerrar turno >> nth=0")
+    p.wait_for_timeout(300)
+    assert "procedimiento activo" in p.text_content(".ui-modal__pie")
+    p.locator(".ui-modal button", has_text="Volver").click()
+    pagina.sin_errores()
+
+
+def test_cierre_de_turno_desplegable(pagina):
+    p = pagina.page
+    p.set_viewport_size({"width": 390, "height": 844})
+    pagina.entrar("patrullero@demo.cl")
+    p.select_option("#movil", "MOVIL-03")
+    p.fill("#halcon", "12")
+    p.fill("#km", "842500")
+    p.click("text=Iniciar turno >> nth=-1")
+    p.wait_for_timeout(700)
+    # Cierre de turno: checklist en secciones cerradas, km menor al inicial con corrección.
+    p.click(".patrulla__pestanas >> text=Mi turno")
+    p.click("text=Cerrar turno >> nth=0")
+    p.wait_for_timeout(400)
+    assert p.locator(".checklist--desplegable[open]").count() == 0, "Las secciones deben venir cerradas"
+    assert "Escribe el kilometraje final" in p.text_content(".ui-modal__pie")
+    p.fill("#kmf", "84300")
+    assert "menor que el inicial" in p.text_content(".ui-modal")
+    p.check("text=estaba mal escrito")
+    p.locator(".checklist--desplegable summary", has_text="Equipamiento").click()
+    p.get_by_label("Quitar uno: Botiquín").click()
+    assert "Faltan" in p.text_content(".checklist--desplegable >> nth=1")
+    p.locator(".ui-modal button", has_text="Cerrar turno y salir").click()
+    p.wait_for_timeout(800)
+    assert "/ingreso" in p.url
+    pagina.sin_errores()

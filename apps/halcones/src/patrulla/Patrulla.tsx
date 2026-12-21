@@ -3,6 +3,7 @@ import { distanciaMetros, ESTADOS, SIGUIENTE, hace, hora, infoDeClave, obtenerCl
 import { AvisoDespacho } from "./AvisoDespacho";
 import { avisar, Boton, Icono, Insignia, Modal, Semaforo, useUsuario, type NombreIcono, LogoHalcones, BotonTema, fijarModoNoche } from "@plataforma/ui";
 import { ElegirActividad } from "../comun/Actividad";
+import { AlarmaApoyo } from "./AlarmaApoyo";
 import { ChatProcedimiento } from "../comun/ChatProcedimiento";
 import { PestanaLugares } from "./PestanaLugares";
 import { AvisoFlotaNuevo, BannerConexion, kmRecorridos, ReporteRapido, ResumenTurno, useAvisosFlota, useBateria, useModoNoche } from "./Herramientas";
@@ -339,6 +340,7 @@ export function Patrulla() {
         ))}
       </nav>
 
+      {!(envio && !envio.unidad.recibidoEn) && <AlarmaApoyo unidadId={turno.unidadId} desde={turno.movil?.posicion ?? turno.puesto?.ubicacion ?? null} />}
       {envio && !envio.unidad.recibidoEn && (
         <AvisoDespacho
           procedimiento={envio.procedimiento}
@@ -380,7 +382,7 @@ export function Patrulla() {
       {apoyo && (
         <Modal
           titulo="¿Pedir apoyo?"
-          subtitulo="La Central recibe una alerta con tu ubicación y envía las unidades más cercanas."
+          subtitulo="Suena la sirena en la Central y en el celular de todos los patrulleros en turno, con tu ubicación."
           onCerrar={() => setApoyo(false)}
           pie={
             <>
@@ -391,7 +393,7 @@ export function Patrulla() {
                   const pos = (await posicionActual()) ?? asignado?.ubicacion ?? turno.movil?.posicion ?? turno.puesto!.ubicacion;
                   obtenerCliente().pedirApoyo(turno.unidadId, usuario, pos);
                   setApoyo(false);
-                  avisar("Apoyo solicitado a la Central");
+                  avisar("Apoyo solicitado: suena la sirena en la Central y en los celulares de todos los patrulleros en turno.");
                 }}
               >
                 Pedir apoyo
@@ -399,11 +401,23 @@ export function Patrulla() {
             </>
           }
         >
-          <p className="texto-2">Úsalo cuando necesites más unidades en tu ubicación. La Central puede enviar las 2 o 3 más cercanas, o todas las disponibles, y a cada una le suena la alerta.</p>
+          <p className="texto-2">Úsalo cuando necesites más unidades en tu ubicación. Cada patrullero puede responder «Voy en apoyo» desde su alerta, y la Central también puede enviar las 2 o 3 más cercanas o todas las disponibles.</p>
         </Modal>
       )}
       {rapido && <ReporteRapido turno={turno} por={usuario} onCerrar={() => setRapido(false)} />}
-      {cerrando && <CierreTurno movil={turno.movil} personal={turno.puesto} bloqueado={!!asignado} modo={cerrando} onCerrar={() => setCerrando(null)} />}
+      {cerrando && (
+        <CierreTurno
+          movil={turno.movil}
+          personal={turno.puesto}
+          bloqueado={!!asignado}
+          modo={cerrando}
+          onCerrar={() => setCerrando(null)}
+          onIrAProcedimiento={() => {
+            setCerrando(null);
+            setPestana("inicio");
+          }}
+        />
+      )}
     </div>
   );
 }

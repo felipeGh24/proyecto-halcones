@@ -27,7 +27,7 @@ describe("listas de la planilla", () => {
 
 describe("clasificación de procedimientos", () => {
   const c = obtenerCliente();
-  c.reiniciar("vacio");
+  beforeAll(() => c.reiniciar("vacio"));
 
   it("sugiere el tipo de procedimiento por la clave y guarda lo que manda la Central", () => {
     const p = c.crearProcedimiento({ claveNumero: 27, descripcion: "", direccion: "Plaza", ubicacion: punto, clasificacion: { tipoIngreso: "DEMANDA_ESPONTANEA", lugar: "VÍA PÚBLICA", reportante: { nombre: "Vecino de ejemplo", run: "", telefono: "" } } }, operador);
@@ -46,8 +46,10 @@ describe("clasificación de procedimientos", () => {
 
 describe("estados propios del patrullero", () => {
   const c = obtenerCliente();
-  c.reiniciar("vacio");
-  c.iniciarTurno("MOVIL-03", { patrullero: "Patrullero Demo", acompanante: "", kmInicial: 1000, combustible: "3/4", observaciones: [] }, patrullero, punto);
+  beforeAll(() => {
+    c.reiniciar("vacio");
+    c.iniciarTurno("MOVIL-03", { patrullero: "Patrullero Demo", acompanante: "", kmInicial: 1000, combustible: "3/4", observaciones: [] }, patrullero, punto);
+  });
 
   it("en colación no se le propone ni se le puede despachar", () => {
     c.fijarActividad("MOVIL-03", { tipo: "colacion" }, patrullero);
@@ -112,5 +114,34 @@ describe("filas de la planilla, exportar e importar", () => {
     expect(v.slice(2, 5)).toEqual(["MAÑANA", "A-1", ""]);
     expect(v[11]).toBe("SUR");
     expect(valoresFila(fila, true)[4]).toBe("Vecino Ejemplo");
+  });
+});
+
+describe("apoyo: suena en toda la flota y cualquiera puede sumarse", () => {
+  const c = obtenerCliente();
+  c.reiniciar("vacio");
+  const otro = { ...patrullero, id: "u-otro", nombre: "Patrullero Dos" };
+
+  it("otro patrullero en colación se suma: deja la colación y queda en camino", () => {
+    c.reiniciar("vacio");
+    c.iniciarTurno("MOVIL-03", { patrullero: "Patrullero Uno", acompanante: "", kmInicial: 1000, combustible: "3/4", observaciones: [] }, patrullero, punto);
+    c.iniciarTurno("MOVIL-04", { patrullero: "Patrullero Dos", acompanante: "", kmInicial: 2000, combustible: "3/4", observaciones: [] }, otro, punto);
+    c.fijarActividad("MOVIL-04", { tipo: "colacion" }, otro);
+    const p = c.pedirApoyo("MOVIL-03", patrullero, punto);
+    c.sumarseApoyo(p.id, "MOVIL-04", otro);
+    const x = c.instantanea().procedimientos.find((q) => q.id === p.id)!;
+    expect(x.estado).toBe("en_desplazamiento");
+    expect(x.unidades?.find((u) => u.id === "MOVIL-04")?.aCargo).toBe(true);
+    expect(c.instantanea().moviles.find((m) => m.id === "MOVIL-04")!.actividad).toBeNull();
+    expect(() => c.sumarseApoyo(p.id, "MOVIL-03", patrullero)).toThrow("propia");
+  });
+
+  it("al cerrar el turno se puede corregir un km inicial mal escrito", () => {
+    c.reiniciar("vacio");
+    c.iniciarTurno("MOVIL-05", { patrullero: "Patrullero Uno", acompanante: "", kmInicial: 842500, combustible: "3/4", observaciones: [] }, patrullero, punto);
+    expect(() => c.cerrarTurno("MOVIL-05", patrullero, { kmFinal: 84300 })).toThrow("menor");
+    c.cerrarTurno("MOVIL-05", patrullero, { kmFinal: 84300, kmInicialErroneo: true });
+    expect(c.instantanea().moviles.find((m) => m.id === "MOVIL-05")!.turno).toBeNull();
+    expect(c.instantanea().auditoria[0].detalle).toContain("estaba mal");
   });
 });
