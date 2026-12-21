@@ -1,4 +1,5 @@
 import type { Rol, Sesion, Sistema, Usuario } from "./tipos";
+import { MODO_SERVIDOR, mensajeDeError, supabase } from "./servidor";
 
 /**
  * Autenticación.
@@ -126,6 +127,7 @@ export const USUARIOS_DEMO_VISIBLES: Usuario[] = USUARIOS_DEMO.filter((u) => u.i
 
 const CLAVE_SESION = "plataforma.sesion.v1";
 const INACTIVIDAD_MS = 30 * 60 * 1000;
+const INACTIVIDAD_PATRULLA_MS = 14 * 60 * 60 * 1000;
 const MAX_INTENTOS = 5;
 const BLOQUEO_MS = 5 * 60 * 1000;
 const CLAVE_INTENTOS = "plataforma.intentos.v1";
@@ -153,14 +155,113 @@ function escribir(clave: string, valor: unknown) {
 
 export type ResultadoIngreso =
   | { ok: true; sesion: Sesion }
-  | { ok: false; error: string; bloqueadoHasta?: number };
+  | { ok: false; error: string; bloqueadoHasta?: number; acceso?: EstadoAcceso };
+
+/* ---------------- Modo servidor (cuentas reales) ---------------- */
+
+/** Situación de la cuenta conectada: sin sesión, esperando aprobación, rechazada, desactivada o con acceso. */
+export type EstadoAcceso =
+  | { tipo: "sin_sesion" }
+  | { tipo: "pendiente"; correo: string; nombre: string; cargo: string }
+  | { tipo: "rechazada"; correo: string; motivo?: string }
+  | { tipo: "inactivo"; correo: string }
+  | { tipo: "activo"; sesion: Sesion };
+
+interface RespuestaAcceso {
+  usuario: { id: string; nombre: string; correo: string | null; rol: Rol; activo: boolean; movilId: string | null } | null;
+  solicitud: { estado: "pendiente" | "aprobada" | "rechazada"; nombre: string; cargo: string; motivo: string | null } | null;
+}
+
+/** Pregunta al servidor qué acceso tiene la cuenta conectada y, si está activa, guarda la sesión. */
+export async function consultarAcceso(): Promise<EstadoAcceso> {
+  if (!supabase) return { tipo: "sin_sesion" };
+  const { data: s } = await supabase.auth.getSession();
+  const cuenta = s.session?.user;
+  if (!cuenta) return { tipo: "sin_sesion" };
+  const correo = cuenta.email ?? "";
+  const { data, error } = await supabase.rpc("mi_acceso");
+  if (error) throw new Error(mensajeDeError(error));
+  const r = data as RespuestaAcceso;
+  if (r.usuario?.activo) {
+    const usuario: Usuario = {
+      id: r.usuario.id,
+      nombre: r.usuario.nombre,
+      correo: r.usuario.correo ?? correo,
+      rol: r.usuario.rol,
+      ...(r.usuario.movilId ? { movilId: r.usuario.movilId } : {}),
+    };
+    const previa = leer<SesionGuardada>(CLAVE_SESION);
+    const sesion: SesionGuardada = {
+      usuario,
+      iniciadaEn: previa?.usuario.id === usuario.id ? previa.iniciadaEn : new Date().toISOString(),
+      modo: "supabase",
+      ultimaActividad: Date.now(),
+    };
+    escribir(CLAVE_SESION, sesion);
+    return { tipo: "activo", sesion };
+  }
+  borrarSesionLocal();
+  if (r.usuario && !r.usuario.activo) return { tipo: "inactivo", correo };
+  if (r.solicitud?.estado === "rechazada") return { tipo: "rechazada", correo, ...(r.solicitud.motivo ? { motivo: r.solicitud.motivo } : {}) };
+  return { tipo: "pendiente", correo, nombre: r.solicitud?.nombre ?? "", cargo: r.solicitud?.cargo ?? "" };
+}
+
+/** Crea la cuenta y deja la solicitud de acceso pendiente de aprobación. */
+export async function registrarCuenta(d: { nombre: string; correo: string; contrasena: string; cargo: string }): Promise<{ ok: true; acceso: EstadoAcceso; revisarCorreo: boolean } | { ok: false; error: string }> {
+  if (!supabase) return { ok: false, error: "La plataforma no está conectada al servidor." };
+  if (d.nombre.trim().length < 3) return { ok: false, error: "Escribe tu nombre completo." };
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.correo.trim())) return { ok: false, error: "Escribe un correo válido." };
+  if (d.contrasena.length < 8) return { ok: false, error: "La contraseña debe tener al menos 8 caracteres." };
+  const { data, error } = await supabase.auth.signUp({
+    email: d.correo.trim().toLowerCase(),
+    password: d.contrasena,
+    options: { data: { nombre: d.nombre.trim(), cargo: d.cargo.trim() }, emailRedirectTo: urlIngreso() },
+  });
+  if (error) return { ok: false, error: mensajeDeError(error) };
+  if (!data.session) return { ok: true, revisarCorreo: true, acceso: { tipo: "sin_sesion" } };
+  return { ok: true, revisarCorreo: false, acceso: await consultarAcceso() };
+}
+
+/** Ingreso con la cuenta de Google: abre Google y vuelve a la pantalla de ingreso. */
+export async function ingresarConGoogle(): Promise<{ ok: false; error: string } | { ok: true }> {
+  if (!supabase) return { ok: false, error: "La plataforma no está conectada al servidor." };
+  const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: urlIngreso(), queryParams: { prompt: "select_account" } } });
+  return error ? { ok: false, error: mensajeDeError(error) } : { ok: true };
+}
+
+/** La persona completa su nombre y cargo mientras espera la aprobación. */
+export async function completarSolicitud(nombre: string, cargo: string): Promise<string | null> {
+  if (!supabase) return null;
+  const { error } = await supabase.rpc("completar_mi_solicitud", { p_nombre: nombre, p_cargo: cargo });
+  return error ? mensajeDeError(error) : null;
+}
+
+function urlIngreso(): string {
+  return typeof location === "undefined" ? "" : `${location.origin}/halcones/ingreso`;
+}
 
 export async function iniciarSesion(correo: string, contrasena: string, sistema: Sistema): Promise<ResultadoIngreso> {
   const intentos = leer<{ n: number; hasta?: number }>(CLAVE_INTENTOS) ?? { n: 0 };
   if (intentos.hasta && intentos.hasta > Date.now()) {
     return { ok: false, error: "Demasiados intentos fallidos. Espera unos minutos.", bloqueadoHasta: intentos.hasta };
   }
-  // Pequeña espera para que el formulario muestre su estado de carga, como lo hará con el servidor.
+  if (supabase) {
+    const { error } = await supabase.auth.signInWithPassword({ email: correo.trim().toLowerCase(), password: contrasena });
+    if (error) {
+      const n = intentos.n + 1;
+      escribir(CLAVE_INTENTOS, n >= MAX_INTENTOS ? { n: 0, hasta: Date.now() + BLOQUEO_MS } : { n });
+      return { ok: false, error: mensajeDeError(error) };
+    }
+    localStorage.removeItem(CLAVE_INTENTOS);
+    try {
+      const acceso = await consultarAcceso();
+      if (acceso.tipo === "activo") return { ok: true, sesion: acceso.sesion };
+      return { ok: false, error: "", acceso };
+    } catch (e) {
+      return { ok: false, error: mensajeDeError(e) };
+    }
+  }
+  // Pequeña espera para que el formulario muestre su estado de carga.
   await new Promise((r) => setTimeout(r, 350));
 
   const usuario = USUARIOS_DEMO.find((u) => u.correo === correo.trim().toLowerCase());
@@ -183,7 +284,14 @@ export async function iniciarSesion(correo: string, contrasena: string, sistema:
 export function sesionActual(): Sesion | null {
   const s = leer<SesionGuardada>(CLAVE_SESION);
   if (!s) return null;
-  if (Date.now() - s.ultimaActividad > INACTIVIDAD_MS) {
+  // En modo servidor solo valen las sesiones reales; en demostración, solo las de demostración.
+  if ((s.modo === "supabase") !== MODO_SERVIDOR) {
+    borrarSesionLocal();
+    return null;
+  }
+  // El patrullero puede pasar mucho rato sin tocar el celular durante el turno: su sesión dura la jornada.
+  const limite = s.usuario.rol === "patrullero" ? INACTIVIDAD_PATRULLA_MS : INACTIVIDAD_MS;
+  if (Date.now() - s.ultimaActividad > limite) {
     cerrarSesion();
     return null;
   }
@@ -195,10 +303,15 @@ export function registrarActividad() {
   if (s) escribir(CLAVE_SESION, { ...s, ultimaActividad: Date.now() });
 }
 
-export function cerrarSesion() {
+function borrarSesionLocal() {
   try {
     localStorage.removeItem(CLAVE_SESION);
   } catch {
     /* nada que limpiar */
   }
+}
+
+export function cerrarSesion() {
+  borrarSesionLocal();
+  if (supabase) void supabase.auth.signOut();
 }

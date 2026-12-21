@@ -1,4 +1,6 @@
 import { useSyncExternalStore } from "react";
+import { MODO_SERVIDOR } from "./servidor";
+import { crearClienteServidor } from "./cliente-servidor";
 import { obtenerClave } from "./claves";
 import { datosVacios, generarDemo, folio, type DatosDemo } from "./demo/semilla";
 import { esActivo, SIGUIENTE } from "./estados";
@@ -84,6 +86,8 @@ export interface ClienteDatos {
   actualizarUnidad(procedimientoId: string, unidadId: string, estado: EstadoUnidad, por: Usuario): void;
   /** El patrullero confirma que vio el aviso. */
   confirmarAviso(procedimientoId: string, unidadId: string, por: Usuario): void;
+  /** El patrullero rechaza el despacho (con motivo): la unidad queda libre, la Central recibe un mensaje y debe reasignar. */
+  rechazarDespacho(procedimientoId: string, unidadId: string, motivo: string, por: Usuario): void;
   cambiarEstado(
     procedimientoId: string,
     estado: EstadoProcedimiento,
@@ -149,30 +153,38 @@ export interface ClienteDatos {
 const CLAVE_ALMACEN = "plataforma.datos.v6";
 const CANAL = "plataforma-demo";
 
-class ClienteDemo implements ClienteDatos {
-  readonly modo = "demo" as const;
-  private datos: DatosDemo & { actualizadoEn: number };
-  private oyentes = new Set<() => void>();
+export class ClienteDemo implements ClienteDatos {
+  readonly modo: "demo" | "supabase" = "demo";
+  protected datos: DatosDemo & { actualizadoEn: number };
+  protected oyentes = new Set<() => void>();
   private canal: BroadcastChannel | null = null;
-  private snap: Instantanea;
+  protected snap: Instantanea;
+
+  /** Dónde se guarda la copia local. El modo servidor usa otra clave (copia para trabajar sin señal). */
+  protected get claveAlmacen(): string {
+    return CLAVE_ALMACEN;
+  }
+  protected get nombreCanal(): string {
+    return CANAL;
+  }
 
   constructor() {
     this.datos = this.cargar();
     this.snap = this.armarSnap();
     if (typeof BroadcastChannel !== "undefined") {
-      this.canal = new BroadcastChannel(CANAL);
+      this.canal = new BroadcastChannel(this.nombreCanal);
       this.canal.onmessage = () => this.recargarDesdeAlmacen();
     }
     if (typeof window !== "undefined") {
       window.addEventListener("storage", (e) => {
-        if (e.key === CLAVE_ALMACEN) this.recargarDesdeAlmacen();
+        if (e.key === this.claveAlmacen) this.recargarDesdeAlmacen();
       });
     }
   }
 
-  private cargar(): DatosDemo & { actualizadoEn: number } {
+  protected cargar(): DatosDemo & { actualizadoEn: number } {
     try {
-      const raw = localStorage.getItem(CLAVE_ALMACEN);
+      const raw = localStorage.getItem(this.claveAlmacen);
       if (raw) return JSON.parse(raw);
     } catch {
       /* datos dañados: se regeneran */
@@ -183,17 +195,17 @@ class ClienteDemo implements ClienteDatos {
     return nuevo;
   }
 
-  private guardarEn(d: DatosDemo & { actualizadoEn: number }) {
+  protected guardarEn(d: DatosDemo & { actualizadoEn: number }) {
     try {
-      localStorage.setItem(CLAVE_ALMACEN, JSON.stringify(d));
+      localStorage.setItem(this.claveAlmacen, JSON.stringify(d));
     } catch {
       /* sin espacio: la demo sigue en memoria */
     }
   }
 
-  private recargarDesdeAlmacen() {
+  protected recargarDesdeAlmacen() {
     try {
-      const raw = localStorage.getItem(CLAVE_ALMACEN);
+      const raw = localStorage.getItem(this.claveAlmacen);
       if (!raw) return;
       this.datos = JSON.parse(raw);
       this.snap = this.armarSnap();
@@ -203,7 +215,7 @@ class ClienteDemo implements ClienteDatos {
     }
   }
 
-  private armarSnap(): Instantanea {
+  protected armarSnap(): Instantanea {
     return {
       auditoria: this.datos.auditoria ?? [],
       turnosCentral: this.datos.turnosCentral ?? [],
@@ -219,12 +231,31 @@ class ClienteDemo implements ClienteDatos {
     };
   }
 
-  private confirmar() {
+  /** Guarda, vuelve a armar la instantánea y avisa a las pantallas y a las otras pestañas. */
+  protected publicar() {
     this.datos.actualizadoEn = Date.now();
     this.guardarEn(this.datos);
     this.snap = this.armarSnap();
     this.oyentes.forEach((fn) => fn());
     this.canal?.postMessage("cambio");
+  }
+
+  /** Cada acción termina aquí. El modo servidor agrega el envío de lo cambiado. */
+  protected confirmar() {
+    this.publicar();
+    this.alConfirmar();
+  }
+
+  protected alConfirmar() {
+    /* en demostración no hay nada más que hacer */
+  }
+
+  /** Correlativo de folios. En el servidor se reserva por bloques para que dos equipos no repitan número. */
+  protected siguienteNumero(tipo: "procedimientos" | "reportes"): number {
+    if (tipo === "procedimientos") return ++this.datos.secuencia;
+    const n = (this.datos.secuenciaReportes ?? 0) + 1;
+    this.datos.secuenciaReportes = n;
+    return n;
   }
 
   instantanea = () => this.snap;
@@ -279,7 +310,7 @@ class ClienteDemo implements ClienteDatos {
   crearProcedimiento(d: NuevoProcedimiento, por: Usuario): Procedimiento {
     if (!obtenerClave(d.claveNumero)) throw new Error("Clave inexistente");
     const uv = unidadVecinalDe(d.ubicacion);
-    const n = ++this.datos.secuencia;
+    const n = this.siguienteNumero("procedimientos");
     const ahora = new Date().toISOString();
     const proc: Procedimiento = {
       id: `PROC-${n}`,
@@ -421,6 +452,35 @@ class ClienteDemo implements ClienteDatos {
     if (estado === "en_el_lugar") this.ocupar(unidadId, procedimientoId, "en_procedimiento");
     const u = unidades.find((x) => x.id === unidadId);
     this.anotar(por, "estado", `${u?.nombre ?? unidadId}: ${estado === "en_camino" ? "en camino" : "en el lugar"} (apoyo)`, proc);
+    this.confirmar();
+  }
+
+  rechazarDespacho(procedimientoId: string, unidadId: string, motivo: string, por: Usuario) {
+    const proc = this.datos.procedimientos.find((p) => p.id === procedimientoId);
+    if (!proc) return;
+    const unidades = this.unidadesDe(proc);
+    const u = unidades.find((x) => x.id === unidadId && x.estado !== "liberado");
+    if (!u) return;
+    const ahora = new Date().toISOString();
+    const texto = motivo.trim() || "sin motivo";
+    const quedan = unidades.filter((x) => x.id !== unidadId && x.estado !== "liberado");
+    this.actualizarProc(procedimientoId, (p) => ({
+      ...p,
+      unidades: unidades.map((x) => (x.id === unidadId ? { ...x, estado: "liberado" as const, actualizadoEn: ahora, rechazo: { en: ahora, motivo: texto } } : x)),
+      // Si rechaza la unidad a cargo, el procedimiento vuelve a la cola de la Central (o queda a cargo el primer apoyo).
+      ...(u.aCargo
+        ? quedan.length
+          ? { movilId: quedan[0].tipo === "movil" ? quedan[0].id : p.movilId }
+          : { estado: "recibido" as const, movilId: null }
+        : {}),
+    }));
+    if (u.aCargo && quedan.length) {
+      this.actualizarProc(procedimientoId, (p) => ({ ...p, unidades: this.unidadesDe(p).map((x) => (x.id === quedan[0].id ? { ...x, aCargo: true } : x)) }));
+    }
+    this.ocupar(unidadId, null);
+    this.anotar(por, "despachar", `${u.nombre} rechaza el despacho · ${texto}`, proc);
+    const msg: Mensaje = { id: `msg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, procedimientoId, deCentral: false, deUsuarioId: por.id, deNombre: this.nombreDe(por), unidadId, texto: `Rechazo el despacho: ${texto}`, en: ahora, urgente: true };
+    this.datos.mensajes = [...(this.datos.mensajes ?? []), msg];
     this.confirmar();
   }
 
@@ -906,8 +966,7 @@ class ClienteDemo implements ClienteDatos {
   }
 
   enviarReporte(r: NuevoReporte, por: Usuario): Reporte {
-    const n = (this.datos.secuenciaReportes ?? 0) + 1;
-    this.datos.secuenciaReportes = n;
+    const n = this.siguienteNumero("reportes");
     const uv = r.ubicacion ? unidadVecinalDe(r.ubicacion) : null;
     const reporte: Reporte = {
       ...r,
@@ -935,8 +994,7 @@ class ClienteDemo implements ClienteDatos {
     for (const r of rs) {
       if (ya.has(r.huella)) continue;
       ya.add(r.huella);
-      const n = (this.datos.secuenciaReportes ?? 0) + 1;
-      this.datos.secuenciaReportes = n;
+      const n = this.siguienteNumero("reportes");
       nuevos.push({
         id: `IMP-${n}-${Date.now()}`,
         folio: `I-${String(n).padStart(5, "0")}`,
@@ -983,7 +1041,7 @@ class ClienteDemo implements ClienteDatos {
 
   /** Descarga de la ficha de un procedimiento (Análisis): queda en la auditoría. */
   registrarDescarga(por: Usuario, proc: Pick<Procedimiento, "id" | "folio">) {
-    this.anotar(por, "descarga", `Ficha del procedimiento ${proc.folio}`, proc);
+    this.anotar(por, "descarga", proc.folio.startsWith("R-") || proc.folio.startsWith("I-") ? `Reporte ${proc.folio} con fotos` : `Ficha del procedimiento ${proc.folio}`, proc.folio.startsWith("R-") || proc.folio.startsWith("I-") ? undefined : proc);
     this.confirmar();
   }
 
@@ -998,7 +1056,7 @@ class ClienteDemo implements ClienteDatos {
 let cliente: ClienteDatos | null = null;
 
 export function obtenerCliente(): ClienteDatos {
-  if (!cliente) cliente = new ClienteDemo();
+  if (!cliente) cliente = MODO_SERVIDOR ? crearClienteServidor() : new ClienteDemo();
   return cliente;
 }
 

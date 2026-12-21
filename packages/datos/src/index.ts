@@ -5,6 +5,8 @@ export * from "./estados";
 export * from "./formato";
 export * from "./geo";
 export * from "./auth";
+export { MODO_SERVIDOR, supabase, mensajeDeError } from "./servidor";
+export * from "./personal";
 export * from "./cliente";
 export * from "./indicadores";
 export * from "./patrones";

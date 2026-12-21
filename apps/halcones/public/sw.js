@@ -3,7 +3,7 @@
  * 2) Muestra las alertas de despacho como notificación del sistema, con botones, aunque la app esté en segundo plano.
  * 3) Recibe notificaciones push (cuando haya servidor) aunque la app esté cerrada.
  * No guarda datos de procedimientos ni de personas: solo los archivos de la app. */
-const VERSION = "halcones-v1";
+const VERSION = "halcones-v2";
 const BASE = new URL("./", self.location).pathname; // "/halcones/"
 
 self.addEventListener("install", (e) => {
@@ -54,22 +54,29 @@ self.addEventListener("fetch", (e) => {
 });
 
 const VIBRACION = [600, 200, 600, 200, 600, 200, 1200];
+const VIBRACION_APOYO = [260, 60, 260, 60, 260, 60, 260, 60, 260, 60, 260, 60, 260, 60, 260, 60, 260, 60, 260];
 
+// Tipos: despacho (Aceptar / Rechazar), apoyo (Voy en apoyo / Cómo llegar), mensaje y reporte (abrir).
 function mostrarAlerta(a) {
+  const tipo = a.tipo || "despacho";
+  const acciones =
+    tipo === "despacho"
+      ? [{ action: "aceptar", title: "Aceptar" }, { action: "rechazar", title: "Rechazar" }]
+      : tipo === "apoyo"
+        ? [{ action: "voy", title: "Voy en apoyo" }, { action: "llegar", title: "Cómo llegar" }]
+        : [];
+  const urgente = tipo === "despacho" || tipo === "apoyo";
   return self.registration.showNotification(a.titulo, {
     body: a.cuerpo,
-    tag: `despacho-${a.procedimientoId}`,
+    tag: `${tipo}-${a.procedimientoId || a.reporteId || Date.now()}`,
     renotify: true,
-    requireInteraction: true,
-    vibrate: VIBRACION,
+    requireInteraction: urgente,
+    vibrate: tipo === "apoyo" ? VIBRACION_APOYO : urgente ? VIBRACION : [200, 100, 200],
     icon: `${BASE}iconos/icono-192.png`,
     badge: `${BASE}iconos/monocromo-192.png`,
     timestamp: Date.now(),
-    data: a,
-    actions: [
-      { action: "entendido", title: "Entendido" },
-      { action: "llegar", title: "Cómo llegar" },
-    ],
+    data: { ...a, tipo },
+    actions: acciones,
   });
 }
 
@@ -99,12 +106,19 @@ self.addEventListener("notificationclick", (e) => {
     e.waitUntil(self.clients.openWindow(`https://www.google.com/maps/dir/?api=1&destination=${a.lat},${a.lng}&travelmode=driving`));
     return;
   }
-  const destino = `${BASE}patrulla?aviso=${encodeURIComponent(a.procedimientoId || "")}${e.action === "entendido" ? "&entendido=1" : ""}`;
+  // «entendido» se mantiene por compatibilidad con avisos antiguos: equivale a «aceptar».
+  const accion = e.action === "entendido" ? "aceptar" : e.action || "abrir";
+  let destino;
+  if (a.destino === "central" || a.tipo === "reporte") {
+    destino = a.tipo === "reporte" ? `${BASE}central/reportes` : a.procedimientoId ? `${BASE}central/procedimientos?id=${encodeURIComponent(a.procedimientoId)}` : `${BASE}central`;
+  } else {
+    destino = `${BASE}patrulla?aviso=${encodeURIComponent(a.procedimientoId || "")}&tipo=${a.tipo || "despacho"}&accion=${accion}`;
+  }
   e.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((cs) => {
       const abierta = cs.find((c) => new URL(c.url).pathname.startsWith(BASE));
       if (abierta) {
-        abierta.postMessage({ tipo: "click-alerta", procedimientoId: a.procedimientoId, accion: e.action || "abrir" });
+        abierta.postMessage({ tipo: "click-alerta", procedimientoId: a.procedimientoId, accion, tipoAviso: a.tipo || "despacho", destino });
         return abierta.focus();
       }
       return self.clients.openWindow(destino);

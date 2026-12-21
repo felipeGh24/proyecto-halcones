@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
-import { esActivo, puede, puedeIniciarComo, turnoCentralAbierto, TURNOS, useDatos } from "@plataforma/datos";
+import { esActivo, MODO_SERVIDOR, puede, puedeIniciarComo, turnoCentralAbierto, TURNOS, useDatos } from "@plataforma/datos";
 import { Marco, useUsuario } from "@plataforma/ui";
 import { BarraTurnoCentral, PuertaCentral } from "./TurnoCentral";
 import { ApoyoEnCentral, CambiosDeActividad } from "./AlertasCentral";
+import { PuertaPermisos } from "../comun/Permisos";
 
 /**
  * Marco común de la Central con la navegación y los contadores en vivo.
@@ -16,6 +17,7 @@ export function MarcoCentral({ titulo, subtitulo, acciones, children }: { titulo
   const activos = procedimientos.filter((p) => esActivo(p.estado)).length;
   const disponibles = moviles.filter((m) => m.estado === "disponible").length;
   return (
+    <PuertaPermisos ubicacionObligatoria={false}>
     <PuertaCentral>
     <Marco
       titulo={titulo}
@@ -36,7 +38,8 @@ export function MarcoCentral({ titulo, subtitulo, acciones, children }: { titulo
         { a: "/central/turnos", texto: "Turnos de la Central", icono: "personas", seccion: "Gestión" },
         { a: "/central/lugares", texto: "Lugares y puntos fijos", icono: "pin" },
         { a: "/central/claves", texto: "Claves", icono: "filtro" },
-        ...(puede(usuario.rol, "configurar") ? [{ a: "/central/ajustes", texto: "Ajustes (demo)", icono: "ajustes" as const }] : []),
+        ...(usuario.rol === "administrador" ? [{ a: "/central/personal", texto: "Personal y accesos", icono: "personas" as const }] : []),
+        ...(puede(usuario.rol, "configurar") && !MODO_SERVIDOR ? [{ a: "/central/ajustes", texto: "Ajustes (demo)", icono: "ajustes" as const }] : []),
         // Vuelve a «¿Cómo deseas iniciar?» para entrar como patrullero (si el rol lo permite).
         ...(puedeIniciarComo(usuario.rol, "patrulla") ? [{ a: "/elegir", texto: "Cambiar a patrullero", icono: "telefono" as const }] : []),
       ]}
@@ -46,5 +49,6 @@ export function MarcoCentral({ titulo, subtitulo, acciones, children }: { titulo
       {children}
     </Marco>
     </PuertaCentral>
+    </PuertaPermisos>
   );
 }

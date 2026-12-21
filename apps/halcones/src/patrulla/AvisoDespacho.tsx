@@ -44,13 +44,18 @@ export function AvisoDespacho({
   unidad,
   desde,
   onVoyEnCamino,
+  iniciarRechazo = false,
 }: {
   procedimiento: Procedimiento;
   unidad: UnidadAsignada;
   /** Posición actual de la unidad (GPS o última conocida), para la distancia. */
   desde?: Punto | null;
   onVoyEnCamino: () => void;
+  /** Se abrió desde «Rechazar» en la notificación: muestra de inmediato los motivos. */
+  iniciarRechazo?: boolean;
 }) {
+  const [rechazando, setRechazando] = useState(iniciarRechazo);
+  const [motivo, setMotivo] = useState("");
   const usuario = useUsuario();
   const clave = obtenerClave(p.claveNumero);
   const otras = unidadesActivas(p).filter((u) => u.id !== unidad.id);
@@ -132,10 +137,43 @@ export function AvisoDespacho({
         <Boton grande bloque onClick={() => entendido(false)}>
           Solo entendido
         </Boton>
+        <Boton variante="peligro" grande bloque onClick={() => setRechazando(true)}>
+          Rechazar
+        </Boton>
       </footer>
+      {rechazando && (
+        <div className="alerta__rechazo" role="dialog" aria-modal="true" aria-labelledby="rechazo-titulo">
+          <h2 id="rechazo-titulo">¿Por qué rechazas el despacho?</h2>
+          <p className="pequeno texto-2">La Central lo ve de inmediato y asigna otra unidad.</p>
+          <div className="alerta__motivos">
+            {MOTIVOS_RECHAZO.map((m) => (
+              <button key={m} type="button" className={`alerta__motivo${motivo === m ? " alerta__motivo--activo" : ""}`} onClick={() => setMotivo(m)}>
+                {m}
+              </button>
+            ))}
+          </div>
+          <input className="ui-entrada" value={MOTIVOS_RECHAZO.includes(motivo) ? "" : motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Otro motivo" aria-label="Otro motivo" />
+          <div className="alerta__rechazo-pie">
+            <Boton grande onClick={() => setRechazando(false)}>Volver</Boton>
+            <Boton
+              variante="peligro"
+              grande
+              disabled={!motivo.trim()}
+              onClick={() => {
+                obtenerCliente().rechazarDespacho(p.id, unidad.id, motivo, usuario);
+                void cerrarAlertaSistema(p.id);
+              }}
+            >
+              Rechazar despacho
+            </Boton>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
+
+const MOTIVOS_RECHAZO = ["Estoy en otro procedimiento", "Estoy muy lejos", "Problema con el móvil", "Sin combustible", "Colación / servicio"];
 
 function textoDistancia(m: number) {
   return m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace(".", ",")} km`;

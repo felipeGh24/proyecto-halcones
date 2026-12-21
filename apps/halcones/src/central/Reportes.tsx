@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { fechaHora, hora, normalizar, obtenerClave, obtenerCliente, TIPOS_REPORTE, useDatos, type Reporte, type TipoReporte, textoReporte } from "@plataforma/datos";
-import { Insignia, Segmentos, useUsuario, Vacio, VistaAdjuntos, TextoParaCompartir } from "@plataforma/ui";
+import { avisar, Boton, Insignia, Segmentos, useUsuario, Vacio, VistaAdjuntos, TextoParaCompartir } from "@plataforma/ui";
+import { descargarReporte } from "./descargarReporte";
 import { MarcoCentral } from "./MarcoCentral";
 
 type Filtro = "todos" | "sin_leer";
@@ -102,6 +103,14 @@ export function Reportes() {
               <header>
                 <span className="pequeno texto-3 num">{sel.folio}</span>
                 <h2>{TIPOS_REPORTE[sel.tipo]}</h2>
+                <Boton
+                  icono="descargar"
+                  onClick={() =>
+                    void descargarReporte(sel, procedimientos.find((x) => x.id === sel.procedimientoId), usuario).catch((e: Error) => avisar(e.message))
+                  }
+                >
+                  Descargar reporte
+                </Boton>
               </header>
               <dl className="reporte__datos">
                 <div>

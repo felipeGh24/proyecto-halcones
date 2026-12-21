@@ -945,3 +945,24 @@ kbd { display: inline-grid; place-items: center; min-width: 28px; height: 26px; 
 .alerta--apoyo .alerta__pie .ui-boton--peligro { background: #b91c1c; border-color: #b91c1c; color: #fff; font-weight: 700; }
 .alerta--apoyo .alerta__pie .ui-boton--peligro:hover { background: #991b1b; }
 .alerta__dir--grande { font-size: 22px; line-height: 1.25; }
+
+/* Rechazo del despacho */
+.alerta__rechazo { position: absolute; inset: auto 0 0 0; z-index: 3; display: grid; gap: 12px; padding: 20px 16px calc(16px + env(safe-area-inset-bottom)); background: var(--superficie, #fff); color: var(--texto, #0f172a); border-radius: 20px 20px 0 0; box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.35); max-height: 85dvh; overflow: auto; }
+.alerta__rechazo h2 { margin: 0; font-size: 20px; }
+.alerta__motivos { display: grid; gap: 8px; }
+.alerta__motivo { min-height: 48px; padding: 0 14px; border-radius: 12px; border: 2px solid var(--borde, #cbd5e1); background: transparent; color: inherit; font: inherit; font-size: 16px; text-align: left; cursor: pointer; }
+.alerta__motivo--activo { border-color: #dc2626; background: rgba(220, 38, 38, 0.08); font-weight: 700; }
+.alerta__rechazo-pie { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; }
+
+/* Permisos al iniciar */
+.permisos { min-height: 100dvh; display: grid; place-items: center; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); background: var(--fondo, #f1f5f9); }
+.permisos__tarjeta { width: min(520px, 100%); display: grid; gap: 14px; padding: 24px 20px; border-radius: 20px; background: var(--superficie, #fff); box-shadow: 0 10px 40px rgba(15, 23, 42, 0.12); }
+.permisos__tarjeta h1 { margin: 0; font-size: 24px; }
+.permisos__fila { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; padding: 14px; border-radius: 14px; border: 1px solid var(--borde, #e2e8f0); }
+.permisos__fila > svg { color: var(--primario, #1d4ed8); margin-top: 2px; }
+.permisos__fila > button { grid-column: 1 / -1; }
+.permisos__fila p { margin: 4px 0 0; }
+.permisos__fila--ok { border-color: #16a34a; background: rgba(22, 163, 74, 0.06); }
+.permisos__fila--ok > svg { color: #16a34a; }
+.permisos__ayuda { color: #b45309; font-weight: 600; }
+.permisos__pie { display: grid; gap: 8px; text-align: center; }

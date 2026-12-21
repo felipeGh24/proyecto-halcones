@@ -41,12 +41,25 @@ export function Patrulla() {
   // Ubicación en tiempo real y pantalla encendida: solo con el turno abierto.
   const gps = useUbicacionEnVivo(turno?.unidadId ?? null, usuario);
   const pantalla = usePantallaEncendida(!!turno);
-  // Si el patrullero tocó «Entendido» en la notificación del sistema, se confirma el aviso aquí.
+  // Botones de la notificación del sistema: Aceptar o Rechazar el despacho, o «Voy en apoyo».
+  const [rechazoPedido, setRechazoPedido] = useState<string | null>(null);
   const confirmarDesdeNotificacion = useCallback(
     (procedimientoId: string, accion: string) => {
-      if (accion !== "entendido" || !turno) return;
-      const e = procedimientoDeUnidad(obtenerCliente().instantanea().procedimientos, turno.unidadId);
-      if (e && e.procedimiento.id === procedimientoId && !e.unidad.recibidoEn) obtenerCliente().confirmarAviso(procedimientoId, turno.unidadId, usuario);
+      if (!turno || !procedimientoId) return;
+      const c = obtenerCliente();
+      if (accion === "voy") {
+        try {
+          c.sumarseApoyo(procedimientoId, turno.unidadId, usuario);
+          avisar("Vas en apoyo: la Central y la unidad que pidió apoyo ya lo ven.");
+        } catch (err) {
+          avisar((err as Error).message);
+        }
+        return;
+      }
+      const e = procedimientoDeUnidad(c.instantanea().procedimientos, turno.unidadId);
+      if (!e || e.procedimiento.id !== procedimientoId || e.unidad.recibidoEn) return;
+      if (accion === "aceptar" || accion === "entendido") c.confirmarAviso(procedimientoId, turno.unidadId, usuario);
+      else if (accion === "rechazar") setRechazoPedido(procedimientoId);
     },
     [turno, usuario],
   );
@@ -63,9 +76,10 @@ export function Patrulla() {
   const avisosFlota = useAvisosFlota(turno?.iniciadoEn ?? new Date().toISOString());
   const [rapido, setRapido] = useState(false);
   useEffect(() => {
-    // Abierta desde la notificación con la app cerrada: /patrulla?aviso=ID&entendido=1
+    // Abierta desde la notificación con la app cerrada: /patrulla?aviso=ID&accion=aceptar|rechazar|voy
     const q = new URLSearchParams(window.location.search);
-    if (q.get("entendido") === "1" && q.get("aviso")) confirmarDesdeNotificacion(q.get("aviso")!, "entendido");
+    const accion = q.get("accion") ?? (q.get("entendido") === "1" ? "aceptar" : null);
+    if (accion && q.get("aviso")) confirmarDesdeNotificacion(q.get("aviso")!, accion);
   }, [confirmarDesdeNotificacion]);
   const [pestana, setPestana] = useState<Pestana>("inicio");
   const [finalizando, setFinalizando] = useState(false);
@@ -347,6 +361,7 @@ export function Patrulla() {
           unidad={envio.unidad}
           desde={turno.movil?.posicion ?? turno.puesto?.ubicacion ?? null}
           onVoyEnCamino={() => (deApoyo ? avanzarApoyo("en_camino") : void avanzar("en_desplazamiento"))}
+          iniciarRechazo={rechazoPedido === envio.procedimiento.id}
         />
       )}
       {reportar && (

@@ -121,6 +121,8 @@ export interface UnidadAsignada {
   asignadoEn: string;
   /** Cuando el patrullero tocó «Entendido» en el aviso. */
   recibidoEn?: string;
+  /** El patrullero rechazó el despacho (con motivo). */
+  rechazo?: { en: string; motivo: string };
   actualizadoEn: string;
 }
 
@@ -197,6 +199,8 @@ export interface PuntoRecorrido extends Punto {
 /** Foto o video. El archivo vive en el almacenamiento (en la demo, en el navegador); aquí solo su referencia. */
 export interface Adjunto {
   id: string;
+  /** Ruta en el almacenamiento privado del servidor (modo servidor). */
+  ruta?: string;
   nombre: string;
   tipo: "imagen" | "video";
   bytes: number;

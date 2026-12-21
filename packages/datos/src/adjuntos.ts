@@ -1,4 +1,5 @@
 import type { Adjunto, Punto } from "./tipos";
+import { supabase } from "./servidor";
 
 /**
  * Fotos y videos.
@@ -8,6 +9,11 @@ import type { Adjunto, Punto } from "./tipos";
 const BASE = "plataforma-adjuntos";
 const ALMACEN = "archivos";
 export const MAX_BYTES = 80 * 1024 * 1024;
+/** Con servidor el espacio es limitado (plan gratuito, 6 meses de fotos): videos cortos y livianos. */
+export const MAX_BYTES_VIDEO_SERVIDOR = 30 * 1024 * 1024;
+export const MAX_SEGUNDOS_VIDEO = 30;
+const BUCKET = "evidencias";
+const COLA = "plataforma.adjuntos.pendientes.v1";
 
 function abrir(): Promise<IDBDatabase> {
   return new Promise((ok, mal) => {
@@ -71,8 +77,14 @@ export async function guardarArchivo(original: File, opciones: OpcionesArchivo =
   const tipo = original.type.startsWith("video/") ? "video" : original.type.startsWith("image/") ? "imagen" : null;
   if (!tipo) throw new Error(`«${original.name}» no es una foto ni un video.`);
   if (original.size > MAX_BYTES) throw new Error(`«${original.name}» pesa más de ${MAX_BYTES / 1024 / 1024} MB. Graba un video más corto.`);
+  if (supabase && tipo === "video") {
+    const seg = await duracionVideo(original);
+    if (seg != null && seg > MAX_SEGUNDOS_VIDEO + 1) throw new Error(`El video dura ${Math.round(seg)} s. El máximo es ${MAX_SEGUNDOS_VIDEO} segundos: graba uno más corto.`);
+    if (original.size > MAX_BYTES_VIDEO_SERVIDOR) throw new Error(`«${original.name}» pesa más de ${MAX_BYTES_VIDEO_SERVIDOR / 1024 / 1024} MB. Graba un video más corto o en menor calidad.`);
+  }
   const f = tipo === "imagen" ? await comprimirFoto(original, LADO_MAXIMO_FOTO, 0.82, opciones.sello) : original;
   const id = `adj-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const ruta = supabase ? await rutaNueva(id, f.type || original.type) : null;
   const db = await abrir();
   await new Promise<void>((ok, mal) => {
     const tx = db.transaction(ALMACEN, "readwrite");
@@ -82,8 +94,13 @@ export async function guardarArchivo(original: File, opciones: OpcionesArchivo =
   });
   // Si el archivo tiene una fecha anterior a hace un minuto, vino de la galería: se respeta esa fecha.
   const tomadaEn = new Date(original.lastModified && Date.now() - original.lastModified > 60_000 ? original.lastModified : Date.now()).toISOString();
+  if (ruta) {
+    agregarACola({ id, ruta, tipo: f.type || original.type });
+    void subirPendientes();
+  }
   return {
     id,
+    ...(ruta ? { ruta } : {}),
     nombre: original.name,
     tipo,
     bytes: f.size,
@@ -95,9 +112,21 @@ export async function guardarArchivo(original: File, opciones: OpcionesArchivo =
 
 const urls = new Map<string, string>();
 
-/** URL para mostrar el adjunto, o null si no está en este equipo. */
-export async function urlDeAdjunto(id: string): Promise<string | null> {
+/** URL para mostrar el adjunto: la copia de este equipo o, si no está, un enlace temporal del servidor. */
+export async function urlDeAdjunto(id: string, ruta?: string): Promise<string | null> {
   if (urls.has(id)) return urls.get(id)!;
+  const local = await urlLocal(id);
+  if (local) return local;
+  if (!supabase || !ruta) return null;
+  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(ruta, 60 * 60);
+  if (error || !data?.signedUrl) return null;
+  urls.set(id, data.signedUrl);
+  // El enlace caduca en 1 hora: se olvida antes para pedir otro.
+  setTimeout(() => urls.delete(id), 50 * 60 * 1000);
+  return data.signedUrl;
+}
+
+async function urlLocal(id: string): Promise<string | null> {
   try {
     const db = await abrir();
     const blob = await new Promise<Blob | undefined>((ok, mal) => {
@@ -115,3 +144,132 @@ export async function urlDeAdjunto(id: string): Promise<string | null> {
 }
 
 export const tamano = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1).replace(".", ",")} MB`);
+
+/* ---------------- Subida al servidor (modo servidor) ---------------- */
+
+let organizacion: string | null = null;
+
+async function rutaNueva(id: string, mime: string): Promise<string | null> {
+  if (!supabase) return null;
+  const { data: s } = await supabase.auth.getSession();
+  const uid = s.session?.user.id;
+  if (!uid) return null;
+  if (!organizacion) {
+    const { data } = await supabase.from("usuarios").select("organizacion_id").eq("id", uid).maybeSingle();
+    organizacion = (data?.organizacion_id as string | undefined) ?? null;
+  }
+  if (!organizacion) return null;
+  const ext = mime.includes("png") ? "png" : mime.includes("webp") ? "webp" : mime.includes("heic") ? "heic" : mime.startsWith("video/") ? (mime.includes("quicktime") ? "mov" : mime.includes("webm") ? "webm" : "mp4") : "jpg";
+  const mes = new Date().toISOString().slice(0, 7);
+  return `${organizacion}/${uid}/${mes}/${id}.${ext}`;
+}
+
+interface PendienteSubida {
+  id: string;
+  ruta: string;
+  tipo: string;
+}
+
+function leerCola(): PendienteSubida[] {
+  try {
+    return JSON.parse(localStorage.getItem(COLA) ?? "[]") as PendienteSubida[];
+  } catch {
+    return [];
+  }
+}
+function escribirCola(c: PendienteSubida[]) {
+  try {
+    localStorage.setItem(COLA, JSON.stringify(c));
+  } catch {
+    /* sin espacio */
+  }
+}
+function agregarACola(p: PendienteSubida) {
+  escribirCola([...leerCola().filter((x) => x.id !== p.id), p]);
+  avisarCola();
+}
+
+const oyentesCola = new Set<() => void>();
+function avisarCola() {
+  oyentesCola.forEach((f) => f());
+}
+/** Cuántas fotos o videos faltan por subir (sin señal quedan en cola). */
+export function fotosPorSubir(): number {
+  return leerCola().length;
+}
+export function escucharFotosPorSubir(fn: () => void): () => void {
+  oyentesCola.add(fn);
+  return () => oyentesCola.delete(fn);
+}
+
+let subiendo = false;
+/** Sube lo que esté en cola. Se reintenta al volver la señal. */
+export async function subirPendientes(): Promise<void> {
+  if (!supabase || subiendo) return;
+  subiendo = true;
+  try {
+    for (const p of leerCola()) {
+      const blob = await leerLocal(p.id);
+      if (!blob) {
+        escribirCola(leerCola().filter((x) => x.id !== p.id));
+        continue;
+      }
+      const { error } = await supabase.storage.from(BUCKET).upload(p.ruta, blob, { contentType: p.tipo || blob.type, upsert: false });
+      // «Ya existe» cuenta como subido.
+      if (error && !/exists|Duplicate/i.test(error.message)) break;
+      escribirCola(leerCola().filter((x) => x.id !== p.id));
+      avisarCola();
+    }
+  } finally {
+    subiendo = false;
+  }
+}
+
+if (typeof window !== "undefined" && supabase) {
+  window.addEventListener("online", () => void subirPendientes());
+  setTimeout(() => void subirPendientes(), 4000);
+  setInterval(() => void subirPendientes(), 60_000);
+}
+
+async function leerLocal(id: string): Promise<Blob | null> {
+  try {
+    const db = await abrir();
+    return await new Promise<Blob | null>((ok, mal) => {
+      const r = db.transaction(ALMACEN).objectStore(ALMACEN).get(id);
+      r.onsuccess = () => ok((r.result as Blob | undefined) ?? null);
+      r.onerror = () => mal(r.error);
+    });
+  } catch {
+    return null;
+  }
+}
+
+/** Duración de un video en segundos (null si el navegador no la puede leer). */
+function duracionVideo(f: File): Promise<number | null> {
+  return new Promise((ok) => {
+    try {
+      const v = document.createElement("video");
+      const u = URL.createObjectURL(f);
+      const fin = (x: number | null) => {
+        URL.revokeObjectURL(u);
+        ok(x);
+      };
+      v.preload = "metadata";
+      v.onloadedmetadata = () => fin(Number.isFinite(v.duration) ? v.duration : null);
+      v.onerror = () => fin(null);
+      setTimeout(() => fin(null), 4000);
+      v.src = u;
+    } catch {
+      ok(null);
+    }
+  });
+}
+
+/** Descarga el archivo (de este equipo o del servidor) como Blob, para armar el reporte descargable. */
+export async function blobDeAdjunto(a: Pick<Adjunto, "id" | "ruta">): Promise<Blob | null> {
+  const local = await leerLocal(a.id);
+  if (local) return local;
+  if (!supabase || !a.ruta) return null;
+  const { data, error } = await supabase.storage.from(BUCKET).download(a.ruta);
+  return error ? null : data;
+}
