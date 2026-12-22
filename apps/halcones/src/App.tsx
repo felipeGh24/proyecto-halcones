@@ -16,6 +16,7 @@ const Ajustes = pantalla("Ajustes");
 const TurnosCentral = pantalla("TurnosCentral");
 const Lugares = pantalla("Lugares");
 const Personal = pantalla("Personal");
+const MiCuenta = pantalla("MiCuenta");
 const Patrulla = lazy(async () => ({ default: (await import("./patrulla/Patrulla")).Patrulla }));
 
 import { ElegirIngreso } from "./ElegirIngreso";
@@ -60,6 +61,7 @@ export function App() {
         <Route path="/central/turnos" element={<RutaProtegida roles={[...CENTRAL]}><TurnosCentral /></RutaProtegida>} />
         <Route path="/central/lugares" element={<RutaProtegida roles={[...CENTRAL]}><Lugares /></RutaProtegida>} />
         <Route path="/central/claves" element={<RutaProtegida roles={[...CENTRAL]}><Claves /></RutaProtegida>} />
+        <Route path="/central/mi-cuenta" element={<RutaProtegida roles={[...CENTRAL]}><MiCuenta /></RutaProtegida>} />
         <Route path="/central/personal" element={<RutaProtegida roles={["administrador"]}><Personal /></RutaProtegida>} />
         <Route path="/central/ajustes" element={<RutaProtegida roles={["administrador", "supervisor"]}><Ajustes /></RutaProtegida>} />
         <Route path="/patrulla/*" element={<RutaProtegida roles={["patrullero", "administrador"]}><PuertaPermisos ubicacionObligatoria><Patrulla /></PuertaPermisos></RutaProtegida>} />

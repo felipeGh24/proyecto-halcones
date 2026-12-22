@@ -270,7 +270,7 @@ export function PantallaIngreso({ puntos, destino }: { puntos: string[]; destino
         </div>
 
         <p className="ui-ingreso__aviso">
-          <Icono nombre="candado" tamano={14} /> Acceso exclusivo para personal autorizado. La sesión se cierra tras 30 minutos sin uso y el acceso se bloquea por 5 minutos tras 5 intentos fallidos.
+          <Icono nombre="candado" tamano={14} /> Acceso exclusivo para personal autorizado. La sesión de la Central se cierra tras 2 horas sin uso (con aviso antes) y el acceso se bloquea por 5 minutos tras 5 intentos fallidos.
         </p>
       </section>
     </main>

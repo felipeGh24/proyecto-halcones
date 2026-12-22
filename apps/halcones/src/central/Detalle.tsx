@@ -469,6 +469,13 @@ function EditarProcedimiento({ procedimiento: p, onCerrar }: { procedimiento: Pr
   const [ubicacion, setUbicacion] = useState(p.ubicacion);
   const [motivo, setMotivo] = useState("");
   const [error, setError] = useState("");
+  // Cómo estaba al abrir: si otra persona lo cambia mientras corriges, se avisa (y lo suyo no se pisa).
+  const [base, setBase] = useState(p);
+  const ultimoAjeno = [...p.eventos].reverse().find((e) => e.porUsuarioId !== usuario.id);
+  const cambioAjeno =
+    (p.claveNumero !== base.claveNumero || p.direccion !== base.direccion || p.descripcion !== base.descripcion || p.ubicacion !== base.ubicacion || p.eventos.length !== base.eventos.length) &&
+    !!ultimoAjeno;
+  const datosAjenos = p.claveNumero !== base.claveNumero || p.direccion !== base.direccion || p.descripcion !== base.descripcion;
   const hayCambios = clave !== p.claveNumero || direccion.trim() !== p.direccion || descripcion.trim() !== p.descripcion || ubicacion !== p.ubicacion;
   return (
     <Modal
@@ -498,6 +505,29 @@ function EditarProcedimiento({ procedimiento: p, onCerrar }: { procedimiento: Pr
     >
       <div className="form-patrulla">
         {error && <div className="ui-alerta ui-alerta--error">{error}</div>}
+        {cambioAjeno && (
+          <div className="ui-alerta ui-alerta--aviso" role="status">
+            <strong>{ultimoAjeno?.porNombre ?? "Otra persona"} cambió este procedimiento mientras lo corregías.</strong>{" "}
+            {datosAjenos
+              ? "Cambiaron la clave, la dirección o la descripción: carga lo nuevo para no pisarlo."
+              : "Fue un cambio de estado o de unidades: tu corrección no lo borra."}
+            {datosAjenos && (
+              <div style={{ marginTop: 8 }}>
+                <Boton
+                  onClick={() => {
+                    setClave(p.claveNumero);
+                    setDireccion(p.direccion);
+                    setDescripcion(p.descripcion);
+                    setUbicacion(p.ubicacion);
+                    setBase(p);
+                  }}
+                >
+                  Cargar lo nuevo
+                </Boton>
+              </div>
+            )}
+          </div>
+        )}
         <BuscadorClave valor={clave} onElegir={setClave} />
         <Campo etiqueta="Dirección" htmlFor="editar-dir" ayuda="Si eliges una sugerencia, también se corrige el punto en el mapa.">
           <EntradaDireccion id="editar-dir" valor={direccion} onCambio={setDireccion} onElegir={(s) => setUbicacion(s.punto)} />

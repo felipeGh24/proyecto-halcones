@@ -213,6 +213,8 @@ select.ui-entrada { padding-right: 32px; appearance: none; background-image: url
 .ui-alerta { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--radio-sm); border: 1px solid; font-size: 13px; }
 .ui-alerta--error { background: var(--rojo-suave); color: var(--rojo); border-color: #fecdca; }
 .ui-alerta--info { background: var(--secundario-suave); color: #115e59; border-color: #99e2d8; }
+.ui-alerta--aviso { background: var(--ambar-suave); color: #8a4b00; border-color: #fcd9a0; }
+[data-tema="oscuro"] .ui-alerta--aviso { background: rgba(245, 158, 11, .14); color: #fcd34d; border-color: rgba(245, 158, 11, .35); }
 .ui-demo { border: 1px dashed #99e2d8; background: var(--secundario-suave); border-radius: var(--radio); padding: 14px 16px; display: grid; gap: 10px; }
 .ui-demo__cuentas { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .ui-demo__cuenta { display: flex; flex-direction: column; align-items: flex-start; gap: 0; text-align: left; padding: 8px 10px; border-radius: var(--radio-sm); border: 1px solid var(--borde); background: #fff; cursor: pointer; min-height: 44px; }
@@ -714,3 +716,13 @@ select.ui-entrada { padding-right: 32px; appearance: none; background-image: url
 .ic__espera p { margin: 0; color: #e0f2fe; font-size: 15px; line-height: 1.5; text-align: center; }
 .ic__espera strong { color: #fff; }
 .ic__acciones { display: grid; gap: 8px; }
+
+/* Aviso antes del cierre de sesión por inactividad */
+.ui-aviso-sesion {
+  position: fixed; z-index: 9999; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  width: min(460px, calc(100vw - 24px)); display: grid; gap: 6px; padding: 16px 18px; border-radius: 16px;
+  background: var(--superficie); color: var(--texto); border: 1px solid var(--borde);
+  box-shadow: 0 18px 48px rgba(15, 23, 42, .28);
+}
+.ui-aviso-sesion span { font-size: 13px; opacity: .8; }
+.ui-aviso-sesion .ui-boton { justify-self: start; margin-top: 4px; }

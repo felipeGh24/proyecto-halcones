@@ -126,7 +126,9 @@ export const USUARIOS_DEMO: Usuario[] = [
 export const USUARIOS_DEMO_VISIBLES: Usuario[] = USUARIOS_DEMO.filter((u) => u.id !== "u-patr2");
 
 const CLAVE_SESION = "plataforma.sesion.v1";
-const INACTIVIDAD_MS = 30 * 60 * 1000;
+/** Central: 2 horas sin tocar la pantalla (con aviso 5 minutos antes). */
+const INACTIVIDAD_MS = 2 * 60 * 60 * 1000;
+export const AVISO_INACTIVIDAD_MS = 5 * 60 * 1000;
 const INACTIVIDAD_PATRULLA_MS = 14 * 60 * 60 * 1000;
 const MAX_INTENTOS = 5;
 const BLOQUEO_MS = 5 * 60 * 1000;
@@ -313,6 +315,14 @@ export function sesionActual(): Sesion | null {
     return null;
   }
   return s;
+}
+
+/** Milisegundos que quedan antes del cierre por inactividad (null si no hay sesión). */
+export function restanteSesion(): number | null {
+  const s = leer<SesionGuardada>(CLAVE_SESION);
+  if (!s) return null;
+  const limite = s.usuario.rol === "patrullero" ? INACTIVIDAD_PATRULLA_MS : INACTIVIDAD_MS;
+  return limite - (Date.now() - s.ultimaActividad);
 }
 
 export function registrarActividad() {

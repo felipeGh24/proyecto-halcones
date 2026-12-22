@@ -9,16 +9,17 @@ import { PuertaPermisos } from "../comun/Permisos";
  * Marco común de la Central con la navegación y los contadores en vivo.
  * Antes de operar se exige abrir el turno de Central (PuertaCentral).
  */
-export function MarcoCentral({ titulo, subtitulo, acciones, children }: { titulo: string; subtitulo?: string; acciones?: ReactNode; children: ReactNode }) {
+export function MarcoCentral({ titulo, subtitulo, acciones, children, sinTurno }: { titulo: string; subtitulo?: string; acciones?: ReactNode; children: ReactNode; /** Páginas de cuenta y administración: no exigen abrir el turno de Central. */ sinTurno?: boolean }) {
   const { procedimientos, moviles, reportes, turnosCentral } = useDatos();
   const usuario = useUsuario();
   const turno = turnoCentralAbierto(turnosCentral, usuario.id);
   const sinLeer = reportes.filter((r) => !r.leidoPorCentral).length;
   const activos = procedimientos.filter((p) => esActivo(p.estado)).length;
   const disponibles = moviles.filter((m) => m.estado === "disponible").length;
+  const Puerta = sinTurno ? SinPuerta : PuertaCentral;
   return (
     <PuertaPermisos ubicacionObligatoria={false}>
-    <PuertaCentral>
+    <Puerta>
     <Marco
       titulo={titulo}
       subtitulo={subtitulo}
@@ -39,6 +40,7 @@ export function MarcoCentral({ titulo, subtitulo, acciones, children }: { titulo
         { a: "/central/lugares", texto: "Lugares y puntos fijos", icono: "pin" },
         { a: "/central/claves", texto: "Claves", icono: "filtro" },
         ...(usuario.rol === "administrador" ? [{ a: "/central/personal", texto: "Personal y accesos", icono: "personas" as const }] : []),
+        ...(MODO_SERVIDOR ? [{ a: "/central/mi-cuenta", texto: "Mi cuenta", icono: "candado" as const }] : []),
         ...(puede(usuario.rol, "configurar") && !MODO_SERVIDOR ? [{ a: "/central/ajustes", texto: "Ajustes (demo)", icono: "ajustes" as const }] : []),
         // Vuelve a «¿Cómo deseas iniciar?» para entrar como patrullero (si el rol lo permite).
         ...(puedeIniciarComo(usuario.rol, "patrulla") ? [{ a: "/elegir", texto: "Cambiar a patrullero", icono: "telefono" as const }] : []),
@@ -48,7 +50,11 @@ export function MarcoCentral({ titulo, subtitulo, acciones, children }: { titulo
       <CambiosDeActividad />
       {children}
     </Marco>
-    </PuertaCentral>
+    </Puerta>
     </PuertaPermisos>
   );
+}
+
+function SinPuerta({ children }: { children: ReactNode }) {
+  return <>{children}</>;
 }

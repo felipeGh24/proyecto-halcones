@@ -1122,3 +1122,12 @@ kbd { display: inline-grid; place-items: center; min-width: 28px; height: 26px; 
   body.imprimiendo-informe .informe-turno__registro li { break-inside: avoid; }
   @page { size: A4; margin: 14mm; }
 }
+
+/* ---------- Contraseñas: restablecer (administrador) y cambiar la propia ---------- */
+.caja-clave { border-top: 1px solid var(--borde); padding-top: 12px; display: grid; gap: 8px; }
+.caja-clave h3 { font-size: 14px; }
+.clave-temporal { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.clave-temporal code { font-size: 18px; letter-spacing: .06em; padding: 8px 12px; border-radius: 10px; background: var(--superficie-2); user-select: all; }
+.fila-botones { display: flex; flex-wrap: wrap; gap: 8px; }
+.form-clave { display: grid; gap: 10px; max-width: 420px; }
+.ver-clave { display: flex; align-items: center; gap: 8px; font-size: 13px; min-height: 32px; }

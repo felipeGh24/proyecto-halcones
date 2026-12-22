@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  actualizarPersona, aprobarSolicitud, cargarPersonal, escucharSolicitudes, fechaHora, invitarCorreo, MODO_SERVIDOR, quitarInvitacion,
+  actualizarPersona, aprobarSolicitud, cargarPersonal, escucharSolicitudes, fechaHora, invitarCorreo, MODO_SERVIDOR, quitarInvitacion, restablecerContrasena,
   rechazarSolicitud, ROLES, useDatos, type DatosPersonal, type PersonaConAcceso, type Rol, type SolicitudAcceso,
 } from "@plataforma/datos";
 import { avisar, Boton, Campo, Insignia, Modal, Segmentos, Tarjeta, useUsuario, Vacio } from "@plataforma/ui";
@@ -16,6 +16,7 @@ const ACCIONES: Record<string, string> = {
   reactivar_usuario: "Reactivó la cuenta",
   invitar: "Pre-autorizó un correo",
   quitar_invitacion: "Quitó una pre-autorización",
+  restablecer_contrasena: "Restableció la contraseña",
 };
 
 /**
@@ -45,7 +46,7 @@ export function Personal() {
 
   if (!MODO_SERVIDOR) {
     return (
-      <MarcoCentral titulo="Personal y accesos">
+      <MarcoCentral titulo="Personal y accesos" sinTurno>
         <div className="pagina">
           <Vacio icono="personas" titulo="Disponible con datos reales">
             En modo demostración las cuentas son ficticias. Con el servidor conectado, aquí se aprueban las solicitudes y se asignan los roles.
@@ -58,7 +59,7 @@ export function Personal() {
   const pendientes = datos?.solicitudes.filter((s) => s.estado === "pendiente") ?? [];
 
   return (
-    <MarcoCentral titulo="Personal y accesos" subtitulo="Quién entra a la plataforma y con qué rol">
+    <MarcoCentral titulo="Personal y accesos" subtitulo="Quién entra a la plataforma y con qué rol" sinTurno>
       <div className="pagina">
         {error && <div className="ui-alerta ui-alerta--error" role="alert">{error}</div>}
         <div className="barra-filtros">
@@ -280,6 +281,21 @@ function EditarPersona({ p, esYo, onCerrar, alCambiar }: { p: PersonaConAcceso; 
   const [rol, setRol] = useState<Rol>(p.rol);
   const [movil, setMovil] = useState<string | null>(p.movilId);
   const [ocupado, setOcupado] = useState(false);
+  const [confirmarClave, setConfirmarClave] = useState(false);
+  const [clave, setClave] = useState<string | null>(null);
+
+  async function restablecer() {
+    setOcupado(true);
+    try {
+      setClave(await restablecerContrasena(p.id));
+      setConfirmarClave(false);
+      alCambiar();
+    } catch (e) {
+      avisar((e as Error).message);
+    } finally {
+      setOcupado(false);
+    }
+  }
 
   async function guardar(activo: boolean) {
     setOcupado(true);
@@ -322,6 +338,34 @@ function EditarPersona({ p, esYo, onCerrar, alCambiar }: { p: PersonaConAcceso; 
           </Campo>
         )}
         <p className="pequeno texto-2">Desactivar quita el acceso de inmediato y conserva su historial. Cada cambio queda en el registro.</p>
+        {!esYo && p.activo && (
+          <section className="caja-clave" aria-labelledby="titulo-clave">
+            <h3 id="titulo-clave">Contraseña</h3>
+            {clave ? (
+              <>
+                <p className="pequeno">Entrégale esta contraseña temporal a {p.nombre} en persona o por un medio seguro. No se volverá a mostrar.</p>
+                <div className="clave-temporal">
+                  <code>{clave}</code>
+                  <Boton onClick={() => void navigator.clipboard?.writeText(clave).then(() => avisar("Contraseña copiada."), () => avisar("No se pudo copiar; anótala."))}>Copiar</Boton>
+                </div>
+                <p className="pequeno texto-2">Sus sesiones abiertas se cerraron. Al entrar, puede cambiarla en «Cambiar mi contraseña».</p>
+              </>
+            ) : confirmarClave ? (
+              <>
+                <p className="pequeno">Se creará una contraseña temporal y {p.nombre} saldrá de los equipos donde tenga la sesión abierta.</p>
+                <div className="fila-botones">
+                  <Boton onClick={() => setConfirmarClave(false)} disabled={ocupado}>Cancelar</Boton>
+                  <Boton variante="primario" onClick={restablecer} disabled={ocupado}>Sí, restablecer</Boton>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="pequeno texto-2">Si olvidó su contraseña, genera una temporal para entregársela.</p>
+                <Boton icono="candado" onClick={() => setConfirmarClave(true)}>Restablecer contraseña</Boton>
+              </>
+            )}
+          </section>
+        )}
       </div>
     </Modal>
   );
