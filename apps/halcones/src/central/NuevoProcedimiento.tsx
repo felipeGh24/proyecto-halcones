@@ -230,8 +230,8 @@ export function NuevoProcedimiento({ onCerrar, onCreado, telefonoInicial = "" }:
                   )}
                   <div className="asignacion__pie">
                     <span className="pequeno texto-3">{seleccionTocada.current ? "Elegidas por el operador" : "Propuesta: el móvil libre más cercano"}</span>
-                    <button type="button" className="ui-boton ui-boton--secundario" onClick={() => setVerLista((v) => !v)}>
-                      {verLista ? "Ocultar unidades" : "Elegir unidades"}
+                    <button type="button" className="enlace-boton" aria-expanded={verLista} onClick={() => setVerLista((v) => !v)}>
+                      {verLista ? "Ocultar lista" : "Cambiar o sumar unidades"}
                     </button>
                   </div>
                   {verLista && (

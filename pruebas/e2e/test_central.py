@@ -65,7 +65,7 @@ def test_turno_central_completo(pagina):
     p.locator("button", has_text="Cerrar turno").first.click()
     p.wait_for_timeout(600)
     modal = p.text_content(".ui-modal")
-    assert "Quiénes estuvieron en la Central" in modal and "Camila Rojas" in modal
+    assert "Personal en la Central" in modal and "Camila Rojas" in modal
     assert "Modificó" in modal and "Canceló" in modal
     p.fill("#tc-entrega", "Queda el robo de Independencia sin móvil")
     p.click("text=Cerrar turno y guardar")

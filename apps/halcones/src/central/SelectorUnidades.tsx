@@ -45,24 +45,28 @@ export function SelectorUnidades({
   return (
     <div className="unidades">
       <div className="unidades__atajos" role="group" aria-label="Selección rápida">
-        <button type="button" className="ui-boton ui-boton--secundario" disabled={!libres.length} onClick={() => onCambio(libres.slice(0, 1).map((u) => u.id))}>
-          Solo la más cercana
-        </button>
-        <button type="button" className="ui-boton ui-boton--secundario" disabled={libres.length < 2} onClick={() => onCambio(libres.slice(0, 2).map((u) => u.id))}>
-          Las 2 más cercanas
-        </button>
-        <button type="button" className="ui-boton ui-boton--secundario" disabled={libres.length < 3} onClick={() => onCambio(libres.slice(0, 3).map((u) => u.id))}>
-          Las 3 más cercanas
-        </button>
-        <button type="button" className="ui-boton ui-boton--secundario" disabled={!libres.length} onClick={() => onCambio(libres.filter((u) => u.tipo === "movil").map((u) => u.id))}>
-          Todos los móviles libres ({libres.filter((u) => u.tipo === "movil").length})
-        </button>
-        <button type="button" className="ui-boton ui-boton--secundario" disabled={!libres.length} onClick={() => onCambio(libres.map((u) => u.id))}>
-          Todas las unidades libres ({libres.length})
-        </button>
-        <button type="button" className="ui-boton ui-boton--fantasma" disabled={!seleccion.length} onClick={() => onCambio([])}>
-          Ninguna
-        </button>
+        <span className="unidades__atajos-titulo">Selección rápida</span>
+        {[
+          { texto: "La más cercana", ids: libres.slice(0, 1), ver: libres.length >= 1 },
+          { texto: "2 más cercanas", ids: libres.slice(0, 2), ver: libres.length >= 2 },
+          { texto: "3 más cercanas", ids: libres.slice(0, 3), ver: libres.length >= 3 },
+          { texto: `Todos los móviles (${libres.filter((u) => u.tipo === "movil").length})`, ids: libres.filter((u) => u.tipo === "movil"), ver: libres.filter((u) => u.tipo === "movil").length > 1 },
+          { texto: `Todas las libres (${libres.length})`, ids: libres, ver: libres.length > 1 },
+        ]
+          .filter((o) => o.ver)
+          .map((o) => {
+            const activo = o.ids.length === seleccion.length && o.ids.every((u, i) => seleccion[i] === u.id);
+            return (
+              <button key={o.texto} type="button" className={`chip-atajo${activo ? " chip-atajo--activo" : ""}`} aria-pressed={activo} onClick={() => onCambio(o.ids.map((u) => u.id))}>
+                {o.texto}
+              </button>
+            );
+          })}
+        {seleccion.length > 0 && (
+          <button type="button" className="chip-atajo chip-atajo--quitar" onClick={() => onCambio([])}>
+            Ninguna
+          </button>
+        )}
       </div>
       <ul className="unidades__lista">
         {libres.map((u) => {
