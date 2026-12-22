@@ -65,6 +65,16 @@ export function ApoyoEnCentral() {
               <Boton variante="fantasma" onClick={() => navegar(`/central?proc=${encodeURIComponent(p.id)}`)}>
                 Elegir
               </Boton>
+              <Boton
+                variante="fantasma"
+                icono="cerrar"
+                onClick={() => {
+                  obtenerCliente().cambiarEstado(p.id, "cancelado", usuario, { nota: "Alerta de apoyo cerrada por la Central" });
+                  avisar("Alerta de apoyo cerrada.");
+                }}
+              >
+                Cerrar alerta
+              </Boton>
             </div>
           </div>
         );
