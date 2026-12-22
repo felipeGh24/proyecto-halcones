@@ -4,7 +4,7 @@ import type { UbicacionEnVivo } from "./ubicacionEnVivo";
 import { InstalarApp } from "./InstalarApp";
 import type { PreferenciaNoche } from "./Herramientas";
 import { Boton, Insignia, Vacio, VistaAdjuntos, useUsuario , Segmentos } from "@plataforma/ui";
-import { ComplementarReporte } from "./NuevoReporte";
+import { ComplementarReporte, EditarReporte, VincularReporte } from "./NuevoReporte";
 import { participo, type TurnoActual } from "./turnoActual";
 
 /** Mis reportes: enviar uno nuevo o añadir información a uno ya enviado. */
@@ -22,6 +22,9 @@ export function PestanaReportes({ turno, onNuevo, onCompletar }: { turno: TurnoA
   );
   const [abierto, setAbierto] = useState<string | null>(mios[0]?.id ?? null);
   const [complementar, setComplementar] = useState<Reporte | null>(null);
+  const [editar, setEditar] = useState<Reporte | null>(null);
+  const [vincular, setVincular] = useState<Reporte | null>(null);
+  const folioDe = (id: string) => reportes.find((x) => x.id === id)?.folio ?? "otro reporte";
   const deEsteTurno = mios.filter((r) => r.creadoEn >= turno.iniciadoEn).length;
 
   return (
@@ -75,6 +78,8 @@ export function PestanaReportes({ turno, onNuevo, onCompletar }: { turno: TurnoA
                 <span className="detalle__fila">
                   <Insignia tono={r.leidoPorCentral ? "ok" : "neutro"}>{r.leidoPorCentral ? "Leído por la Central" : "Enviado"}</Insignia>
                   {r.complementos.length > 0 && <Insignia>+{r.complementos.length} añadidos</Insignia>}
+                  {(r.ediciones?.length ?? 0) > 0 && <Insignia tono="alerta">Modificado</Insignia>}
+                  {(r.vinculados?.length ?? 0) > 0 && <Insignia>Vinculado</Insignia>}
                 </span>
               </button>
               {abierto === r.id && (
@@ -91,9 +96,23 @@ export function PestanaReportes({ turno, onNuevo, onCompletar }: { turno: TurnoA
                       {c.adjuntos.length > 0 && <VistaAdjuntos adjuntos={c.adjuntos} />}
                     </div>
                   ))}
-                  <Boton icono="mas" onClick={() => setComplementar(r)}>
-                    Añadir a este reporte
-                  </Boton>
+                  {(r.vinculados?.length ?? 0) > 0 && (
+                    <p className="pequeno texto-2">Vinculado con: {(r.vinculados ?? []).map(folioDe).join(", ")}</p>
+                  )}
+                  {r.ediciones?.length ? <p className="pequeno texto-3">Modificado a las {hora(r.ediciones[r.ediciones.length - 1].en)}</p> : null}
+                  <div className="reporte__acciones">
+                    <Boton variante="primario" icono="mas" onClick={() => setComplementar(r)}>
+                      Añadir información
+                    </Boton>
+                    {r.creadoEn >= turno.iniciadoEn && (
+                      <Boton icono="editar" onClick={() => setEditar(r)}>
+                        Modificar
+                      </Boton>
+                    )}
+                    <Boton icono="enlace" onClick={() => setVincular(r)}>
+                      Vincular a otro reporte
+                    </Boton>
+                  </div>
                 </div>
               )}
             </li>
@@ -101,6 +120,8 @@ export function PestanaReportes({ turno, onNuevo, onCompletar }: { turno: TurnoA
         </ul>
       )}
       {complementar && <ComplementarReporte reporteId={complementar.id} folio={complementar.folio} onCerrar={() => setComplementar(null)} />}
+      {editar && <EditarReporte reporte={editar} turno={turno} onCerrar={() => setEditar(null)} />}
+      {vincular && <VincularReporte reporte={reportes.find((x) => x.id === vincular.id) ?? vincular} onCerrar={() => setVincular(null)} />}
     </div>
   );
 }

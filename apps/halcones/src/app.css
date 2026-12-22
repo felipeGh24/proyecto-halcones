@@ -966,3 +966,69 @@ kbd { display: inline-grid; place-items: center; min-width: 28px; height: 26px; 
 .permisos__fila--ok > svg { color: #16a34a; }
 .permisos__ayuda { color: #b45309; font-weight: 600; }
 .permisos__pie { display: grid; gap: 8px; text-align: center; }
+
+/* =====================================================================
+   Ajustes 21-12-2026 · celular (iPhone y Android), modo oscuro y botones
+   ===================================================================== */
+
+/* --- Modo oscuro: nada de tarjetas blancas con letra clara --- */
+:root:is([data-tema="noche"], [data-tema="oscuro"]) :is(
+  .paso-turno, .checklist, .tarjeta-proc, .patrulla__proc, .contador__boton, .flota__fila, .consola__estado, .consola__lado,
+  .derivar__boton, kbd, .chip-clave, .chip-simular, .instalar, .gps-paso, .texto-compartir__texto, .tarjeta-reporte,
+  .reporte__complemento, .permisos__tarjeta, .ui-demo__cuenta, .lista-vincular li, .elegir__opcion, .elegir .ui-alerta, .patrulla__pie
+) { background: var(--fondo); color: var(--texto); border-color: var(--borde); }
+:root:is([data-tema="noche"], [data-tema="oscuro"]) .ui-modal__pie { background: var(--superficie); border-color: var(--borde); }
+:root:is([data-tema="noche"], [data-tema="oscuro"]) .ui-campo__etiqueta,
+:root:is([data-tema="noche"], [data-tema="oscuro"]) .paso-turno__titulo,
+:root:is([data-tema="noche"], [data-tema="oscuro"]) .checklist--desplegable > summary { color: var(--texto); }
+:root:is([data-tema="noche"], [data-tema="oscuro"]) .texto-compartir { background: #13254a; border-color: #2a4378; }
+:root:is([data-tema="noche"], [data-tema="oscuro"]) .pendientes__item { background: #2a2006; border-color: #78350f; color: #fde68a; }
+:root:is([data-tema="noche"], [data-tema="oscuro"]) .antecedentes__nota { background: #2a1606; border-color: #7c2d12; color: #fed7aa; }
+:root:is([data-tema="noche"], [data-tema="oscuro"]) .patrulla__cabeza { background: linear-gradient(120deg, #0a1430, #16275e 70%, #1f4fd1); color: #e8edf2; }
+:root:is([data-tema="noche"], [data-tema="oscuro"]) .patrulla__cabeza :is(.texto-3, .pequeno, strong) { color: #c7d2fe; }
+:root:is([data-tema="noche"], [data-tema="oscuro"]) .turno-central { background: var(--superficie); }
+
+/* --- Botones: más grandes, con respuesta al toque y estados claros --- */
+.ui-boton { border-radius: 12px; font-weight: 600; transition: transform 0.08s ease, background-color 0.15s ease, box-shadow 0.15s ease; -webkit-tap-highlight-color: transparent; }
+.ui-boton:active:not(:disabled) { transform: scale(0.97); }
+.ui-boton--primario { box-shadow: 0 2px 8px rgba(29, 78, 216, 0.25); }
+.ui-boton--primario:disabled { box-shadow: none; }
+.ui-boton:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
+
+/* --- Celular (iPhone y Android) --- */
+@media (max-width: 700px) {
+  /* 16 px evita que el iPhone haga zoom al escribir */
+  .ui-entrada, select.ui-entrada, textarea.ui-entrada, .patrulla input, .patrulla select, .patrulla textarea { font-size: 16px; }
+  .ui-boton { min-height: 48px; font-size: 16px; padding-inline: 16px; }
+  .ui-modal__pie { flex-wrap: wrap; gap: 8px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
+  .ui-modal__pie .ui-boton { flex: 1 1 140px; }
+
+  /* Portada de la Central: título en una línea y botones debajo */
+  .turno-central { padding: 12px; }
+  .turno-central__cabeza { flex-direction: column; align-items: stretch; gap: 14px; padding: 18px 16px; border-radius: 16px; }
+  .turno-central__cabeza h1 { font-size: 22px; line-height: 1.2; overflow-wrap: normal; word-break: normal; }
+  .turno-central__portada { gap: 12px; }
+  .turno-central__foto { width: 64px; height: 64px; object-fit: cover; border-radius: 12px; flex: none; }
+  .turno-central__acciones { flex-wrap: wrap; gap: 8px; }
+  .turno-central__acciones > * { flex: 1 1 auto; justify-content: center; }
+
+  .paso-turno { padding: 14px; border-radius: 14px; }
+  .patrulla__bienvenida { grid-template-columns: 72px 1fr; }
+}
+@media (max-width: 380px) {
+  .turno-central__cabeza h1 { font-size: 20px; }
+  .patrulla__pestanas button { font-size: 10px; }
+}
+
+/* --- Reportes: añadir, modificar y vincular --- */
+.reporte__acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.reporte__acciones .ui-boton { flex: 1 1 150px; }
+.lista-vincular { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.lista-vincular li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 10px 12px; border: 1px solid var(--borde); border-radius: 12px; background: var(--fondo); }
+.lista-vincular li > span { flex: 1 1 200px; min-width: 0; }
+.enlace-boton { border: 0; background: none; padding: 2px 4px; color: var(--primario); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.reporte__ediciones { padding: 8px 12px; border-radius: 10px; background: var(--ambar-suave, #fffaeb); border: 1px solid #fcd34d; }
+.reporte__ediciones summary { cursor: pointer; font-size: 14px; font-weight: 600; }
+:root:is([data-tema="noche"], [data-tema="oscuro"]) .reporte__ediciones { background: #2a2006; border-color: #78350f; }
+:root:is([data-tema="noche"], [data-tema="oscuro"]) .patrulla__cabeza :is(h1, h2, strong) { color: #f1f5ff; }
+.turno-central__acciones > .ui-insignia { flex: none; }

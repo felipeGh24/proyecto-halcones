@@ -242,6 +242,10 @@ export interface Reporte {
   /** Lo que se añade después al mismo reporte. */
   complementos: EntradaReporte[];
   leidoPorCentral: boolean;
+  /** Otros reportes del mismo hecho (por ejemplo, dos móviles en el mismo lugar). */
+  vinculados?: string[];
+  /** Cambios hechos por su autor durante el turno: queda lo que decía antes. */
+  ediciones?: { en: string; porNombre: string; antes: { tipo: TipoReporte; direccion: string; observaciones: string } }[];
   /** Campos de la planilla de transcripción. */
   clasificacion?: import("./planilla").Clasificacion;
   /** «planilla»: traído desde una planilla de transcripción anterior (Análisis → Planilla → Importar). */

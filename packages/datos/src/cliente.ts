@@ -141,6 +141,10 @@ export interface ClienteDatos {
   importarReportes(rs: import("./planilla-filas").ReporteImportado[], por: Usuario): number;
   /** Añade texto, fotos o videos a un reporte ya enviado. */
   complementarReporte(id: string, texto: string, adjuntos: Adjunto[], por: Usuario): void;
+  /** Su autor corrige el reporte durante su turno (queda lo que decía antes y la Central lo ve como nuevo). */
+  editarReporte(id: string, cambios: { tipo: TipoReporte; direccion: string; observaciones: string }, desdeTurno: string, por: Usuario): void;
+  /** Une dos reportes del mismo hecho (o los separa). */
+  vincularReportes(a: string, b: string, por: Usuario, unir?: boolean): void;
   marcarReporteLeido(id: string, por?: Usuario): void;
   registrarDescarga(por: Usuario, proc: Pick<Procedimiento, "id" | "folio">): void;
   /** Solo demo: avanza un paso de la operación simulada. */
@@ -1027,6 +1031,42 @@ export class ClienteDemo implements ClienteDatos {
     this.anotar(por, "reporte", `Importación de planilla: ${nuevos.length} registro${nuevos.length === 1 ? "" : "s"}`);
     this.confirmar();
     return nuevos.length;
+  }
+
+  editarReporte(id: string, cambios: { tipo: TipoReporte; direccion: string; observaciones: string }, desdeTurno: string, por: Usuario) {
+    const r = (this.datos.reportes ?? []).find((x) => x.id === id);
+    if (!r) throw new Error("Reporte no encontrado");
+    if (r.usuarioId !== por.id) throw new Error("Solo quien envió el reporte puede modificarlo");
+    if (r.creadoEn < desdeTurno) throw new Error("Solo se pueden modificar los reportes del turno en curso. Usa «Añadir información».");
+    if (cambios.direccion.trim().length < 3) throw new Error("Escribe la dirección");
+    const antes = { tipo: r.tipo, direccion: r.direccion, observaciones: r.observaciones };
+    if (antes.tipo === cambios.tipo && antes.direccion === cambios.direccion.trim() && antes.observaciones === cambios.observaciones.trim()) return;
+    const ahora = new Date().toISOString();
+    this.datos.reportes = this.datos.reportes.map((x) =>
+      x.id === id
+        ? { ...x, tipo: cambios.tipo, direccion: cambios.direccion.trim(), observaciones: cambios.observaciones.trim(), leidoPorCentral: false, ediciones: [...(x.ediciones ?? []), { en: ahora, porNombre: this.nombreDe(por), antes }] }
+        : x,
+    );
+    this.anotar(por, "reporte", `Modifica el reporte ${r.folio}`);
+    this.confirmar();
+  }
+
+  vincularReportes(a: string, b: string, por: Usuario, unir = true) {
+    if (a === b) return;
+    const ra = (this.datos.reportes ?? []).find((x) => x.id === a);
+    const rb = (this.datos.reportes ?? []).find((x) => x.id === b);
+    if (!ra || !rb) throw new Error("Reporte no encontrado");
+    const central = ["administrador", "supervisor", "operador", "jefatura"].includes(por.rol);
+    if (!central && ra.usuarioId !== por.id && rb.usuarioId !== por.id) throw new Error("Solo puedes vincular tus propios reportes");
+    const cambia = (r: Reporte, otro: string) => {
+      const v = new Set(r.vinculados ?? []);
+      if (unir) v.add(otro);
+      else v.delete(otro);
+      return { ...r, vinculados: [...v] };
+    };
+    this.datos.reportes = this.datos.reportes.map((x) => (x.id === a ? cambia(x, b) : x.id === b ? cambia(x, a) : x));
+    this.anotar(por, "reporte", `${unir ? "Vincula" : "Separa"} los reportes ${ra.folio} y ${rb.folio}`);
+    this.confirmar();
   }
 
   complementarReporte(id: string, texto: string, adjuntos: Adjunto[], por: Usuario) {

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
-import { infoDeClave, obtenerClave, PRIORIDADES, type Prioridad } from "@plataforma/datos";
+import { infoDeClave, MODO_SERVIDOR, obtenerClave, PRIORIDADES, type Prioridad } from "@plataforma/datos";
 import { Icono, type NombreIcono } from "./Icono";
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
@@ -62,6 +62,8 @@ export function Semaforo({ claveNumero, prioridad, conClave }: { claveNumero?: n
 
 /* ---------- Insignia ---------- */
 export function Insignia({ tono = "neutro", punto, children }: { tono?: "neutro" | "info" | "ok" | "alerta" | "peligro" | "demo"; punto?: boolean; children: ReactNode }) {
+  // Con datos reales no hay nada de demostración que avisar.
+  if (tono === "demo" && MODO_SERVIDOR) return null;
   return (
     <span className={cx("ui-insignia", tono !== "neutro" && `ui-insignia--${tono}`)}>
       {punto && <span className="ui-insignia__punto" aria-hidden />}
