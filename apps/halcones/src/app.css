@@ -1042,3 +1042,6 @@ kbd { display: inline-grid; place-items: center; min-width: 28px; height: 26px; 
 :root:is([data-tema="noche"], [data-tema="oscuro"]) .reporte__ediciones { background: #2a2006; border-color: #78350f; }
 :root:is([data-tema="noche"], [data-tema="oscuro"]) .patrulla__cabeza :is(h1, h2, strong) { color: #f1f5ff; }
 .turno-central__acciones > .ui-insignia { flex: none; }
+.apoyo-central__cerrar { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.25); }
+.apoyo-central__cerrar > span { font-weight: 600; margin-right: 4px; }
+.apoyo-central__fila { flex-wrap: wrap; }

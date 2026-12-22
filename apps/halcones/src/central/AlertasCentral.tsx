@@ -15,6 +15,7 @@ export function ApoyoEnCentral() {
   const navegar = useNavigate();
   const pendientes = procedimientos.filter((p) => p.apoyoDe && p.estado === "recibido");
   const [, refrescar] = useState(0);
+  const [cerrando, setCerrando] = useState<string | null>(null);
 
   useEffect(() => {
     if (!pendientes.length) return;
@@ -65,7 +66,27 @@ export function ApoyoEnCentral() {
               <Boton variante="fantasma" onClick={() => navegar(`/central?proc=${encodeURIComponent(p.id)}`)}>
                 Elegir
               </Boton>
+              <Boton variante="fantasma" icono="cerrar" onClick={() => setCerrando(cerrando === p.id ? null : p.id)}>
+                Cerrar alerta
+              </Boton>
             </div>
+            {cerrando === p.id && (
+              <div className="apoyo-central__cerrar">
+                <span>¿Por qué se cierra sin enviar apoyo?</span>
+                {["Era una prueba", "Ya está atendido", "La unidad canceló por radio"].map((m) => (
+                  <Boton
+                    key={m}
+                    onClick={() => {
+                      obtenerCliente().cambiarEstado(p.id, "cancelado", usuario, { nota: `Solicitud de apoyo cerrada: ${m}` });
+                      setCerrando(null);
+                      avisar("Alerta de apoyo cerrada. Queda registrada en la bitácora.");
+                    }}
+                  >
+                    {m}
+                  </Boton>
+                ))}
+              </div>
+            )}
           </div>
         );
       })}
