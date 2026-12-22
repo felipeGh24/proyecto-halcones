@@ -57,7 +57,7 @@ def test_flujo_patrulla_y_central(pagina, foto):
     assert "PROCEDIMIENTO" in p.text_content(".texto-compartir")
     p.click("text=Listo")
     p.click(".patrulla__pestanas >> text=Reportes")
-    p.click("text=Añadir a este reporte")
+    p.click("text=Añadir información")
     p.fill("#comp", "Llega Carabineros.")
     p.locator(".ui-modal button", has_text="Añadir").last.click()
     p.wait_for_timeout(500)

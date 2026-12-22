@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { CONTRASENA_DEMO, modulosDe, ROLES, tieneAlgunAcceso, USUARIOS_DEMO_VISIBLES } from "@plataforma/datos";
 import { Icono } from "./Icono";
 import { LogoHalcones } from "./Logo";
@@ -19,6 +19,7 @@ export function IngresoCiudad({
   setError,
   enviando,
   onEnviar,
+  servidor,
 }: {
   correo: string;
   setCorreo: (v: string) => void;
@@ -28,6 +29,8 @@ export function IngresoCiudad({
   setError: (v: string) => void;
   enviando: boolean;
   onEnviar: (e: FormEvent) => void;
+  /** Con cuentas reales: reemplaza el formulario y las cuentas de demostración. */
+  servidor?: ReactNode;
 }) {
   const [ver, setVer] = useState(false);
   const [cuentas, setCuentas] = useState(false);
@@ -52,11 +55,14 @@ export function IngresoCiudad({
           </p>
         </header>
 
-        <p className="ic__demo" role="note">
-          <Icono nombre="alerta" tamano={15} /> Modo demostración · datos ficticios, solo en este navegador
-        </p>
+        {!servidor && (
+          <p className="ic__demo" role="note">
+            <Icono nombre="alerta" tamano={15} /> Modo demostración · datos ficticios, solo en este navegador
+          </p>
+        )}
 
         <section className="ic__tarjeta" aria-labelledby="ic-titulo">
+          {servidor ?? (<>
           <h2 id="ic-titulo">Ingresar</h2>
 
           {error && (
@@ -117,6 +123,7 @@ export function IngresoCiudad({
               </div>
             </div>
           )}
+          </>)}
 
           <ul className="ic__modulos" aria-label="Módulos de la plataforma">
             <li>
@@ -135,7 +142,7 @@ export function IngresoCiudad({
         </section>
 
         <p className="ic__aviso">
-          <Icono nombre="candado" tamano={13} /> Acceso exclusivo para personal autorizado. El acceso queda registrado; la sesión se cierra tras 30 minutos sin uso.
+          <Icono nombre="candado" tamano={13} /> Acceso exclusivo para personal autorizado. El acceso queda registrado.
         </p>
       </div>
     </div>

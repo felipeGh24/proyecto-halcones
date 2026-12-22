@@ -1,5 +1,7 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { consultarAcceso, MODO_SERVIDOR, recienSalio, type EstadoAcceso } from "@plataforma/datos";
+import { IngresoServidor } from "./IngresoServidor";
 import { CONTRASENA_DEMO, iniciarSesion, modulosDe, PLATAFORMA, ROLES, SISTEMAS, tieneAlgunAcceso, USUARIOS_DEMO_VISIBLES, type Sesion } from "@plataforma/datos";
 import { urlRuta } from "./Marco";
 import { Boton, Campo, Insignia } from "./componentes";
@@ -64,6 +66,37 @@ export function PantallaIngreso({ puntos, destino }: { puntos: string[]; destino
   const info = SISTEMAS[sistema];
   const esHalcones = sistema === "halcones";
   const [entrada, setEntrada] = useState(() => esHalcones && debeMostrarEntrada());
+  const [acceso, setAcceso] = useState<EstadoAcceso | null>(null);
+  const [revisando, setRevisando] = useState(MODO_SERVIDOR && !recienSalio());
+
+  function irDentro(s: Sesion) {
+    entrar(s);
+    const desde = (ubicacion.state as { desde?: string } | null)?.desde;
+    navegar(!esHalcones && desde && desde !== "/ingreso" ? desde : destino(s), { replace: true });
+  }
+
+  // Con cuentas reales: si ya hay sesión (o se vuelve de Google), se revisa el acceso sin pedir la contraseña.
+  useEffect(() => {
+    if (!MODO_SERVIDOR) return;
+    if (recienSalio()) {
+      if (!esHalcones) location.assign(urlRuta("halcones", "/ingreso"));
+      return;
+    }
+    let vivo = true;
+    void consultarAcceso()
+      .then((a) => {
+        if (!vivo) return;
+        if (a.tipo === "activo") irDentro(a.sesion);
+        else if (a.tipo !== "sin_sesion") setAcceso(a);
+        else if (!esHalcones) location.assign(urlRuta("halcones", "/ingreso"));
+      })
+      .catch((e: Error) => vivo && setError(e.message))
+      .finally(() => vivo && setRevisando(false));
+    return () => {
+      vivo = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
@@ -76,20 +109,45 @@ export function PantallaIngreso({ puntos, destino }: { puntos: string[]; destino
     const r = await iniciarSesion(correo, contrasena, sistema);
     setEnviando(false);
     if (!r.ok) {
+      if (r.acceso) setAcceso(r.acceso);
       setError(r.error);
       return;
     }
-    entrar(r.sesion);
-    const desde = (ubicacion.state as { desde?: string } | null)?.desde;
     // En Halcones siempre se elige cómo iniciar (Central o patrullero), aunque la sesión anterior quedara en otra pantalla.
-    navegar(!esHalcones && desde && desde !== "/ingreso" ? desde : destino(r.sesion), { replace: true });
+    irDentro(r.sesion);
   }
 
   if (esHalcones) {
     return (
       <main className="ui-ingreso-ciudad">
         {entrada && <EntradaAnimada onFin={() => setEntrada(false)} />}
-        <IngresoCiudad correo={correo} setCorreo={setCorreo} contrasena={contrasena} setContrasena={setContrasena} error={error} setError={setError} enviando={enviando} onEnviar={enviar} />
+        <IngresoCiudad
+          correo={correo}
+          setCorreo={setCorreo}
+          contrasena={contrasena}
+          setContrasena={setContrasena}
+          error={error}
+          setError={setError}
+          enviando={enviando}
+          onEnviar={enviar}
+          servidor={
+            MODO_SERVIDOR ? (
+              revisando ? (
+                <p className="ic__nota" role="status">Revisando tu acceso…</p>
+              ) : (
+                <IngresoServidor correo={correo} setCorreo={setCorreo} contrasena={contrasena} setContrasena={setContrasena} error={error} setError={setError} enviando={enviando} onEnviar={enviar} acceso={acceso} setAcceso={setAcceso} />
+              )
+            ) : undefined
+          }
+        />
+      </main>
+    );
+  }
+
+  if (MODO_SERVIDOR) {
+    return (
+      <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24 }}>
+        <p className="texto-2" role="status">{error || "Revisando tu acceso…"}</p>
       </main>
     );
   }

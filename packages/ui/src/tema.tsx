@@ -48,7 +48,10 @@ export function useTema(): [Tema, (t: Tema) => void] {
     };
   }, []);
   function cambiar(t: Tema) {
+    // El botón sol / luna manda: apaga el modo noche automático para que el cambio se vea al tiro.
+    nocheActiva = false;
     try {
+      localStorage.setItem("plataforma.modo-noche.v1", "nunca");
       localStorage.setItem(CLAVE, t);
     } catch {
       /* igual se aplica en esta pestaña */

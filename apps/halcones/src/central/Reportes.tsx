@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { fechaHora, hora, normalizar, obtenerClave, obtenerCliente, TIPOS_REPORTE, useDatos, type Reporte, type TipoReporte, textoReporte } from "@plataforma/datos";
-import { Insignia, Segmentos, useUsuario, Vacio, VistaAdjuntos, TextoParaCompartir } from "@plataforma/ui";
+import { avisar, Boton, Insignia, Segmentos, useUsuario, Vacio, VistaAdjuntos, TextoParaCompartir } from "@plataforma/ui";
+import { descargarReporte } from "./descargarReporte";
 import { MarcoCentral } from "./MarcoCentral";
 
 type Filtro = "todos" | "sin_leer";
@@ -102,6 +103,14 @@ export function Reportes() {
               <header>
                 <span className="pequeno texto-3 num">{sel.folio}</span>
                 <h2>{TIPOS_REPORTE[sel.tipo]}</h2>
+                <Boton
+                  icono="descargar"
+                  onClick={() =>
+                    void descargarReporte(sel, procedimientos.find((x) => x.id === sel.procedimientoId), usuario).catch((e: Error) => avisar(e.message))
+                  }
+                >
+                  Descargar reporte
+                </Boton>
               </header>
               <dl className="reporte__datos">
                 <div>
@@ -141,6 +150,31 @@ export function Reportes() {
                   </p>
                 ) : null;
               })()}
+              {(sel.vinculados?.length ?? 0) > 0 && (
+                <p className="detalle__fila">
+                  <span className="pequeno texto-3">Vinculado con:</span>
+                  {(sel.vinculados ?? []).map((id) => {
+                    const otro = reportes.find((x) => x.id === id);
+                    return otro ? (
+                      <button key={id} type="button" className="enlace-boton" onClick={() => abrir(otro)}>
+                        {otro.folio} · {otro.unidad}
+                      </button>
+                    ) : null;
+                  })}
+                </p>
+              )}
+              {sel.ediciones?.length ? (
+                <details className="reporte__ediciones">
+                  <summary>
+                    Modificado {sel.ediciones.length === 1 ? "1 vez" : `${sel.ediciones.length} veces`} por su autor · último cambio {fechaHora(sel.ediciones[sel.ediciones.length - 1].en)}
+                  </summary>
+                  {sel.ediciones.map((e, i) => (
+                    <p key={i} className="pequeno texto-2">
+                      Antes ({fechaHora(e.en)}): {TIPOS_REPORTE[e.antes.tipo]} · {e.antes.direccion} — {e.antes.observaciones || "sin observaciones"}
+                    </p>
+                  ))}
+                </details>
+              ) : null}
               <section>
                 <h3>Observaciones</h3>
                 <p>{sel.observaciones || <span className="texto-3">Sin observaciones</span>}</p>

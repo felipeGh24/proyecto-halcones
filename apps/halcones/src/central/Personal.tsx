@@ -1,0 +1,423 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  actualizarPersona, aprobarSolicitud, cargarPersonal, escucharSolicitudes, fechaHora, invitarCorreo, MODO_SERVIDOR, quitarInvitacion,
+  rechazarSolicitud, ROLES, useDatos, type DatosPersonal, type PersonaConAcceso, type Rol, type SolicitudAcceso,
+} from "@plataforma/datos";
+import { avisar, Boton, Campo, Insignia, Modal, Segmentos, Tarjeta, useUsuario, Vacio } from "@plataforma/ui";
+import { MarcoCentral } from "./MarcoCentral";
+
+const ORDEN_ROLES: Rol[] = ["patrullero", "operador", "supervisor", "jefatura", "analista", "administrador"];
+
+const ACCIONES: Record<string, string> = {
+  aprobar_acceso: "Aprobó el acceso",
+  rechazar_acceso: "Rechazó la solicitud",
+  cambiar_rol: "Cambió rol o móvil",
+  desactivar_usuario: "Desactivó la cuenta",
+  reactivar_usuario: "Reactivó la cuenta",
+  invitar: "Pre-autorizó un correo",
+  quitar_invitacion: "Quitó una pre-autorización",
+};
+
+/**
+ * Personal y accesos (solo administrador, con datos reales): aprobar solicitudes, asignar y cambiar roles,
+ * asignar móvil al patrullero, desactivar o reactivar cuentas y pre-autorizar correos. Todo queda registrado.
+ */
+export function Personal() {
+  const usuario = useUsuario();
+  const [datos, setDatos] = useState<DatosPersonal | null>(null);
+  const [error, setError] = useState("");
+  const [vista, setVista] = useState<"solicitudes" | "personal" | "invitar" | "registro">("solicitudes");
+
+  const recargar = useCallback(() => {
+    cargarPersonal()
+      .then((d) => {
+        setDatos(d);
+        setError("");
+      })
+      .catch((e: Error) => setError(e.message));
+  }, []);
+
+  useEffect(() => {
+    if (!MODO_SERVIDOR) return;
+    recargar();
+    return escucharSolicitudes(recargar);
+  }, [recargar]);
+
+  if (!MODO_SERVIDOR) {
+    return (
+      <MarcoCentral titulo="Personal y accesos">
+        <div className="pagina">
+          <Vacio icono="personas" titulo="Disponible con datos reales">
+            En modo demostración las cuentas son ficticias. Con el servidor conectado, aquí se aprueban las solicitudes y se asignan los roles.
+          </Vacio>
+        </div>
+      </MarcoCentral>
+    );
+  }
+
+  const pendientes = datos?.solicitudes.filter((s) => s.estado === "pendiente") ?? [];
+
+  return (
+    <MarcoCentral titulo="Personal y accesos" subtitulo="Quién entra a la plataforma y con qué rol">
+      <div className="pagina">
+        {error && <div className="ui-alerta ui-alerta--error" role="alert">{error}</div>}
+        <div className="barra-filtros">
+          <Segmentos
+            etiqueta="Sección"
+            valor={vista}
+            onCambio={setVista}
+            opciones={[
+              { valor: "solicitudes", texto: `Solicitudes ${pendientes.length}` },
+              { valor: "personal", texto: `Personal ${datos?.personas.length ?? 0}` },
+              { valor: "invitar", texto: "Pre-autorizar correo" },
+              { valor: "registro", texto: "Registro" },
+            ]}
+          />
+        </div>
+        {!datos ? (
+          <p className="texto-2">Cargando…</p>
+        ) : vista === "solicitudes" ? (
+          <Solicitudes lista={pendientes} resueltas={datos.solicitudes.filter((s) => s.estado !== "pendiente").slice(0, 20)} alCambiar={recargar} />
+        ) : vista === "personal" ? (
+          <ListaPersonal personas={datos.personas} miId={usuario.id} alCambiar={recargar} />
+        ) : vista === "invitar" ? (
+          <Invitar datos={datos} alCambiar={recargar} />
+        ) : (
+          <Registro datos={datos} />
+        )}
+      </div>
+    </MarcoCentral>
+  );
+}
+
+function SelectorRol({ valor, onCambio, id }: { valor: Rol; onCambio: (r: Rol) => void; id?: string }) {
+  return (
+    <select id={id} className="ui-entrada" value={valor} onChange={(e) => onCambio(e.target.value as Rol)}>
+      {ORDEN_ROLES.map((r) => (
+        <option key={r} value={r}>
+          {ROLES[r].etiqueta}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function SelectorMovil({ valor, onCambio, id }: { valor: string | null; onCambio: (m: string | null) => void; id?: string }) {
+  const { moviles } = useDatos();
+  const lista = useMemo(() => [...moviles].sort((a, b) => a.nombre.localeCompare(b.nombre, "es", { numeric: true })), [moviles]);
+  return (
+    <select id={id} className="ui-entrada" value={valor ?? ""} onChange={(e) => onCambio(e.target.value || null)}>
+      <option value="">Sin móvil habitual</option>
+      {lista.map((m) => (
+        <option key={m.id} value={m.id}>
+          {m.nombre}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function Solicitudes({ lista, resueltas, alCambiar }: { lista: SolicitudAcceso[]; resueltas: SolicitudAcceso[]; alCambiar: () => void }) {
+  return (
+    <div style={{ display: "grid", gap: 16 }}>
+      {lista.length === 0 ? (
+        <Vacio icono="personas" titulo="No hay solicitudes pendientes">
+          Cuando alguien se registre en la app, aparecerá aquí para que le asignes un rol.
+        </Vacio>
+      ) : (
+        lista.map((s) => <TarjetaSolicitud key={s.id} s={s} alCambiar={alCambiar} />)
+      )}
+      {resueltas.length > 0 && (
+        <Tarjeta titulo="Resueltas recientemente" sinRelleno>
+          <div className="tabla-contenedor">
+            <table className="ui-tabla">
+              <thead>
+                <tr><th>Persona</th><th>Estado</th><th>Fecha</th></tr>
+              </thead>
+              <tbody>
+                {resueltas.map((s) => (
+                  <tr key={s.id}>
+                    <td>{s.nombre || s.correo}<div className="pequeno texto-2">{s.correo}</div></td>
+                    <td><Insignia tono={s.estado === "aprobada" ? "ok" : "peligro"}>{s.estado === "aprobada" ? "Aprobada" : "Rechazada"}</Insignia>{s.motivo ? <div className="pequeno texto-2">{s.motivo}</div> : null}</td>
+                    <td className="pequeno">{s.resueltaEn ? fechaHora(s.resueltaEn) : ""}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Tarjeta>
+      )}
+    </div>
+  );
+}
+
+function TarjetaSolicitud({ s, alCambiar }: { s: SolicitudAcceso; alCambiar: () => void }) {
+  const sugerido: Rol = /operador|central/i.test(s.cargo) ? "operador" : /supervis/i.test(s.cargo) ? "supervisor" : /jef|direc/i.test(s.cargo) ? "jefatura" : /anal/i.test(s.cargo) ? "analista" : "patrullero";
+  const [rol, setRol] = useState<Rol>(sugerido);
+  const [movil, setMovil] = useState<string | null>(null);
+  const [nombre, setNombre] = useState(s.nombre);
+  const [rechazando, setRechazando] = useState(false);
+  const [motivo, setMotivo] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+
+  async function aprobar() {
+    setOcupado(true);
+    try {
+      await aprobarSolicitud(s.id, rol, rol === "patrullero" ? movil : null, nombre);
+      avisar(`${nombre || s.correo} ya puede entrar como ${ROLES[rol].etiqueta}.`);
+      alCambiar();
+    } catch (e) {
+      avisar((e as Error).message);
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  return (
+    <Tarjeta
+      titulo={s.nombre || "Sin nombre"}
+      subtitulo={`${s.correo} · ${s.proveedor === "google" ? "cuenta Google" : "correo y contraseña"} · ${fechaHora(s.creadaEn)}`}
+    >
+      <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", alignItems: "end" }}>
+        <Campo etiqueta="Nombre a mostrar" htmlFor={`n-${s.id}`}>
+          <input id={`n-${s.id}`} className="ui-entrada" value={nombre} onChange={(e) => setNombre(e.target.value)} />
+        </Campo>
+        <Campo etiqueta="Cargo que indicó">
+          <div className="ui-entrada" style={{ display: "flex", alignItems: "center" }}>{s.cargo || "—"}</div>
+        </Campo>
+        <Campo etiqueta="Rol que tendrá" htmlFor={`r-${s.id}`}>
+          <SelectorRol id={`r-${s.id}`} valor={rol} onCambio={setRol} />
+        </Campo>
+        {rol === "patrullero" && (
+          <Campo etiqueta="Móvil habitual (opcional)" htmlFor={`m-${s.id}`}>
+            <SelectorMovil id={`m-${s.id}`} valor={movil} onCambio={setMovil} />
+          </Campo>
+        )}
+      </div>
+      <p className="pequeno texto-2" style={{ marginTop: 8 }}>{ROLES[rol].descripcion}.</p>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
+        <Boton variante="primario" icono="check" onClick={aprobar} disabled={ocupado}>Aprobar</Boton>
+        <Boton variante="peligro" onClick={() => setRechazando(true)} disabled={ocupado}>Rechazar</Boton>
+      </div>
+      {rechazando && (
+        <Modal
+          titulo="Rechazar solicitud"
+          subtitulo={s.correo}
+          onCerrar={() => setRechazando(false)}
+          pie={
+            <>
+              <Boton onClick={() => setRechazando(false)}>Cancelar</Boton>
+              <Boton
+                variante="peligro"
+                onClick={async () => {
+                  try {
+                    await rechazarSolicitud(s.id, motivo);
+                    setRechazando(false);
+                    avisar("Solicitud rechazada.");
+                    alCambiar();
+                  } catch (e) {
+                    avisar((e as Error).message);
+                  }
+                }}
+              >
+                Rechazar
+              </Boton>
+            </>
+          }
+        >
+          <Campo etiqueta="Motivo (lo verá la persona)" htmlFor="motivo-rechazo">
+            <input id="motivo-rechazo" className="ui-entrada" value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej.: no pertenece a Seguridad Pública" />
+          </Campo>
+        </Modal>
+      )}
+    </Tarjeta>
+  );
+}
+
+function ListaPersonal({ personas, miId, alCambiar }: { personas: PersonaConAcceso[]; miId: string; alCambiar: () => void }) {
+  const [editando, setEditando] = useState<PersonaConAcceso | null>(null);
+  const [filtro, setFiltro] = useState<"activos" | "inactivos">("activos");
+  const { moviles } = useDatos();
+  const nombreMovil = (id: string | null) => (id ? moviles.find((m) => m.id === id)?.nombre ?? id : "—");
+  const lista = personas.filter((p) => (filtro === "activos" ? p.activo : !p.activo));
+  return (
+    <>
+      <div className="barra-filtros">
+        <Segmentos
+          etiqueta="Estado"
+          valor={filtro}
+          onCambio={setFiltro}
+          opciones={[
+            { valor: "activos", texto: `Activos ${personas.filter((p) => p.activo).length}` },
+            { valor: "inactivos", texto: `Desactivados ${personas.filter((p) => !p.activo).length}` },
+          ]}
+        />
+      </div>
+      <div className="ui-tarjeta tabla-contenedor">
+        <table className="ui-tabla">
+          <thead>
+            <tr><th>Persona</th><th>Rol</th><th>Móvil habitual</th><th>Desde</th><th /></tr>
+          </thead>
+          <tbody>
+            {lista.map((p) => (
+              <tr key={p.id}>
+                <td>{p.nombre}{p.id === miId ? " (tú)" : ""}<div className="pequeno texto-2">{p.correo}</div></td>
+                <td>{ROLES[p.rol].etiqueta}</td>
+                <td>{p.rol === "patrullero" ? nombreMovil(p.movilId) : "—"}</td>
+                <td className="pequeno">{fechaHora(p.aprobadoEn ?? p.creadoEn)}</td>
+                <td className="derecha"><Boton onClick={() => setEditando(p)}>Cambiar</Boton></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {editando && <EditarPersona p={editando} esYo={editando.id === miId} onCerrar={() => setEditando(null)} alCambiar={alCambiar} />}
+    </>
+  );
+}
+
+function EditarPersona({ p, esYo, onCerrar, alCambiar }: { p: PersonaConAcceso; esYo: boolean; onCerrar: () => void; alCambiar: () => void }) {
+  const [rol, setRol] = useState<Rol>(p.rol);
+  const [movil, setMovil] = useState<string | null>(p.movilId);
+  const [ocupado, setOcupado] = useState(false);
+
+  async function guardar(activo: boolean) {
+    setOcupado(true);
+    try {
+      await actualizarPersona(p.id, { rol, movilId: rol === "patrullero" ? movil : null, activo });
+      avisar(activo ? `Cambios guardados para ${p.nombre}.` : `${p.nombre} ya no puede entrar a la plataforma.`);
+      alCambiar();
+      onCerrar();
+    } catch (e) {
+      avisar((e as Error).message);
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  return (
+    <Modal
+      titulo={p.nombre}
+      subtitulo={p.correo}
+      onCerrar={onCerrar}
+      pie={
+        <>
+          {!esYo && p.activo && (
+            <Boton variante="peligro" onClick={() => guardar(false)} disabled={ocupado}>Desactivar cuenta</Boton>
+          )}
+          {!p.activo && (
+            <Boton onClick={() => guardar(true)} disabled={ocupado}>Reactivar</Boton>
+          )}
+          <Boton variante="primario" onClick={() => guardar(p.activo)} disabled={ocupado || (rol === p.rol && movil === p.movilId)}>Guardar</Boton>
+        </>
+      }
+    >
+      <div style={{ display: "grid", gap: 12 }}>
+        <Campo etiqueta="Rol" htmlFor="editar-rol" ayuda={esYo ? "No puedes cambiar tu propio rol: pídeselo a otro administrador." : ROLES[rol].descripcion}>
+          {esYo ? <div className="ui-entrada">{ROLES[p.rol].etiqueta}</div> : <SelectorRol id="editar-rol" valor={rol} onCambio={setRol} />}
+        </Campo>
+        {rol === "patrullero" && (
+          <Campo etiqueta="Móvil habitual" htmlFor="editar-movil" ayuda="Se propone al iniciar turno; el patrullero puede elegir otro.">
+            <SelectorMovil id="editar-movil" valor={movil} onCambio={setMovil} />
+          </Campo>
+        )}
+        <p className="pequeno texto-2">Desactivar quita el acceso de inmediato y conserva su historial. Cada cambio queda en el registro.</p>
+      </div>
+    </Modal>
+  );
+}
+
+function Invitar({ datos, alCambiar }: { datos: DatosPersonal; alCambiar: () => void }) {
+  const [correo, setCorreo] = useState("");
+  const [nombre, setNombre] = useState("");
+  const [rol, setRol] = useState<Rol>("patrullero");
+  const [movil, setMovil] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  return (
+    <div style={{ display: "grid", gap: 16 }}>
+      <Tarjeta titulo="Pre-autorizar un correo" subtitulo="Cuando esa persona se registre (con correo o con Google), entra directo con este rol, sin esperar aprobación.">
+        <form
+          style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", alignItems: "end" }}
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setOcupado(true);
+            try {
+              const r = await invitarCorreo(correo, rol, rol === "patrullero" ? movil : null, nombre);
+              avisar(r === "aprobada" ? "Esa persona ya se había registrado: quedó aprobada." : "Correo pre-autorizado. Avísale que entre a la app y se registre con ese correo.");
+              setCorreo("");
+              setNombre("");
+              alCambiar();
+            } catch (err) {
+              avisar((err as Error).message);
+            } finally {
+              setOcupado(false);
+            }
+          }}
+        >
+          <Campo etiqueta="Correo" htmlFor="inv-correo">
+            <input id="inv-correo" className="ui-entrada" type="email" value={correo} onChange={(e) => setCorreo(e.target.value)} placeholder="nombre@correo.cl" required />
+          </Campo>
+          <Campo etiqueta="Nombre" htmlFor="inv-nombre">
+            <input id="inv-nombre" className="ui-entrada" value={nombre} onChange={(e) => setNombre(e.target.value)} />
+          </Campo>
+          <Campo etiqueta="Rol" htmlFor="inv-rol">
+            <SelectorRol id="inv-rol" valor={rol} onCambio={setRol} />
+          </Campo>
+          {rol === "patrullero" && (
+            <Campo etiqueta="Móvil habitual" htmlFor="inv-movil">
+              <SelectorMovil id="inv-movil" valor={movil} onCambio={setMovil} />
+            </Campo>
+          )}
+          <Boton type="submit" variante="primario" disabled={ocupado || !correo.trim()}>Pre-autorizar</Boton>
+        </form>
+      </Tarjeta>
+      {datos.invitaciones.length > 0 && (
+        <Tarjeta titulo="Correos pre-autorizados que aún no se registran" sinRelleno>
+          <div className="tabla-contenedor">
+            <table className="ui-tabla">
+              <thead><tr><th>Correo</th><th>Rol</th><th>Desde</th><th /></tr></thead>
+              <tbody>
+                {datos.invitaciones.map((i) => (
+                  <tr key={i.correo}>
+                    <td>{i.nombre ? `${i.nombre} · ` : ""}{i.correo}</td>
+                    <td>{ROLES[i.rol].etiqueta}</td>
+                    <td className="pequeno">{fechaHora(i.creadaEn)}</td>
+                    <td className="derecha">
+                      <Boton onClick={async () => { await quitarInvitacion(i.correo).catch((e: Error) => avisar(e.message)); alCambiar(); }}>Quitar</Boton>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Tarjeta>
+      )}
+    </div>
+  );
+}
+
+function Registro({ datos }: { datos: DatosPersonal }) {
+  const nombre = (id: string | null) => (id ? datos.personas.find((p) => p.id === id)?.nombre ?? datos.solicitudes.find((s) => s.usuarioId === id)?.correo ?? "—" : "—");
+  const detalle = (d: Record<string, unknown>) => {
+    const r = (d.rol as Rol | undefined) ?? ((d.despues as Record<string, unknown> | undefined)?.rol as Rol | undefined);
+    return [d.correo as string | undefined, r ? ROLES[r]?.etiqueta : undefined, d.motivo as string | undefined].filter(Boolean).join(" · ");
+  };
+  return (
+    <div className="ui-tarjeta tabla-contenedor">
+      <table className="ui-tabla">
+        <thead><tr><th>Fecha</th><th>Quién</th><th>Acción</th><th>A quién</th><th>Detalle</th></tr></thead>
+        <tbody>
+          {datos.registro.map((r) => (
+            <tr key={r.id}>
+              <td className="pequeno">{fechaHora(r.en)}</td>
+              <td>{nombre(r.porId)}</td>
+              <td>{ACCIONES[r.accion] ?? r.accion}</td>
+              <td>{nombre(r.afectadoId)}</td>
+              <td className="pequeno texto-2">{detalle(r.detalle)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

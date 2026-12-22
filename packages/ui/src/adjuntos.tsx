@@ -103,7 +103,7 @@ export function VistaAdjuntos({ adjuntos, onQuitar }: { adjuntos: Adjunto[]; onQ
 
   useEffect(() => {
     let vivo = true;
-    void Promise.all(adjuntos.map(async (a) => [a.id, await urlDeAdjunto(a.id)] as const)).then((pares) => {
+    void Promise.all(adjuntos.map(async (a) => [a.id, await urlDeAdjunto(a.id, a.ruta)] as const)).then((pares) => {
       if (vivo) setUrls(Object.fromEntries(pares));
     });
     return () => {

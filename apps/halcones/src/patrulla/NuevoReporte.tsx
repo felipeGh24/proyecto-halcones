@@ -5,6 +5,7 @@ import { BotonDictar } from "./Herramientas";
 import {
   direccionDe,
   esActivo,
+  hora,
   obtenerClave,
   obtenerCliente,
   OBSERVACIONES_FRECUENTES,
@@ -306,4 +307,116 @@ function selloDeReporte(r: Reporte | undefined): string[] {
   const dd = (n: number) => String(n).padStart(2, "0");
   const cuando = `${dd(f.getDate())}-${dd(f.getMonth() + 1)}-${f.getFullYear()} ${dd(f.getHours())}:${dd(f.getMinutes())}`;
   return [`${cuando} · ${r ? `${r.folio} · ${r.unidad.toUpperCase()}` : "HALCONES"}`, ...(r?.direccion ? [r.direccion.toUpperCase()] : []), "HALCONES · CONCHALÍ"];
+}
+
+/** Corregir un reporte propio durante el turno: tipo, dirección y observaciones. Queda lo que decía antes. */
+export function EditarReporte({ reporte, turno, onCerrar }: { reporte: Reporte; turno: TurnoActual; onCerrar: () => void }) {
+  const usuario = useUsuario();
+  const [tipo, setTipo] = useState<TipoReporte>(reporte.tipo);
+  const [direccion, setDireccion] = useState(reporte.direccion);
+  const [observaciones, setObservaciones] = useState(reporte.observaciones);
+  const [error, setError] = useState("");
+  return (
+    <Modal
+      titulo={`Modificar el reporte ${reporte.folio}`}
+      subtitulo="La Central lo verá como modificado y conservará lo que decía antes."
+      onCerrar={onCerrar}
+      pie={
+        <>
+          <Boton onClick={onCerrar}>Cancelar</Boton>
+          <Boton
+            variante="primario"
+            icono="check"
+            onClick={() => {
+              try {
+                obtenerCliente().editarReporte(reporte.id, { tipo, direccion, observaciones }, turno.iniciadoEn, usuario);
+                avisar(`Reporte ${reporte.folio} modificado`);
+                onCerrar();
+              } catch (e) {
+                setError((e as Error).message);
+              }
+            }}
+          >
+            Guardar cambios
+          </Boton>
+        </>
+      }
+    >
+      <div className="form-patrulla">
+        {error && <div className="ui-alerta ui-alerta--error" role="alert">{error}</div>}
+        <Campo etiqueta="Tipo de reporte">
+          <Segmentos
+            etiqueta="Tipo de reporte"
+            valor={tipo}
+            onCambio={setTipo}
+            opciones={(Object.keys(TIPOS_REPORTE) as TipoReporte[]).map((t) => ({ valor: t, texto: TIPOS_REPORTE[t] }))}
+          />
+        </Campo>
+        <Campo etiqueta="Dirección" htmlFor="ed-dir">
+          <input id="ed-dir" className="ui-entrada" value={direccion} onChange={(e) => setDireccion(e.target.value)} />
+        </Campo>
+        <Campo etiqueta="Observaciones" htmlFor="ed-obs">
+          <textarea id="ed-obs" className="ui-entrada" rows={5} value={observaciones} onChange={(e) => setObservaciones(e.target.value)} />
+        </Campo>
+        <p className="pequeno texto-3">Para agregar fotos o más información usa «Añadir información».</p>
+      </div>
+    </Modal>
+  );
+}
+
+/** Vincular este reporte con otro del mismo hecho (por ejemplo, el de otra unidad que llegó al mismo lugar). */
+export function VincularReporte({ reporte, onCerrar }: { reporte: Reporte; onCerrar: () => void }) {
+  const usuario = useUsuario();
+  const { reportes } = useDatos();
+  const [buscar, setBuscar] = useState("");
+  const desde = new Date(new Date(reporte.creadoEn).getTime() - 24 * 3600_000).toISOString();
+  const candidatos = reportes
+    .filter((r) => r.id !== reporte.id && r.creadoEn >= desde)
+    .filter((r) => {
+      const q = buscar.trim().toLowerCase();
+      return !q || `${r.folio} ${r.direccion} ${r.unidad} ${r.patrullero}`.toLowerCase().includes(q);
+    })
+    .sort((a, b) => {
+      const d = (r: Reporte) => (r.ubicacion && reporte.ubicacion ? Math.hypot(r.ubicacion.lat - reporte.ubicacion.lat, r.ubicacion.lng - reporte.ubicacion.lng) : 9);
+      return d(a) - d(b);
+    })
+    .slice(0, 30);
+  const vinculados = new Set(reporte.vinculados ?? []);
+  return (
+    <Modal titulo={`Vincular el reporte ${reporte.folio}`} subtitulo="Elige el otro reporte del mismo hecho. Los más cercanos aparecen primero." onCerrar={onCerrar} pie={<Boton onClick={onCerrar}>Listo</Boton>}>
+      <div className="form-patrulla">
+        <input className="ui-entrada" value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar por folio, dirección o unidad" aria-label="Buscar reporte" />
+        {candidatos.length === 0 ? (
+          <p className="texto-3">No hay otros reportes de las últimas 24 horas.</p>
+        ) : (
+          <ul className="lista-vincular">
+            {candidatos.map((r) => {
+              const unido = vinculados.has(r.id);
+              return (
+                <li key={r.id}>
+                  <span>
+                    <strong>{r.folio}</strong> · {TIPOS_REPORTE[r.tipo]}
+                    <span className="pequeno texto-3"> · {r.unidad} · {r.direccion} · {hora(r.creadoEn)}</span>
+                  </span>
+                  <Boton
+                    variante={unido ? "secundario" : "primario"}
+                    onClick={() => {
+                      try {
+                        obtenerCliente().vincularReportes(reporte.id, r.id, usuario, !unido);
+                        avisar(unido ? `Se separó del ${r.folio}` : `Vinculado con ${r.folio}`);
+                      } catch (e) {
+                        avisar((e as Error).message);
+                      }
+                    }}
+                  >
+                    {unido ? "Separar" : "Vincular"}
+                  </Boton>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </Modal>
+  );
 }
