@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { ESTADOS, hace, infoDeClave, obtenerClave, type Movil, type Procedimiento } from "@plataforma/datos";
-import { Insignia, Segmentos, Semaforo } from "@plataforma/ui";
+import { ESTADOS, hace, infoDeClave, obtenerClave, respuestaEnVivo, type Movil, type Procedimiento } from "@plataforma/datos";
+import { Insignia, Segmentos, Semaforo, useAhora } from "@plataforma/ui";
 
 /** Orden de la cola: semáforo, luego los no despachados, luego los más antiguos. */
 export function ordenarCola(procs: Procedimiento[]): Procedimiento[] {
@@ -23,6 +23,7 @@ type Filtro = "todos" | "sin_despachar" | "en_curso";
 
 export function Cola({ procedimientos, moviles, seleccionId, onSeleccionar }: { procedimientos: Procedimiento[]; moviles: Movil[]; seleccionId: string | null; onSeleccionar: (id: string) => void }) {
   const [filtro, setFiltro] = useState<Filtro>("todos");
+  const ahora = useAhora();
   const lista = procedimientos.filter((p) => (filtro === "todos" ? true : filtro === "sin_despachar" ? p.estado === "recibido" : p.estado !== "recibido"));
   const sinDespachar = procedimientos.filter((p) => p.estado === "recibido").length;
 
@@ -53,6 +54,7 @@ export function Cola({ procedimientos, moviles, seleccionId, onSeleccionar }: { 
           const info = infoDeClave(p.claveNumero);
           const movil = moviles.find((m) => m.id === p.movilId);
           const esperando = p.estado === "recibido";
+          const t = respuestaEnVivo(p, ahora);
           return (
             <li key={p.id}>
               <button
@@ -76,6 +78,14 @@ export function Cola({ procedimientos, moviles, seleccionId, onSeleccionar }: { 
                   {p.origen === "terreno" && <Insignia tono="alerta">Iniciado en terreno</Insignia>}
                   <span className="pequeno texto-3">{movil ? movil.nombre : `${p.folio}`}</span>
                 </span>
+                {t.etapa !== "cerrado" && (
+                  <span className={`tiempo-respuesta tiempo-respuesta--${t.nivel}`}>
+                    <span className="tiempo-respuesta__punto" aria-hidden="true" />
+                    <span>{t.texto}</span>
+                    {t.meta != null && t.etapa !== "en_el_lugar" && <span className="tiempo-respuesta__meta">meta {t.meta} min</span>}
+                    {t.nivel === "atrasado" && <strong className="tiempo-respuesta__alerta">Atrasado</strong>}
+                  </span>
+                )}
               </button>
             </li>
           );

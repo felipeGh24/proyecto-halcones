@@ -33,7 +33,7 @@ import { useState } from "react";
 import { Indicador, Segmentos, Tarjeta, Vacio } from "@plataforma/ui";
 import { BarrasAgrupadas, BarrasHorizontales, BarrasSemaforo, BarrasVerticales, Dona, GraficoEvolucion, HistogramaRespuesta, MapaCalorHoras } from "./graficos";
 import { COLORES_BARRIO } from "@plataforma/mapa";
-import { BarraFiltros, useFiltros, nombrePeriodo } from "./filtros";
+import { BarraFiltros, useFiltros, textoRango } from "./filtros";
 import { MarcoAnalisis } from "./MarcoAnalisis";
 
 function variacion(actual: number, anterior: number) {
@@ -135,7 +135,7 @@ export function Panel() {
   const respuestas = useMemo(() => actual.map((p) => tiemposDe(p).respuesta).filter((x): x is number => x != null), [actual]);
 
   return (
-    <MarcoAnalisis titulo="Panel de jefatura" subtitulo={`${nombrePeriodo(estado.periodo)} · ${numero(r.total)} procedimientos`}>
+    <MarcoAnalisis titulo="Panel de jefatura" subtitulo={`${textoRango(estado)} · ${numero(r.total)} procedimientos`}>
       <div className="analisis">
         <BarraFiltros />
         {r.total === 0 ? (

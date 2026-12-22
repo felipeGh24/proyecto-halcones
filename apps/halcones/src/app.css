@@ -1138,3 +1138,33 @@ kbd { display: inline-grid; place-items: center; min-width: 28px; height: 26px; 
 .roles-extra__opciones { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .roles-extra__opcion { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; }
 .roles-extra__opcion input { width: 18px; height: 18px; accent-color: var(--primario); }
+
+/* ---------- Tiempos de respuesta (cola, detalle) ---------- */
+.tiempo-respuesta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12.5px; font-weight: 600; line-height: 1.3; color: var(--texto-2); }
+.tiempo-respuesta__punto { width: 8px; height: 8px; border-radius: 50%; background: var(--verde); flex: none; }
+.tiempo-respuesta--aviso { color: #92400e; }
+.tiempo-respuesta--aviso .tiempo-respuesta__punto { background: var(--ambar); }
+.tiempo-respuesta--atrasado { color: var(--rojo); }
+.tiempo-respuesta--atrasado .tiempo-respuesta__punto { background: var(--rojo); animation: latido-respuesta 1.2s ease-in-out infinite; }
+.tiempo-respuesta__meta { font-weight: 500; color: var(--texto-3); }
+.tiempo-respuesta__alerta { padding: 1px 7px; border-radius: 999px; background: var(--rojo-suave); color: var(--rojo); font-size: 11.5px; }
+@keyframes latido-respuesta { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .tiempo-respuesta--atrasado .tiempo-respuesta__punto { animation: none; } }
+.detalle__bloque h3 .tiempo-respuesta { margin-left: 6px; vertical-align: middle; }
+.tiempos-tramos { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin: 0; }
+.tiempos-tramos > div { padding: 8px 10px; border: 1px solid var(--borde); border-radius: 10px; background: var(--superficie-2); }
+.tiempos-tramos dt { font-size: 12px; color: var(--texto-3); }
+.tiempos-tramos dd { margin: 2px 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tiempos-tramos__fuera { color: var(--rojo); }
+[data-tema="oscuro"] .tiempo-respuesta--aviso { color: #fcd34d; }
+[data-tema="oscuro"] .tiempo-respuesta--atrasado, [data-tema="oscuro"] .tiempos-tramos__fuera { color: #fca5a5; }
+[data-tema="oscuro"] .tiempo-respuesta__alerta { background: rgba(239, 68, 68, .18); color: #fca5a5; }
+
+/* Revisión visual: encabezado del patrullero en modo claro y en pantallas angostas */
+.patrulla__chips { flex-wrap: wrap; min-width: 0; }
+.patrulla__chips > * { max-width: 100%; }
+.patrulla__chips .gps-chip { white-space: normal; text-align: left; line-height: 1.25; padding-block: 3px; }
+.patrulla__cabeza .boton-tema--patrulla { flex: none; align-self: flex-start; }
+:root:not([data-tema="oscuro"]):not([data-tema="noche"]) .patrulla__cabeza .gps-chip { color: #1e3a8a; background: rgba(255, 255, 255, 0.82); border-color: rgba(30, 64, 175, 0.25); }
+:root:not([data-tema="oscuro"]):not([data-tema="noche"]) .patrulla__cabeza .gps-chip--ok { color: #065f46; }
+:root:not([data-tema="oscuro"]):not([data-tema="noche"]) .patrulla__cabeza .gps-chip--mal { color: #92400e; background: #fffbeb; border-color: #f59e0b; }

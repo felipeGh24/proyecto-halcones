@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { PLATAFORMA, ROLES, SISTEMAS, tieneAcceso, type Sistema, rolesDe } from "@plataforma/datos";
 import { Boton, Insignia, Reloj } from "./componentes";
@@ -84,14 +84,24 @@ export function Marco({ titulo, subtitulo, nav, acciones, persona, children }: {
   // Al cambiar de página, el contenido vuelve arriba (si no, la nueva página aparece a media altura).
   const contenido = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
+  // En celular y tablet el menú lateral se abre con ☰ y se cierra al elegir una página, tocar afuera o con Esc.
+  const [menu, setMenu] = useState(false);
   useEffect(() => {
     contenido.current?.scrollTo?.({ top: 0 });
+    setMenu(false);
   }, [pathname]);
+  useEffect(() => {
+    if (!menu) return;
+    const tecla = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false);
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, [menu]);
   const otros = (Object.keys(SISTEMAS) as Sistema[]).filter((s) => s !== sistema && tieneAcceso(rolesDe(usuario), s));
 
   return (
-    <div className={`ui-marco ui-marco--${sistema}${/\/(ajustes|claves|turnos)\b/.test(pathname) ? " ui-marco--config" : ""}`}>
-      <aside className="ui-marco__lateral">
+    <div className={`ui-marco ui-marco--${sistema}${/\/(ajustes|claves|turnos)\b/.test(pathname) ? " ui-marco--config" : ""}${menu ? " ui-marco--menu" : ""}`}>
+      {menu && <button type="button" className="ui-marco__velo" aria-label="Cerrar menú" onClick={() => setMenu(false)} />}
+      <aside className="ui-marco__lateral" id="menu-principal">
         <div className="ui-marco__marca">
           <LogoHalcones alto={34} variante="claro" className="ui-marco__logo-h" />
           <div>
@@ -139,6 +149,9 @@ export function Marco({ titulo, subtitulo, nav, acciones, persona, children }: {
       </aside>
 
       <header className="ui-marco__superior">
+        <button type="button" className="ui-marco__menu" aria-label="Abrir menú" aria-expanded={menu} aria-controls="menu-principal" onClick={() => setMenu(true)}>
+          <Icono nombre="menu" />
+        </button>
         <div className="ui-marco__titulo">
           <h1>{titulo}</h1>
           {subtitulo && <span className="pequeno texto-3">{subtitulo}</span>}
@@ -152,7 +165,7 @@ export function Marco({ titulo, subtitulo, nav, acciones, persona, children }: {
           )}
           <BotonTema />
           <Reloj />
-          <div className="ui-usuario">
+          <div className="ui-usuario" title={`${persona?.nombre ?? usuario.nombre} · ${persona?.detalle ?? ROLES[usuario.rol].etiqueta}`}>
             <span className="ui-avatar" aria-hidden>
               {iniciales(persona?.nombre ?? usuario.nombre)}
             </span>

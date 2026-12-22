@@ -82,3 +82,13 @@ export function BotonTema({ className = "" }: { className?: string }) {
 }
 
 aplicarTema();
+
+/** Hora actual que se renueva cada cierto tiempo (por defecto 20 s): para contadores en vivo. */
+export function useAhora(cadaMs = 20_000): number {
+  const [ahora, setAhora] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setAhora(Date.now()), cadaMs);
+    return () => clearInterval(t);
+  }, [cadaMs]);
+  return ahora;
+}

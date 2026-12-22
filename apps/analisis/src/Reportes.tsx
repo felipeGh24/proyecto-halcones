@@ -19,7 +19,7 @@ import {
 import { COLORES_BARRIO } from "@plataforma/mapa";
 import { avisar, Boton, Indicador, Insignia, Modal, Segmentos, Tarjeta, useUsuario, Vacio } from "@plataforma/ui";
 import { BarrasAgrupadas, BarrasHorizontales, Dona, LineasSeries } from "./graficos";
-import { BarraFiltros, nombrePeriodo, useFiltros } from "./filtros";
+import { BarraFiltros, textoRango, useFiltros } from "./filtros";
 import { MarcoAnalisis } from "./MarcoAnalisis";
 
 const COLOR_TIPO: Record<TipoReporte, string> = { patrullaje_preventivo: "#1D4ED8", punto_estatico: "#0F766E", procedimiento: "#98A2B3" };
@@ -201,7 +201,7 @@ export function Reportes() {
   const pag = Math.min(pagina, paginas);
 
   return (
-    <MarcoAnalisis titulo="Reportes y tipificación" subtitulo={`${nombrePeriodo(estado.periodo)} · ${numero(filtrados.length)} reportes de terreno`}>
+    <MarcoAnalisis titulo="Reportes y tipificación" subtitulo={`${textoRango(estado)} · ${numero(filtrados.length)} reportes de terreno`}>
       <div className="analisis">
         <BarraFiltros />
         <div className="filtros ui-tarjeta no-imprimir" role="search" aria-label="Filtros de reportes">

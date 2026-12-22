@@ -25,10 +25,20 @@ function abrir(): Promise<IDBDatabase> {
 }
 
 /** Lado mayor de las fotos guardadas: suficiente para leer patentes y ver daños, sin gastar datos móviles. */
-export const LADO_MAXIMO_FOTO = 1920;
+export const LADO_MAXIMO_FOTO = 1600;
+/** Con poca señal (3G o «ahorro de datos») las fotos salen más chicas para que se envíen rápido. */
+export const LADO_FOTO_SENAL_DEBIL = 1280;
+/** Peso objetivo por foto: si queda más pesada se baja la calidad (máximo 3 intentos). */
+export const PESO_OBJETIVO_FOTO = 350 * 1024;
+
+/** ¿La conexión es lenta o el teléfono pide ahorrar datos? (Solo algunos navegadores lo informan.) */
+export function senalDebil(): boolean {
+  const c = (globalThis.navigator as Navigator & { connection?: { effectiveType?: string; saveData?: boolean } } | undefined)?.connection;
+  return !!c && (c.saveData === true || ["slow-2g", "2g", "3g"].includes(c.effectiveType ?? ""));
+}
 
 /**
- * Reduce una foto del celular (4–8 MB) a ~300–600 KB en JPEG.
+ * Reduce una foto del celular (4–8 MB) a unos 200–350 KB en JPEG (1600 px; 1280 px con poca señal).
  * Si el navegador no puede (formato raro, sin canvas), se guarda la original.
  */
 export async function comprimirFoto(f: File, lado = LADO_MAXIMO_FOTO, calidad = 0.82, sello?: string[]): Promise<Blob> {
@@ -45,7 +55,12 @@ export async function comprimirFoto(f: File, lado = LADO_MAXIMO_FOTO, calidad = 
     ctx.drawImage(bmp, 0, 0, w, h);
     bmp.close();
     if (sello?.length) estampar(ctx, w, h, sello);
-    const blob = await new Promise<Blob | null>((ok) => lienzo.toBlob(ok, "image/jpeg", calidad));
+    // Se baja la calidad de a poco hasta llegar al peso objetivo (sin bajar de 0,6: las patentes deben leerse).
+    let blob: Blob | null = null;
+    for (let q = calidad, intento = 0; intento < 3; intento++, q = Math.max(0.6, q - 0.1)) {
+      blob = await new Promise<Blob | null>((ok) => lienzo.toBlob(ok, "image/jpeg", q));
+      if (!blob || blob.size <= PESO_OBJETIVO_FOTO || q <= 0.6) break;
+    }
     // Con sello se guarda siempre la versión estampada, aunque pese algo más.
     return blob && (sello?.length || blob.size < f.size) ? blob : f;
   } catch {
@@ -82,7 +97,7 @@ export async function guardarArchivo(original: File, opciones: OpcionesArchivo =
     if (seg != null && seg > MAX_SEGUNDOS_VIDEO + 1) throw new Error(`El video dura ${Math.round(seg)} s. El máximo es ${MAX_SEGUNDOS_VIDEO} segundos: graba uno más corto.`);
     if (original.size > MAX_BYTES_VIDEO_SERVIDOR) throw new Error(`«${original.name}» pesa más de ${MAX_BYTES_VIDEO_SERVIDOR / 1024 / 1024} MB. Graba un video más corto o en menor calidad.`);
   }
-  const f = tipo === "imagen" ? await comprimirFoto(original, LADO_MAXIMO_FOTO, 0.82, opciones.sello) : original;
+  const f = tipo === "imagen" ? await comprimirFoto(original, senalDebil() ? LADO_FOTO_SENAL_DEBIL : LADO_MAXIMO_FOTO, 0.8, opciones.sello) : original;
   const id = `adj-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const ruta = supabase ? await rutaNueva(id, f.type || original.type) : null;
   const db = await abrir();

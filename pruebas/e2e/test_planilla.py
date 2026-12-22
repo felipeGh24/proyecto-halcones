@@ -75,7 +75,7 @@ def test_planilla_exportar_e_importar(pagina, tmp_path):
     p.wait_for_timeout(1500)
     pagina.ir("/analisis/planilla", 1800)
     assert "Por tipo de ingreso" in pagina.texto() and "Categorías por barrio" in pagina.texto()
-    p.select_option(".filtros select >> nth=5", "SERVICIOS_ESPECIALES")
+    p.select_option(".filtros select:not(#filtro-mes) >> nth=5", "SERVICIOS_ESPECIALES")
     p.wait_for_timeout(300)
     assert "Punto estático" in pagina.texto()
     p.click("text=Quitar filtros")
