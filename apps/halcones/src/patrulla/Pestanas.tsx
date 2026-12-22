@@ -3,7 +3,7 @@ import { puedeIniciarComo, ESTADOS, fechaHora, hora, obtenerClave, TIPOS_REPORTE
 import type { UbicacionEnVivo } from "./ubicacionEnVivo";
 import { InstalarApp } from "./InstalarApp";
 import type { PreferenciaNoche } from "./Herramientas";
-import { Boton, Insignia, Vacio, VistaAdjuntos, useUsuario , Segmentos } from "@plataforma/ui";
+import { Boton, Insignia, Vacio, VistaAdjuntos, useUsuario, Segmentos, useTema } from "@plataforma/ui";
 import { ComplementarReporte, EditarReporte, VincularReporte } from "./NuevoReporte";
 import { participo, type TurnoActual } from "./turnoActual";
 
@@ -123,6 +123,29 @@ export function PestanaReportes({ turno, onNuevo, onCompletar }: { turno: TurnoA
       {editar && <EditarReporte reporte={editar} turno={turno} onCerrar={() => setEditar(null)} />}
       {vincular && <VincularReporte reporte={reportes.find((x) => x.id === vincular.id) ?? vincular} onCerrar={() => setVincular(null)} />}
     </div>
+  );
+}
+
+/** Modo claro (al iniciar) u oscuro (si el patrullero lo elige). Es el mismo botón sol / luna del encabezado. */
+function Apariencia({ noche }: { noche: { pref: PreferenciaNoche; cambiar: (p: PreferenciaNoche) => void } }) {
+  const [tema, cambiar] = useTema();
+  return (
+    <section className="ui-tarjeta gps-turno" aria-labelledby="tema-t">
+      <h3 id="tema-t">Apariencia</h3>
+      <p className="pequeno texto-2">El modo oscuro no encandila dentro del móvil de noche. También se cambia con el botón sol / luna de arriba.</p>
+      <Segmentos<"claro" | "oscuro">
+        etiqueta="Apariencia"
+        valor={tema}
+        onCambio={(t) => {
+          if (noche.pref !== "nunca") noche.cambiar("nunca");
+          cambiar(t);
+        }}
+        opciones={[
+          { valor: "claro", texto: "Claro" },
+          { valor: "oscuro", texto: "Oscuro" },
+        ]}
+      />
+    </section>
   );
 }
 
@@ -297,20 +320,7 @@ export function PestanaTurno({
         </section>
       )}
       <InstalarApp />
-      <section className="ui-tarjeta gps-turno" aria-labelledby="noche-t">
-        <h3 id="noche-t">Modo noche</h3>
-        <p className="pequeno texto-2">Pantalla oscura para no encandilarte dentro del móvil. En automático se activa de 20:00 a 07:00.</p>
-        <Segmentos<PreferenciaNoche>
-          etiqueta="Modo noche"
-          valor={noche.pref}
-          onCambio={noche.cambiar}
-          opciones={[
-            { valor: "auto", texto: "Automático" },
-            { valor: "siempre", texto: "Siempre" },
-            { valor: "nunca", texto: "Nunca" },
-          ]}
-        />
-      </section>
+      <Apariencia noche={noche} />
       <section className="ui-tarjeta gps-turno" aria-labelledby="gps-turno-t">
         <h3 id="gps-turno-t">Ubicación en tiempo real</h3>
         <p className="pequeno texto-2">

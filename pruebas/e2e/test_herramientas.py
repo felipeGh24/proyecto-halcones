@@ -76,9 +76,11 @@ def test_modo_noche_y_aviso_a_la_flota(pagina):
     p = pagina.page
     _turno(pagina, "MOVIL-15", "15")
     p.click(".patrulla__pestanas >> text=Mi turno")
-    p.locator("[role=group][aria-label='Modo noche']").get_by_text("Siempre").click()
-    assert p.evaluate("document.documentElement.dataset.tema") == "noche"
-    p.locator("[role=group][aria-label='Modo noche']").get_by_text("Nunca").click()
+    # Parte en modo claro; el patrullero elige el oscuro y puede volver al claro.
+    assert p.evaluate("document.documentElement.dataset.tema") == "claro"
+    p.locator("[role=group][aria-label='Apariencia']").get_by_text("Oscuro").click()
+    assert p.evaluate("document.documentElement.dataset.tema") == "oscuro"
+    p.locator("[role=group][aria-label='Apariencia']").get_by_text("Claro").click()
     assert p.evaluate("document.documentElement.dataset.tema") == "claro"
 
     _central(pagina, "Operadora Avisos")

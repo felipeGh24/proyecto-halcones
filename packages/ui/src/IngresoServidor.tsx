@@ -66,14 +66,15 @@ export function IngresoServidor({
         <Icono nombre="correo" />
         <input id="correo" type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete={registrando ? "email" : "username"} value={correo} onChange={(e) => setCorreo(e.target.value)} placeholder="Correo" />
       </label>
-      <label className="ic__campo">
-        <span className="solo-lector">Contraseña</span>
+      {/* div y no label: en iPhone, tocar el ojo dentro de un label enfoca el campo en vez de mostrar la contraseña */}
+      <div className="ic__campo">
+        <label htmlFor="contrasena" className="solo-lector">Contraseña</label>
         <Icono nombre="candado" />
         <input id="contrasena" type={ver ? "text" : "password"} autoComplete={registrando ? "new-password" : "current-password"} value={contrasena} onChange={(e) => setContrasena(e.target.value)} placeholder={registrando ? "Contraseña (mínimo 8 caracteres)" : "Contraseña"} />
-        <button type="button" className="ic__ojo" onClick={() => setVer((v) => !v)} aria-label={ver ? "Ocultar contraseña" : "Mostrar contraseña"}>
+        <button type="button" className="ic__ojo" onClick={() => setVer((v) => !v)} aria-label={ver ? "Ocultar contraseña" : "Mostrar contraseña"} aria-pressed={ver}>
           <Icono nombre={ver ? "ojoNo" : "ojo"} />
         </button>
-      </label>
+      </div>
     </>
   );
 

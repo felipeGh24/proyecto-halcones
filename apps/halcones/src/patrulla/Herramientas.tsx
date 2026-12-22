@@ -54,7 +54,7 @@ const CLAVE_NOCHE = "plataforma.modo-noche.v1";
 export function useModoNoche() {
   const [pref, setPref] = useState<PreferenciaNoche>(() => {
     try {
-      return (localStorage.getItem(CLAVE_NOCHE) as PreferenciaNoche) || "auto";
+      return localStorage.getItem(CLAVE_NOCHE) === "siempre" ? "siempre" : "nunca";
     } catch {
       return "auto";
     }

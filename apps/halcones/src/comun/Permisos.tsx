@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { MODO_SERVIDOR, obtenerCliente } from "@plataforma/datos";
-import { Boton, Icono, useUsuario } from "@plataforma/ui";
+import { Boton, FOTO_MODULO, Icono, useUsuario } from "@plataforma/ui";
 import { estaInstalada, permisoAlertas, pedirPermisoAlertas, pushConfigurado, sistema, suscribirPush } from "../appInstalable";
 
 /**
@@ -75,69 +75,79 @@ function Puerta({ ubicacionObligatoria, children }: { ubicacionObligatoria: bool
     }
   }
 
+  const listo = (ok: boolean) => (
+    <span className={`permisos__estado${ok ? " permisos__estado--ok" : ""}`}>{ok ? "Activado" : "Pendiente"}</span>
+  );
+
   return (
     <main className="permisos">
       <div className="permisos__tarjeta">
-        <h1>Antes de empezar</h1>
-        <p className="texto-2">Halcones necesita estos permisos para funcionar en terreno. Solo se usan durante tu turno.</p>
+        <div className="permisos__portada">
+          <img src={ubicacionObligatoria ? FOTO_MODULO.patrulla : FOTO_MODULO.central} alt="" />
+          <div className="permisos__portada-texto">
+            <h1>Antes de empezar</h1>
+            <p>{ubicacionObligatoria ? "Activa estos permisos para recibir despachos y que la Central te vea en el mapa." : "Activa las notificaciones para enterarte de reportes y mensajes aunque la pestaña esté en segundo plano."}</p>
+          </div>
+        </div>
 
-        {ubicacionObligatoria && (
-          <section className={`permisos__fila${ubic === "concedido" ? " permisos__fila--ok" : ""}`}>
-            <Icono nombre="pin" tamano={28} />
-            <div>
-              <strong>Ubicación {ubic === "concedido" ? "· activada" : "(obligatoria)"}</strong>
-              <p className="pequeno texto-2">La Central ve dónde está tu unidad para despacharte lo más cercano. Solo durante el turno; el recorrido se borra al cerrarlo.</p>
-              {ubic === "negado" && (
-                <p className="pequeno permisos__ayuda">
-                  {ios
-                    ? "La ubicación está bloqueada. Ve a Ajustes › Privacidad › Localización › Safari (o Halcones) y elige «Mientras se usa la app». Luego vuelve aquí."
-                    : "La ubicación está bloqueada. Toca el candado junto a la dirección (o Ajustes › Apps › Halcones › Permisos) y permite «Ubicación». Luego vuelve aquí."}
-                </p>
+        <div className="permisos__cuerpo">
+          {ubicacionObligatoria && (
+            <section className={`permisos__fila${ubic === "concedido" ? " permisos__fila--ok" : ""}`}>
+              <span className="permisos__icono"><Icono nombre="pin" tamano={26} /></span>
+              <div>
+                <div className="permisos__titulo"><strong>Ubicación</strong>{listo(ubic === "concedido")}</div>
+                <p className="pequeno texto-2">Obligatoria. La Central ve dónde está tu unidad para despacharte lo más cercano. Solo durante el turno; el recorrido se borra al cerrarlo.</p>
+                {ubic === "negado" && (
+                  <p className="pequeno permisos__ayuda">
+                    {ios
+                      ? "Está bloqueada. Ve a Ajustes › Privacidad › Localización › Safari (o Halcones) y elige «Mientras se usa la app». Luego vuelve aquí."
+                      : "Está bloqueada. Toca el candado junto a la dirección (o Ajustes › Apps › Halcones › Permisos) y permite «Ubicación». Luego vuelve aquí."}
+                  </p>
+                )}
+              </div>
+              {ubic !== "concedido" && (
+                <Boton variante="primario" grande bloque icono="pin" onClick={async () => setUbic(await pedirUbicacion())}>
+                  {ubic === "negado" ? "Reintentar" : "Permitir ubicación"}
+                </Boton>
               )}
+            </section>
+          )}
+
+          <section className={`permisos__fila${notif === "concedido" ? " permisos__fila--ok" : ""}`}>
+            <span className="permisos__icono"><Icono nombre="sirena" tamano={26} /></span>
+            <div>
+              <div className="permisos__titulo"><strong>Notificaciones</strong>{listo(notif === "concedido")}</div>
+              <p className="pequeno texto-2">Despachos con Aceptar o Rechazar, solicitudes de apoyo, mensajes y reportes nuevos, aunque la app esté cerrada.</p>
+              {iosSinInstalar && (
+                <p className="pequeno permisos__ayuda">En iPhone solo funcionan con la app instalada: en Safari toca Compartir › «Agregar a inicio» y ábrela desde el ícono.</p>
+              )}
+              {notif === "negado" && <p className="pequeno permisos__ayuda">Están bloqueadas: actívalas en los ajustes del teléfono para no perder despachos.</p>}
             </div>
-            {ubic !== "concedido" && (
-              <Boton variante="primario" onClick={async () => setUbic(await pedirUbicacion())}>
-                {ubic === "negado" ? "Reintentar" : "Permitir"}
+            {notif === "pendiente" && !iosSinInstalar && (
+              <Boton variante="primario" grande bloque icono="sirena" onClick={activarNotificaciones}>
+                Permitir notificaciones
               </Boton>
             )}
           </section>
-        )}
 
-        <section className={`permisos__fila${notif === "concedido" ? " permisos__fila--ok" : ""}`}>
-          <Icono nombre="sirena" tamano={28} />
-          <div>
-            <strong>Notificaciones {notif === "concedido" ? "· activadas" : ""}</strong>
-            <p className="pequeno texto-2">
-              Despachos (con Aceptar o Rechazar), solicitudes de apoyo, mensajes y reportes nuevos, aunque la app esté cerrada.
-            </p>
-            {iosSinInstalar && (
-              <p className="pequeno permisos__ayuda">En iPhone las notificaciones solo funcionan con la app instalada: en Safari toca Compartir › «Agregar a inicio» y ábrela desde el ícono.</p>
+          <div className="permisos__pie">
+            {faltaUbicacion ? (
+              <p className="pequeno texto-3">Sin ubicación no se puede iniciar el turno.</p>
+            ) : (
+              <Boton
+                variante="primario"
+                grande
+                bloque
+                icono="flecha"
+                onClick={() => {
+                  sessionStorage.setItem("plataforma.permisos.vistos", "1");
+                  setOmitido(true);
+                }}
+              >
+                Continuar
+              </Boton>
             )}
-            {notif === "negado" && <p className="pequeno permisos__ayuda">Las notificaciones están bloqueadas: actívalas en los ajustes del navegador o del teléfono para no perder despachos.</p>}
           </div>
-          {notif === "pendiente" && !iosSinInstalar && (
-            <Boton variante="primario" onClick={activarNotificaciones}>
-              Permitir
-            </Boton>
-          )}
-        </section>
-
-        <div className="permisos__pie">
-          {faltaUbicacion ? (
-            <p className="pequeno texto-2">Sin ubicación no se puede iniciar el turno.</p>
-          ) : (
-            <Boton
-              variante="primario"
-              grande
-              bloque
-              onClick={() => {
-                sessionStorage.setItem("plataforma.permisos.vistos", "1");
-                setOmitido(true);
-              }}
-            >
-              Continuar
-            </Boton>
-          )}
         </div>
       </div>
     </main>

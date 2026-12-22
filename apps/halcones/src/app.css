@@ -954,18 +954,28 @@ kbd { display: inline-grid; place-items: center; min-width: 28px; height: 26px; 
 .alerta__motivo--activo { border-color: #dc2626; background: rgba(220, 38, 38, 0.08); font-weight: 700; }
 .alerta__rechazo-pie { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; }
 
-/* Permisos al iniciar */
-.permisos { min-height: 100dvh; display: grid; place-items: center; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); background: var(--fondo, #f1f5f9); }
-.permisos__tarjeta { width: min(520px, 100%); display: grid; gap: 14px; padding: 24px 20px; border-radius: 20px; background: var(--superficie, #fff); box-shadow: 0 10px 40px rgba(15, 23, 42, 0.12); }
-.permisos__tarjeta h1 { margin: 0; font-size: 24px; }
-.permisos__fila { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; padding: 14px; border-radius: 14px; border: 1px solid var(--borde, #e2e8f0); }
-.permisos__fila > svg { color: var(--primario, #1d4ed8); margin-top: 2px; }
-.permisos__fila > button { grid-column: 1 / -1; }
+/* Permisos al iniciar: portada con foto, dos permisos y un botón por permiso */
+.permisos { min-height: 100dvh; display: grid; place-items: center; padding: 16px 12px calc(16px + env(safe-area-inset-bottom)); background: var(--superficie, #f1f5f9); }
+.permisos__tarjeta { width: min(520px, 100%); overflow: hidden; border-radius: 22px; background: var(--fondo, #fff); box-shadow: 0 16px 48px rgba(10, 20, 48, 0.18); }
+.permisos__portada { position: relative; min-height: 220px; display: grid; align-items: end; color: #fff; }
+.permisos__portada img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.permisos__portada::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10, 20, 48, 0.15) 0%, rgba(10, 20, 48, 0.55) 45%, rgba(10, 20, 48, 0.92) 100%); }
+.permisos__portada-texto { position: relative; z-index: 1; display: grid; gap: 6px; padding: 20px; }
+.permisos__portada-texto svg { width: 120px; height: auto; color: #fff; }
+.permisos__portada-texto h1 { margin: 0; font-size: 26px; color: #fff; }
+.permisos__portada-texto p { margin: 0; font-size: 15px; line-height: 1.45; color: #dbeafe; }
+.permisos__cuerpo { display: grid; gap: 12px; padding: 16px; }
+.permisos__fila { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; padding: 14px; border-radius: 16px; border: 1px solid var(--borde); background: var(--fondo, #fff); }
+.permisos__fila > .ui-boton { grid-column: 1 / -1; }
 .permisos__fila p { margin: 4px 0 0; }
-.permisos__fila--ok { border-color: #16a34a; background: rgba(22, 163, 74, 0.06); }
-.permisos__fila--ok > svg { color: #16a34a; }
+.permisos__icono { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: var(--primario-suave); color: var(--primario); }
+.permisos__titulo { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 17px; }
+.permisos__estado { padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #fef3c7; color: #92400e; }
+.permisos__estado--ok { background: #dcfce7; color: #166534; }
+.permisos__fila--ok { border-color: #16a34a; }
+.permisos__fila--ok .permisos__icono { background: #dcfce7; color: #16a34a; }
 .permisos__ayuda { color: #b45309; font-weight: 600; }
-.permisos__pie { display: grid; gap: 8px; text-align: center; }
+.permisos__pie { display: grid; gap: 8px; text-align: center; padding-top: 4px; }
 
 /* =====================================================================
    Ajustes 21-12-2026 · celular (iPhone y Android), modo oscuro y botones
