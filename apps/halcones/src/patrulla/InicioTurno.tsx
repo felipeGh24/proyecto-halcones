@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { pedirPermisoNotificaciones } from "./AvisoDespacho";
 import { useState, useMemo } from "react";
-import { centroideUV, checklistInicial, guardarUltimoTurno, leerUltimoTurno, COMBUSTIBLE, guardarPpu, leerPpu, novedadesChecklist, compararMoviles, leerPuntosFijos, leerPuntosInteres, obtenerCliente, UNIDADES_VECINALES, useDatos, type Modalidad, puedeIniciarComo } from "@plataforma/datos";
+import { centroideUV, checklistInicial, guardarUltimoTurno, leerUltimoTurno, COMBUSTIBLE, guardarPpu, leerPpu, novedadesChecklist, compararMoviles, leerPuntosFijos, leerPuntosInteres, obtenerCliente, UNIDADES_VECINALES, useDatos, type Modalidad, puedeIniciarComo, rolesDe } from "@plataforma/datos";
 import { FormularioChecklist } from "./ChecklistMovil";
 import { pedirUbicacion } from "./ubicacionEnVivo";
 import { InstalarApp } from "./InstalarApp";
@@ -129,7 +129,7 @@ export function InicioTurno() {
         </div>
         <span className="patrulla__cabeza-acciones">
           <BotonTema className="boton-tema--patrulla" />
-          {puedeIniciarComo(usuario.rol, "central") && (
+          {puedeIniciarComo(rolesDe(usuario), "central") && (
             <Link to="/elegir" className="patrulla__enlace">
               Entrar como Central
             </Link>

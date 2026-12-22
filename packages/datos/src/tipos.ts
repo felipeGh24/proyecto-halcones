@@ -300,6 +300,10 @@ export interface Usuario {
   rol: Rol;
   /** Solo para patrulleros: móvil habitual. */
   movilId?: string;
+  /** Doble rol: roles además del principal (p. ej. operador que también patrulla). Los permisos se suman. */
+  rolesExtra?: Rol[];
+  /** Nombre de usuario para ingresar sin escribir el correo (opcional). */
+  nombreUsuario?: string;
 }
 
 export interface Sesion {

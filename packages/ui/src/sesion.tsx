@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
-import { AVISO_INACTIVIDAD_MS, cerrarSesion, permiteRoles, registrarActividad, restanteSesion, sesionActual, tieneAlgunAcceso, tieneAcceso, type Rol, type Sesion, type Sistema } from "@plataforma/datos";
+import { AVISO_INACTIVIDAD_MS, cerrarSesion, permiteRoles, registrarActividad, rolesDe, rolParaModo, restanteSesion, sesionActual, tieneAlgunAcceso, tieneAcceso, type Rol, type Sesion, type Sistema } from "@plataforma/datos";
 
 interface ContextoSesion {
   sesion: Sesion | null;
@@ -70,11 +70,20 @@ export function useSesion() {
   return c;
 }
 
-/** Usuario de la sesión. Solo usar dentro de una RutaProtegida. */
+/**
+ * Usuario de la sesión. Solo usar dentro de una RutaProtegida.
+ * Con doble rol, «rol» es el que corresponde al módulo abierto (patrullero en la app de patrulla,
+ * su rol de Central en la Central); «rolesExtra» conserva los demás para ofrecer cambiar de módulo.
+ */
 export function useUsuario() {
   const { sesion } = useSesion();
+  const { pathname } = useLocation();
   if (!sesion) throw new Error("Sin sesión");
-  return sesion.usuario;
+  const u = sesion.usuario;
+  if (!u.rolesExtra?.length) return u;
+  const modo = pathname.startsWith("/patrulla") ? "patrulla" : pathname.startsWith("/central") ? "central" : null;
+  const rol = rolParaModo(u, modo);
+  return rol === u.rol ? u : { ...u, rol };
 }
 
 /** Protege rutas: exige sesión, acceso al sistema y, opcionalmente, ciertos roles. */
@@ -82,8 +91,9 @@ export function RutaProtegida({ roles, plataforma, children }: { roles?: Rol[]; 
   const { sesion, sistema } = useSesion();
   const ubicacion = useLocation();
   if (!sesion) return <Navigate to="/ingreso" replace state={{ desde: ubicacion.pathname }} />;
-  const acceso = plataforma ? tieneAlgunAcceso(sesion.usuario.rol) : tieneAcceso(sesion.usuario.rol, sistema);
-  if (!acceso || !permiteRoles(sesion.usuario.rol, roles)) {
+  const todos = rolesDe(sesion.usuario);
+  const acceso = plataforma ? tieneAlgunAcceso(todos) : tieneAcceso(todos, sistema);
+  if (!acceso || !permiteRoles(todos, roles)) {
     return <Navigate to="/sin-acceso" replace />;
   }
   return <>{children}</>;

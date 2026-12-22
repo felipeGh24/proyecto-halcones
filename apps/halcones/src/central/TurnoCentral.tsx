@@ -20,6 +20,7 @@ import {
   type ResumenTurnoCentral,
   type Turno,
   type TurnoCentral,
+  rolesDe,
 } from "@plataforma/datos";
 import { avisar, Boton, Campo, Indicador, Insignia, Modal, Segmentos, Semaforo, useSesion, useUsuario, FOTO_MODULO } from "@plataforma/ui";
 
@@ -100,7 +101,7 @@ function InicioTurnoCentral() {
         </div>
         <span className="turno-central__acciones">
           <Insignia tono="demo">Demo</Insignia>
-          {puedeIniciarComo(usuario.rol, "patrulla") && (
+          {puedeIniciarComo(rolesDe(usuario), "patrulla") && (
             <Link to="/elegir" className="ui-boton ui-boton--secundario">
               Entrar como patrullero
             </Link>

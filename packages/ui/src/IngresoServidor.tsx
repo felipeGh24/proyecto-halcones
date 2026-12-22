@@ -113,9 +113,9 @@ export function IngresoServidor({
   const campos = (
     <>
       <label className="ic__campo">
-        <span className="solo-lector">Correo</span>
-        <Icono nombre="correo" />
-        <input id="correo" type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete={registrando ? "email" : "username"} value={correo} onChange={(e) => setCorreo(e.target.value)} placeholder="Correo" />
+        <span className="solo-lector">{registrando ? "Correo" : "Correo o nombre de usuario"}</span>
+        <Icono nombre={registrando ? "correo" : "personas"} />
+        <input id="correo" type={registrando ? "email" : "text"} inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete={registrando ? "email" : "username"} value={correo} onChange={(e) => setCorreo(e.target.value)} placeholder={registrando ? "Correo" : "Correo o nombre de usuario"} />
       </label>
       {/* div y no label: en iPhone, tocar el ojo dentro de un label enfoca el campo en vez de mostrar la contraseña */}
       <div className="ic__campo">

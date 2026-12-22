@@ -1,6 +1,7 @@
+import { NombreUsuario } from "../comun/NombreUsuario";
 import { CambiarClave } from "../comun/CambiarClave";
 import { useMemo, useState } from "react";
-import { puedeIniciarComo, ESTADOS, fechaHora, hora, obtenerClave, TIPOS_REPORTE, useDatos, type Reporte } from "@plataforma/datos";
+import { puedeIniciarComo, ESTADOS, fechaHora, hora, obtenerClave, TIPOS_REPORTE, useDatos, type Reporte, rolesDe } from "@plataforma/datos";
 import type { UbicacionEnVivo } from "./ubicacionEnVivo";
 import { InstalarApp } from "./InstalarApp";
 import type { PreferenciaNoche } from "./Herramientas";
@@ -322,6 +323,7 @@ export function PestanaTurno({
       )}
       <InstalarApp />
       <Apariencia noche={noche} />
+      <NombreUsuario />
       <CambiarClave />
       <section className="ui-tarjeta gps-turno" aria-labelledby="gps-turno-t">
         <h3 id="gps-turno-t">Ubicación en tiempo real</h3>
@@ -347,7 +349,7 @@ export function PestanaTurno({
           Cambiar de móvil o modalidad
         </Boton>
         <p className="pequeno texto-3">Cierra esta bitácora (con kilometraje si vas en móvil) y abre una nueva en otro móvil, en punto estático u otro servicio.</p>
-        {puedeIniciarComo(usuarioTurno.rol, "central") && (
+        {puedeIniciarComo(rolesDe(usuarioTurno), "central") && (
           <Boton grande bloque icono="inicio" onClick={onCentral}>
             Cerrar turno y entrar como Central
           </Boton>
