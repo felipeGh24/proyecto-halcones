@@ -33,7 +33,7 @@ export function mensajeDeError(e: unknown): string {
   if (/validate email|invalid format/i.test(m)) return "El correo no es válido: revisa que no tenga tildes, ñ, espacios ni puntos de más.";
   if (/Signups not allowed|signup.*disabled/i.test(m)) return "El registro está desactivado en el servidor. Avisa al administrador.";
   if (/Invalid login credentials/i.test(m)) return "Correo o contraseña incorrectos.";
-  if (/Email not confirmed/i.test(m)) return "Falta confirmar el correo. Revisa tu bandeja de entrada.";
+  if (/Email not confirmed/i.test(m)) return "Tu solicitud está pendiente: podrás ingresar cuando un administrador la apruebe.";
   if (/User already registered|already been registered/i.test(m)) return "Ese correo ya tiene una cuenta. Usa «Ingresar».";
   if (/Password should be at least/i.test(m)) return "La contraseña debe tener al menos 8 caracteres.";
   if (/rate limit|too many/i.test(m)) return "Demasiados intentos. Espera unos minutos.";

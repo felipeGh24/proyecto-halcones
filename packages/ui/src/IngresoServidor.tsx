@@ -52,7 +52,7 @@ export function IngresoServidor({
       return;
     }
     if (r.revisarCorreo) {
-      setAviso("Te enviamos un correo para confirmar tu cuenta. Ábrelo y luego vuelve a ingresar.");
+      setAviso("Solicitud enviada. Cuando un administrador la apruebe, ingresa aquí con tu correo y contraseña.");
       setRegistrando(false);
       return;
     }
