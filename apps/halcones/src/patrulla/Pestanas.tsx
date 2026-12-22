@@ -1,3 +1,4 @@
+import { CambiarClave } from "../comun/CambiarClave";
 import { useMemo, useState } from "react";
 import { puedeIniciarComo, ESTADOS, fechaHora, hora, obtenerClave, TIPOS_REPORTE, useDatos, type Reporte } from "@plataforma/datos";
 import type { UbicacionEnVivo } from "./ubicacionEnVivo";
@@ -321,6 +322,7 @@ export function PestanaTurno({
       )}
       <InstalarApp />
       <Apariencia noche={noche} />
+      <CambiarClave />
       <section className="ui-tarjeta gps-turno" aria-labelledby="gps-turno-t">
         <h3 id="gps-turno-t">Ubicación en tiempo real</h3>
         <p className="pequeno texto-2">

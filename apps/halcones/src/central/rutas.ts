@@ -16,3 +16,4 @@ export { Ajustes } from "./Ajustes";
 export { TurnosCentral } from "./TurnosCentral";
 export { Lugares } from "./Lugares";
 export { Personal } from "./Personal";
+export { MiCuenta } from "./MiCuenta";

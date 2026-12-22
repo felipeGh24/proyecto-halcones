@@ -126,7 +126,9 @@ export const USUARIOS_DEMO: Usuario[] = [
 export const USUARIOS_DEMO_VISIBLES: Usuario[] = USUARIOS_DEMO.filter((u) => u.id !== "u-patr2");
 
 const CLAVE_SESION = "plataforma.sesion.v1";
-const INACTIVIDAD_MS = 30 * 60 * 1000;
+/** Central: 2 horas sin tocar la pantalla (con aviso 5 minutos antes). */
+const INACTIVIDAD_MS = 2 * 60 * 60 * 1000;
+export const AVISO_INACTIVIDAD_MS = 5 * 60 * 1000;
 const INACTIVIDAD_PATRULLA_MS = 14 * 60 * 60 * 1000;
 const MAX_INTENTOS = 5;
 const BLOQUEO_MS = 5 * 60 * 1000;
@@ -315,6 +317,14 @@ export function sesionActual(): Sesion | null {
   return s;
 }
 
+/** Milisegundos que quedan antes del cierre por inactividad (null si no hay sesión). */
+export function restanteSesion(): number | null {
+  const s = leer<SesionGuardada>(CLAVE_SESION);
+  if (!s) return null;
+  const limite = s.usuario.rol === "patrullero" ? INACTIVIDAD_PATRULLA_MS : INACTIVIDAD_MS;
+  return limite - (Date.now() - s.ultimaActividad);
+}
+
 export function registrarActividad() {
   const s = leer<SesionGuardada>(CLAVE_SESION);
   if (s) escribir(CLAVE_SESION, { ...s, ultimaActividad: Date.now() });
@@ -351,6 +361,50 @@ export function recienSalio(): boolean {
       return false;
     }
     return salio;
+  } catch {
+    return false;
+  }
+}
+
+/* ---------- Recuperar contraseña por correo y recordar la cuenta ---------- */
+
+const CLAVE_CORREO = "plataforma.ultimoCorreo";
+
+/** Correo recordado en este equipo (nunca la contraseña: esa la guarda el llavero del teléfono). */
+export function correoRecordado(): string {
+  try {
+    return localStorage.getItem(CLAVE_CORREO) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function recordarCorreo(correo: string | null) {
+  try {
+    if (correo) localStorage.setItem(CLAVE_CORREO, normalizarCorreo(correo));
+    else localStorage.removeItem(CLAVE_CORREO);
+  } catch {
+    /* sin almacenamiento */
+  }
+}
+
+/**
+ * Envía el enlace para crear una contraseña nueva. Por seguridad la respuesta es la misma exista o no la cuenta.
+ * El enlace debe abrirse en el mismo equipo y navegador donde se pidió.
+ */
+export async function pedirRecuperacion(correo: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!supabase) return { ok: false, error: "La recuperación por correo funciona solo con cuentas reales." };
+  const email = normalizarCorreo(correo);
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: "Escribe tu correo para enviarte el enlace." };
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${urlIngreso()}?recuperar=1` });
+  if (error) return { ok: false, error: mensajeDeError(error) };
+  return { ok: true };
+}
+
+/** ¿La página se abrió desde el enlace de recuperación? */
+export function vieneDeRecuperacion(): boolean {
+  try {
+    return new URLSearchParams(location.search).has("recuperar") || /recuperar/.test(location.hash);
   } catch {
     return false;
   }

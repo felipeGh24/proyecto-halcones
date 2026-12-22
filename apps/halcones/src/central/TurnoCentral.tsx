@@ -21,7 +21,7 @@ import {
   type Turno,
   type TurnoCentral,
 } from "@plataforma/datos";
-import { avisar, Boton, Campo, Icono, Indicador, Insignia, Modal, Segmentos, Semaforo, useSesion, useUsuario, FOTO_MODULO } from "@plataforma/ui";
+import { avisar, Boton, Campo, Indicador, Insignia, Modal, Segmentos, Semaforo, useSesion, useUsuario, FOTO_MODULO } from "@plataforma/ui";
 
 const CLAVE_ULTIMO_CIERRE = "plataforma.central.ultimo-cierre";
 
@@ -303,94 +303,127 @@ const FILTROS: Record<FiltroAccion, (a: RegistroAccion) => boolean> = {
   turnos: (a) => a.accion.startsWith("turno"),
 };
 
-/** Resumen de un turno: cifras, quién estuvo, qué quedó abierto y todo lo que se hizo. */
-export function VistaResumen({ resumen }: { resumen: ResumenTurnoCentral }) {
+/** Color de cada tipo de acción en el informe. */
+function tonoAccion(a: RegistroAccion["accion"]): "info" | "ok" | "alerta" | "peligro" | "neutro" {
+  if (a === "cancelar" || a === "apoyo") return "peligro";
+  if (a === "editar" || a === "datos_demo") return "alerta";
+  if (a === "crear" || a === "despachar") return "info";
+  if (a === "estado" || a === "reporte") return "ok";
+  return "neutro";
+}
+
+/**
+ * Informe de turno de la Central: encabezado, cifras, personal, pendientes y registro cronológico de acciones.
+ * Se ve igual al cerrar el turno y en «Turnos de la Central», y se puede imprimir o guardar como PDF.
+ */
+export function VistaResumen({ resumen, titulo }: { resumen: ResumenTurnoCentral; titulo?: string }) {
   const [filtro, setFiltro] = useState<FiltroAccion>("todo");
   const acciones = resumen.acciones.filter(FILTROS[filtro]);
   const cambios = resumen.acciones.filter(FILTROS.cambios).length;
+  const fecha = new Date(resumen.desde).toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   return (
-    <div className="resumen-turno">
-      <div className="resumen-turno__kpis">
-        <Indicador etiqueta="Creados" valor={resumen.creados} detalle={`${resumen.rojosCreados} en rojo`} icono="mas" />
-        <Indicador etiqueta="Despachos" valor={resumen.despachados} detalle={resumen.despachoMedianaMin != null ? `mediana ${duracion(resumen.despachoMedianaMin)}` : "—"} icono="enviar" />
-        <Indicador etiqueta="Finalizados" valor={resumen.finalizados} icono="check" />
-        <Indicador etiqueta="Cancelados" valor={resumen.cancelados} alerta={resumen.cancelados > 0} icono="cerrar" />
-        <Indicador etiqueta="Modificados" valor={resumen.editados} alerta={resumen.editados > 0} icono="documento" />
-        <Indicador etiqueta="Activos que siguen" valor={resumen.activosQueSiguen.length} alerta={resumen.activosQueSiguen.length > 0} icono="alerta" />
-        <Indicador etiqueta="Reportes recibidos" valor={resumen.reportesRecibidos} detalle={`${resumen.reportesSinLeer} sin leer`} icono="documento" />
-        <Indicador etiqueta="Móviles con turno" valor={resumen.movilesConTurno.length} detalle={`${resumen.personalEnTerreno} a pie o punto fijo`} icono="auto" />
-      </div>
+    <article className="informe-turno">
+      <header className="informe-turno__encabezado">
+        <div>
+          <span className="informe-turno__institucion">Municipalidad de Conchalí · Dirección de Seguridad Pública</span>
+          <h3>{titulo ?? "Informe de turno · Central de Operaciones"}</h3>
+          <span className="informe-turno__periodo">
+            {fecha} · {hora(resumen.desde)} a {resumen.hasta ? hora(resumen.hasta) : "en curso"}
+          </span>
+        </div>
+        <Boton icono="descargar" className="informe-turno__imprimir" onClick={() => imprimirInforme()}>
+          Descargar PDF
+        </Boton>
+      </header>
 
-      <div className="resumen-turno__dos">
-        <section>
-          <h3 className="turno-central__sub">Quiénes estuvieron en la Central</h3>
+      <section aria-labelledby="it-cifras">
+        <h4 id="it-cifras" className="informe-turno__titulo">1. Resumen</h4>
+        <div className="informe-turno__kpis">
+          <Indicador etiqueta="Creados" valor={resumen.creados} detalle={`${resumen.rojosCreados} en rojo`} icono="mas" />
+          <Indicador etiqueta="Despachos" valor={resumen.despachados} detalle={resumen.despachoMedianaMin != null ? `mediana ${duracion(resumen.despachoMedianaMin)}` : "—"} icono="enviar" />
+          <Indicador etiqueta="Finalizados" valor={resumen.finalizados} icono="check" />
+          <Indicador etiqueta="Cancelados" valor={resumen.cancelados} alerta={resumen.cancelados > 0} icono="cerrar" />
+          <Indicador etiqueta="Modificados" valor={resumen.editados} alerta={resumen.editados > 0} icono="documento" />
+          <Indicador etiqueta="Activos que siguen" valor={resumen.activosQueSiguen.length} alerta={resumen.activosQueSiguen.length > 0} icono="alerta" />
+          <Indicador etiqueta="Reportes recibidos" valor={resumen.reportesRecibidos} detalle={`${resumen.reportesSinLeer} sin leer`} icono="documento" />
+          <Indicador etiqueta="Móviles con turno" valor={resumen.movilesConTurno.length} detalle={`${resumen.personalEnTerreno} a pie o punto fijo`} icono="auto" />
+        </div>
+      </section>
+
+      <div className="informe-turno__dos">
+        <section aria-labelledby="it-personal">
+          <h4 id="it-personal" className="informe-turno__titulo">2. Personal en la Central</h4>
           {resumen.personas.length ? (
-            <ul className="resumen-turno__personas">
+            <ul className="informe-turno__personas">
               {resumen.personas.map((p, i) => (
                 <li key={i}>
-                  <Icono nombre="personas" tamano={16} />
+                  <span className="informe-turno__avatar" aria-hidden="true">{p.nombre.trim().charAt(0).toUpperCase()}</span>
                   <span>
                     <strong>{p.nombre}</strong>
-                    {p.halcon ? ` · Halcón ${p.halcon}` : ""} <span className="pequeno texto-3">· {ROLES[p.rol].etiqueta}</span>
-                    <div className="pequeno texto-3">
-                      {hora(p.desde)} a {p.hasta ? hora(p.hasta) : "sigue en turno"}
-                    </div>
+                    <span className="informe-turno__meta">
+                      {ROLES[p.rol].etiqueta}
+                      {p.halcon ? ` · Halcón ${p.halcon}` : ""} · {hora(p.desde)} a {p.hasta ? hora(p.hasta) : "sigue en turno"}
+                    </span>
                   </span>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="pequeno texto-3">Sin registro de turnos de Central.</p>
+            <p className="informe-turno__vacio">Sin registro de turnos de Central.</p>
           )}
         </section>
-        <section>
-          <h3 className="turno-central__sub">Procedimientos activos que siguen</h3>
-          <ListaPendientes pendientes={resumen.activosQueSiguen} />
+        <section aria-labelledby="it-pendientes">
+          <h4 id="it-pendientes" className="informe-turno__titulo">3. Procedimientos activos que siguen</h4>
+          {resumen.activosQueSiguen.length ? <ListaPendientes pendientes={resumen.activosQueSiguen} /> : <p className="informe-turno__vacio">No quedan procedimientos activos.</p>}
         </section>
       </div>
 
-      <section>
-        <div className="resumen-turno__cabeza-acciones">
-          <h3 className="turno-central__sub">Qué se hizo ({resumen.acciones.length} acciones)</h3>
+      <section aria-labelledby="it-registro">
+        <div className="informe-turno__cabeza-registro">
+          <h4 id="it-registro" className="informe-turno__titulo">4. Registro de acciones ({resumen.acciones.length})</h4>
           <Segmentos<FiltroAccion>
             etiqueta="Filtrar acciones"
             valor={filtro}
             onCambio={setFiltro}
             opciones={[
               { valor: "todo", texto: "Todo" },
-              { valor: "cambios", texto: `Modificado o cancelado (${cambios})` },
+              { valor: "cambios", texto: `Modificados o cancelados (${cambios})` },
               { valor: "procedimientos", texto: "Procedimientos" },
               { valor: "turnos", texto: "Turnos" },
             ]}
           />
         </div>
         {acciones.length ? (
-          <table className="ui-tabla resumen-turno__tabla">
-            <thead>
-              <tr>
-                <th>Hora</th>
-                <th>Quién</th>
-                <th>Acción</th>
-                <th>Folio</th>
-                <th>Detalle</th>
-              </tr>
-            </thead>
-            <tbody>
-              {acciones.map((a) => (
-                <tr key={a.id} className={a.accion === "cancelar" || a.accion === "editar" ? "resumen-turno__fila--cambio" : ""}>
-                  <td className="num">{hora(a.en)}</td>
-                  <td>{a.nombre}</td>
-                  <td>{TEXTO_ACCION[a.accion]}</td>
-                  <td className="num">{a.folio ?? "—"}</td>
-                  <td>{a.detalle}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <ol className="informe-turno__registro">
+            {acciones.map((a) => (
+              <li key={a.id} className={a.accion === "cancelar" || a.accion === "editar" ? "informe-turno__accion--cambio" : ""}>
+                <time className="informe-turno__hora">{hora(a.en)}</time>
+                <div className="informe-turno__accion">
+                  <div className="informe-turno__accion-cabeza">
+                    <Insignia tono={tonoAccion(a.accion)}>{TEXTO_ACCION[a.accion]}</Insignia>
+                    {a.folio && <span className="informe-turno__folio">{a.folio}</span>}
+                    <span className="informe-turno__quien">{a.nombre}</span>
+                  </div>
+                  {a.detalle && <p className="informe-turno__detalle">{a.detalle}</p>}
+                </div>
+              </li>
+            ))}
+          </ol>
         ) : (
-          <p className="pequeno texto-3">Sin acciones en este filtro.</p>
+          <p className="informe-turno__vacio">Sin acciones en este filtro.</p>
         )}
       </section>
-    </div>
+    </article>
   );
+}
+
+/** Imprime solo el informe (el navegador ofrece «Guardar como PDF»). */
+function imprimirInforme() {
+  document.body.classList.add("imprimiendo-informe");
+  const quitar = () => {
+    document.body.classList.remove("imprimiendo-informe");
+    window.removeEventListener("afterprint", quitar);
+  };
+  window.addEventListener("afterprint", quitar);
+  setTimeout(() => window.print(), 50);
 }

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ACTIVIDADES, bonito, hora, obtenerCliente, textoActividad, TIPOS_INGRESO, type Actividad, type TipoActividad } from "@plataforma/datos";
-import { avisar, Boton, Campo, Icono, Insignia, Modal, useUsuario } from "@plataforma/ui";
+import { avisar, Boton, Campo, Icono, Modal, useUsuario } from "@plataforma/ui";
 import type { NombreIcono } from "@plataforma/ui";
 
 /** Tipos de servicio especial de la planilla de transcripción. */
@@ -108,9 +108,14 @@ export function ElegirActividad({
 /** Insignia con la actividad y desde qué hora. */
 export function InsigniaActividad({ a }: { a: Actividad | null | undefined }) {
   if (!a) return null;
+  // Ficha que se ajusta al ancho: el detalle largo (p. ej. «Servicio tránsito MTT») baja de línea y no se sale.
   return (
-    <Insignia tono="alerta" punto>
-      {textoActividad(a)} · desde {hora(a.desde)}
-    </Insignia>
+    <span className="ficha-actividad" title={`${textoActividad(a)} · desde ${hora(a.desde)}`}>
+      <span className="ficha-actividad__punto" aria-hidden="true" />
+      <span>
+        <strong>{textoActividad(a)}</strong>
+        <span className="ficha-actividad__hora"> · desde {hora(a.desde)}</span>
+      </span>
+    </span>
   );
 }

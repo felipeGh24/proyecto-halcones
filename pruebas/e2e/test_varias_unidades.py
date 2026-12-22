@@ -33,10 +33,10 @@ def test_despacho_a_varias_unidades_y_avisos(pagina):
     p.wait_for_timeout(2200)
     p.keyboard.press("Enter")
     p.wait_for_timeout(700)
-    p.click("text=Elegir unidades")
+    p.click("text=Cambiar o sumar unidades")
     texto = p.text_content(".unidades")
     assert "Móvil 03" in texto and "Punto fijo" in texto, "Deben aparecer móviles y puntos fijos"
-    p.click("text=Todas las unidades libres (2)")
+    p.click("text=Todas las libres (2)")
     p.wait_for_timeout(300)
     asign = p.text_content(".asignacion")
     assert "A cargo" in asign and "Apoyo" in asign
@@ -79,7 +79,7 @@ def test_despacho_a_varias_unidades_y_avisos(pagina):
     p.wait_for_timeout(400)
     assert "Unidades enviadas (1)" in p.text_content(".ui-modal")
     p.click("text=Agregar unidades")
-    p.locator(".ui-modal").last.locator("text=Todas las unidades libres (1)").click()
+    p.locator(".ui-modal").last.locator("text=La más cercana").click()
     p.locator(".ui-modal button", has_text="Enviar 1 unidad").click()
     p.wait_for_timeout(600)
     assert "Unidades enviadas (2)" in p.text_content(".ui-modal")

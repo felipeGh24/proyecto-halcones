@@ -108,3 +108,20 @@ export function escucharSolicitudes(fn: () => void): () => void {
     void supabase?.removeChannel(canal);
   };
 }
+
+/**
+ * Restablece la contraseña de otra persona (solo administrador). La base genera una clave temporal,
+ * cierra las sesiones abiertas de esa persona y lo deja en el registro. Devuelve la clave para entregarla.
+ */
+export async function restablecerContrasena(usuarioId: string): Promise<string> {
+  const { data, error } = await exigirServidor().rpc("restablecer_contrasena", { p_usuario: usuarioId });
+  if (error) throw new Error(mensajeDeError(error));
+  return data as string;
+}
+
+/** Cambia la contraseña de quien inició sesión (mínimo 8 caracteres). */
+export async function cambiarMiContrasena(nueva: string): Promise<void> {
+  if (nueva.length < 8) throw new Error("La contraseña debe tener al menos 8 caracteres.");
+  const { error } = await exigirServidor().auth.updateUser({ password: nueva });
+  if (error) throw new Error(mensajeDeError(error));
+}

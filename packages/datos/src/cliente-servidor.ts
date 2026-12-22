@@ -3,7 +3,7 @@ import { ClienteDemo, type ClienteDatos } from "./cliente";
 import { datosVacios, type DatosDemo } from "./demo/semilla";
 import { exigirServidor } from "./servidor";
 import { sesionActual } from "./auth";
-import type { SuscripcionPush } from "./tipos";
+import type { Procedimiento, SuscripcionPush } from "./tipos";
 
 /**
  * Cliente en modo servidor (piloto en terreno).
@@ -14,6 +14,74 @@ import type { SuscripcionPush } from "./tipos";
  * - se guarda una copia local para abrir rápido y seguir trabajando sin señal: lo pendiente se envía al volver.
  * Si dos personas cambian el mismo registro a la vez, queda el último cambio (suficiente para el piloto).
  */
+
+type TipoFolio = "procedimientos" | "reportes";
+interface BloqueFolios {
+  sig: number;
+  fin: number;
+  pidiendo: boolean;
+  /** Bloques ya reservados que se usan cuando se acabe el actual. */
+  cola: [number, number][];
+}
+const TAMANO_BLOQUE = 20;
+const MINIMO_FOLIOS = 8;
+const CLAVE_FOLIOS = "plataforma.servidor.folios.v1";
+const bloqueVacio = (): BloqueFolios => ({ sig: 0, fin: -1, pidiendo: false, cola: [] });
+
+function guardarFolios(v: { uid: string | null; bloques: Record<TipoFolio, BloqueFolios> } | null) {
+  try {
+    if (!v?.uid) localStorage.removeItem(CLAVE_FOLIOS);
+    else localStorage.setItem(CLAVE_FOLIOS, JSON.stringify(v));
+  } catch {
+    /* sin almacenamiento: los folios igual se reservan en memoria */
+  }
+}
+
+function leerFolios(uid: string): Record<TipoFolio, BloqueFolios> | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(CLAVE_FOLIOS) ?? "null") as { uid: string; bloques: Record<TipoFolio, BloqueFolios> } | null;
+    if (!v || v.uid !== uid) return null;
+    const limpio = (b?: BloqueFolios): BloqueFolios => ({ sig: b?.sig ?? 0, fin: b?.fin ?? -1, pidiendo: false, cola: Array.isArray(b?.cola) ? b!.cola : [] });
+    return { procedimientos: limpio(v.bloques.procedimientos), reportes: limpio(v.bloques.reportes) };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Une dos versiones del mismo procedimiento cambiadas en equipos distintos antes de sincronizar:
+ * la historia (eventos) se suma, cada unidad queda con su cambio más reciente y el estado
+ * sigue al último evento. El resto de los campos queda como en este equipo.
+ */
+export function mezclarProcedimiento(local: Procedimiento, remoto: Procedimiento): Procedimiento {
+  const clave = (e: Procedimiento["eventos"][number]) => `${e.en}|${e.porUsuarioId}|${e.estado}|${e.nota ?? ""}`;
+  const vistos = new Set(local.eventos.map(clave));
+  const nuevos = (remoto.eventos ?? []).filter((e) => !vistos.has(clave(e)));
+  if (!nuevos.length && canonico(local.unidades ?? []) === canonico(remoto.unidades ?? [])) return local;
+  const eventos = [...local.eventos, ...nuevos].sort((a, b) => a.en.localeCompare(b.en));
+  const porId = new Map((local.unidades ?? []).map((u) => [u.id, u]));
+  for (const u of remoto.unidades ?? []) {
+    const l = porId.get(u.id);
+    if (!l || (u.actualizadoEn ?? "") > (l.actualizadoEn ?? "")) porId.set(u.id, u);
+  }
+  const unidades = [...porId.values()];
+  const ultimo = eventos[eventos.length - 1];
+  const estado = ultimo && nuevos.includes(ultimo) ? remoto.estado : local.estado;
+  const aCargo = unidades.find((u) => u.aCargo && u.estado !== "liberado");
+  return {
+    ...local,
+    estado,
+    eventos,
+    unidades,
+    movilId: aCargo ? (aCargo.tipo === "movil" ? aCargo.id : null) : local.movilId,
+    resultado: local.resultado ?? remoto.resultado,
+  };
+}
+
+/** Error de permisos de la base (regla por rol): no se arregla reintentando. */
+function esRechazo(e: { code?: string; message?: string }) {
+  return e.code === "42501" || /row-level security/i.test(e.message ?? "");
+}
 
 type Coleccion =
   | "procedimientos" | "moviles" | "personal" | "historialTurnos" | "reportes"
@@ -81,10 +149,7 @@ export function crearClienteServidor(): ClienteDatos {
     private reintento: ReturnType<typeof setTimeout> | null = null;
     private canalRT: RealtimeChannel | null = null;
     private marca = "";
-    private bloques: Record<"procedimientos" | "reportes", { sig: number; fin: number; pidiendo: boolean }> = {
-      procedimientos: { sig: 0, fin: -1, pidiendo: false },
-      reportes: { sig: 0, fin: -1, pidiendo: false },
-    };
+    private bloques: Record<TipoFolio, BloqueFolios> = { procedimientos: bloqueVacio(), reportes: bloqueVacio() };
 
     protected override get claveAlmacen() {
       return MODO_ANALISIS ? "plataforma.servidor.analisis.v1" : "plataforma.servidor.datos.v1";
@@ -103,6 +168,7 @@ export function crearClienteServidor(): ClienteDatos {
         setTimeout(() => {
           if (this.uid && this.uid !== id) this.olvidar();
           this.uid = id;
+          if (id) this.bloques = leerFolios(id) ?? this.bloques;
           if (id) void this.arrancar();
         }, 0);
       });
@@ -128,8 +194,10 @@ export function crearClienteServidor(): ClienteDatos {
           await this.cargarArchivo(true);
           return;
         }
-        void this.reservar("procedimientos");
-        void this.reservar("reportes");
+        for (const t of ["procedimientos", "reportes"] as const) {
+          const b = this.bloques[t];
+          if (b.fin - b.sig + 1 + b.cola.reduce((n, [i, f]) => n + f - i + 1, 0) < MINIMO_FOLIOS) void this.reservar(t);
+        }
         await this.cargarTodo();
         this.escucharCambios();
       } catch {
@@ -147,8 +215,8 @@ export function crearClienteServidor(): ClienteDatos {
       this.listo = false;
       this.ultimo.clear();
       this.marca = "";
-      this.bloques.procedimientos = { sig: 0, fin: -1, pidiendo: false };
-      this.bloques.reportes = { sig: 0, fin: -1, pidiendo: false };
+      this.bloques = { procedimientos: bloqueVacio(), reportes: bloqueVacio() };
+      guardarFolios(null);
       this.datos = { ...datosVacios(), actualizadoEn: Date.now() };
       try {
         localStorage.removeItem(this.claveAlmacen);
@@ -233,7 +301,19 @@ export function crearClienteServidor(): ClienteDatos {
       const clave = `${f.coleccion}/${f.id}`;
       if (f.actualizado_en && f.actualizado_en > this.marca) this.marca = f.actualizado_en;
       // Si aquí hay un cambio sin enviar sobre el mismo registro, gana el de este equipo (se enviará).
-      if (!inicial && this.cambioLocalPendiente(f.coleccion, f.id, clave)) return;
+      // En los procedimientos, además, se suman la historia y las unidades que llegaron del otro equipo,
+      // para que dos cambios casi simultáneos (p. ej. la Central corrige y el patrullero avanza) no se pierdan.
+      if (!inicial && this.cambioLocalPendiente(f.coleccion, f.id, clave)) {
+        if (f.coleccion === "procedimientos" && !f.borrado) {
+          const local = this.datos.procedimientos.find((x) => x.id === f.id);
+          if (local) {
+            const unido = mezclarProcedimiento(local, f.datos as Procedimiento);
+            this.datos.procedimientos = this.datos.procedimientos.map((x) => (x.id === f.id ? unido : x));
+            this.ultimo.set(clave, canonico(f.datos));
+          }
+        }
+        return;
+      }
       const d = this.datos as unknown as Record<string, unknown>;
       if (f.coleccion === "recorridos") {
         const rec = { ...(this.datos.recorridos ?? {}) };
@@ -398,14 +478,16 @@ export function crearClienteServidor(): ClienteDatos {
         for (let i = 0; i < resto.length; i += 100) {
           const lote = resto.slice(i, i + 100);
           const { error } = await sb.from("entidades").upsert(lote.map(({ coleccion, id, datos, borrado }) => ({ coleccion, id, datos, borrado })), { onConflict: "organizacion_id,coleccion,id" });
-          if (error) throw error;
-          for (const f of lote) this.ultimo.set(`${f.coleccion}/${f.id}`, f.borrado ? BORRADO : canonico(f.datos));
+          const rechazadas = error && esRechazo(error) ? await this.enviarUnoAUno(lote, false) : new Set<Fila>();
+          if (error && !esRechazo(error)) throw error;
+          for (const f of lote) if (!rechazadas.has(f)) this.ultimo.set(`${f.coleccion}/${f.id}`, f.borrado ? BORRADO : canonico(f.datos));
         }
         for (let i = 0; i < registro.length; i += 200) {
           const lote = registro.slice(i, i + 200);
           const { error } = await sb.from("entidades").upsert(lote.map(({ coleccion, id, datos }) => ({ coleccion, id, datos })), { onConflict: "organizacion_id,coleccion,id", ignoreDuplicates: true });
-          if (error) throw error;
-          for (const f of lote) this.ultimo.set(`${f.coleccion}/${f.id}`, canonico(f.datos));
+          const rechazadas = error && esRechazo(error) ? await this.enviarUnoAUno(lote, true) : new Set<Fila>();
+          if (error && !esRechazo(error)) throw error;
+          for (const f of lote) if (!rechazadas.has(f)) this.ultimo.set(`${f.coleccion}/${f.id}`, canonico(f.datos));
         }
         fijarEstado({ conectado: true });
         this.marcarSincronizado();
@@ -427,33 +509,69 @@ export function crearClienteServidor(): ClienteDatos {
       }
     }
 
+    /**
+     * El servidor rechazó un lote por permisos (p. ej. un patrullero tocó un registro que no es suyo):
+     * se reintenta fila por fila, lo rechazado se descarta y se recupera la versión del servidor,
+     * para que el resto se envíe y el equipo no quede reintentando para siempre.
+     */
+    private async enviarUnoAUno(lote: Fila[], soloAgregar: boolean): Promise<Set<Fila>> {
+      const sb = exigirServidor();
+      const rechazadas: Fila[] = [];
+      for (const f of lote) {
+        const fila: { coleccion: Coleccion; id: string; datos: unknown; borrado?: boolean } = { coleccion: f.coleccion, id: f.id, datos: f.datos };
+        if (!soloAgregar) fila.borrado = f.borrado;
+        const { error } = await sb.from("entidades").upsert(fila, { onConflict: "organizacion_id,coleccion,id", ignoreDuplicates: soloAgregar });
+        if (error && esRechazo(error)) rechazadas.push(f);
+        else if (error) throw error;
+      }
+      if (!rechazadas.length) return new Set();
+      console.warn(`[sincronización] ${rechazadas.length} cambio(s) rechazados por permisos`, rechazadas.map((f) => `${f.coleccion}/${f.id}`));
+      for (const c of new Set(rechazadas.map((f) => f.coleccion))) {
+        const ids = rechazadas.filter((f) => f.coleccion === c).map((f) => f.id);
+        const { data } = await sb.from("entidades").select("coleccion, id, datos, borrado, actualizado_en").eq("coleccion", c).in("id", ids);
+        const vistas = new Set(((data ?? []) as Fila[]).map((f) => f.id));
+        for (const f of (data ?? []) as Fila[]) this.aplicarFila(f, true);
+        // Lo que este equipo ya no puede ver (no es suyo) se quita de su vista.
+        for (const id of ids) if (!vistas.has(id)) this.aplicarFila({ coleccion: c, id, datos: {}, borrado: true }, true);
+      }
+      // Lo rechazado queda marcado como ya visto, para no volver a enviarlo.
+      for (const f of rechazadas) if (!this.ultimo.has(`${f.coleccion}/${f.id}`)) this.ultimo.set(`${f.coleccion}/${f.id}`, canonico(f.datos));
+      this.publicar();
+      return new Set(rechazadas);
+    }
+
     /* ---------- Folios ---------- */
 
-    private async reservar(tipo: "procedimientos" | "reportes") {
+    /**
+     * Cada equipo reserva bloques de folios correlativos. Se guardan en el equipo (sirven sin señal
+     * aunque se recargue la app) y se pide el siguiente bloque antes de que se acabe el actual.
+     */
+    private async reservar(tipo: TipoFolio) {
       const b = this.bloques[tipo];
-      if (b.pidiendo) return;
+      if (b.pidiendo || !this.uid) return;
       b.pidiendo = true;
       try {
-        const { data, error } = await exigirServidor().rpc("reservar_folios", { p_nombre: tipo, p_cantidad: 10 });
+        const { data, error } = await exigirServidor().rpc("reservar_folios", { p_nombre: tipo, p_cantidad: TAMANO_BLOQUE });
         if (!error && typeof data === "number") {
-          // Si el bloque anterior aún tiene números, se usan primero.
+          // Un bloque nuevo nunca se junta con el anterior: entre ambos pueden estar los de otros equipos.
           if (b.sig > b.fin) {
             b.sig = data;
-            b.fin = data + 9;
-          } else {
-            b.fin = data + 9;
-          }
+            b.fin = data + TAMANO_BLOQUE - 1;
+          } else b.cola.push([data, data + TAMANO_BLOQUE - 1]);
+          guardarFolios({ uid: this.uid, bloques: this.bloques });
         }
       } finally {
         b.pidiendo = false;
       }
     }
 
-    protected override siguienteNumero(tipo: "procedimientos" | "reportes"): number {
+    protected override siguienteNumero(tipo: TipoFolio): number {
       const b = this.bloques[tipo];
+      if (b.sig > b.fin && b.cola.length) [b.sig, b.fin] = b.cola.shift()!;
       if (b.sig <= b.fin) {
         const n = b.sig++;
-        if (b.fin - b.sig < 3) void this.reservar(tipo);
+        guardarFolios({ uid: this.uid, bloques: this.bloques });
+        if (b.fin - b.sig + b.cola.reduce((t, [i, f]) => t + f - i + 1, 0) < MINIMO_FOLIOS) void this.reservar(tipo);
         return n;
       }
       void this.reservar(tipo);

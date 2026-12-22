@@ -36,7 +36,10 @@ export function mensajeDeError(e: unknown): string {
   if (/Email not confirmed/i.test(m)) return "Tu solicitud está pendiente: podrás ingresar cuando un administrador la apruebe.";
   if (/User already registered|already been registered/i.test(m)) return "Ese correo ya tiene una cuenta. Usa «Ingresar».";
   if (/Password should be at least/i.test(m)) return "La contraseña debe tener al menos 8 caracteres.";
+  if (/email rate limit|over_email_send/i.test(m)) return "Se enviaron demasiados correos en poco rato. Espera una hora o pide al administrador una contraseña temporal.";
   if (/rate limit|too many/i.test(m)) return "Demasiados intentos. Espera unos minutos.";
+  if (/same.*password|different from the old/i.test(m)) return "La contraseña nueva debe ser distinta de la anterior.";
+  if (/weak|at least/i.test(m) && /password/i.test(m)) return "La contraseña es muy débil: usa al menos 8 caracteres, con letras y números.";
   if (/Failed to fetch|NetworkError|network/i.test(m)) return "Sin conexión con el servidor. Revisa la señal e intenta de nuevo.";
   return m || "Ocurrió un error. Intenta de nuevo.";
 }
