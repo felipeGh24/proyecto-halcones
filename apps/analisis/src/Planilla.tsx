@@ -24,7 +24,7 @@ import {
 import { COLORES_BARRIO } from "@plataforma/mapa";
 import { avisar, Boton, Indicador, Insignia, Modal, Tarjeta, useUsuario, Vacio } from "@plataforma/ui";
 import { BarrasAgrupadas, BarrasHorizontales, Dona } from "./graficos";
-import { BarraFiltros, nombrePeriodo, useFiltros } from "./filtros";
+import { BarraFiltros, textoRango, useFiltros } from "./filtros";
 import { MarcoAnalisis } from "./MarcoAnalisis";
 
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -222,7 +222,7 @@ export function Planilla() {
   );
 
   return (
-    <MarcoAnalisis titulo="Planilla de transcripción" subtitulo={`${nombrePeriodo(estado.periodo)} · ${numero(filas.length)} registros con los campos de la planilla oficial`}>
+    <MarcoAnalisis titulo="Planilla de transcripción" subtitulo={`${textoRango(estado)} · ${numero(filas.length)} registros con los campos de la planilla oficial`}>
       <div className="analisis">
         <BarraFiltros />
         <div className="ui-tarjeta planilla-acciones no-imprimir">

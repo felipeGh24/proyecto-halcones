@@ -19,13 +19,13 @@ import {
   type Movil,
   type Procedimiento,
 } from "@plataforma/datos";
-import { avisar, Boton, Campo, EntradaDireccion, Insignia, Modal, Semaforo, useUsuario, EnlacesModulos } from "@plataforma/ui";
+import { avisar, Boton, Campo, EntradaDireccion, Insignia, Modal, Semaforo, useAhora, useUsuario, EnlacesModulos } from "@plataforma/ui";
 import { enlaceGoogleMaps } from "@plataforma/mapa";
 import { BuscadorClave } from "./BuscadorClave";
 import { SelectorUnidades } from "./SelectorUnidades";
 import { Antecedentes } from "./Antecedentes";
 import { BloqueDerivar } from "./Derivar";
-import { formatearTelefono, nombreDerivacion, notasCerca } from "@plataforma/datos";
+import { formatearTelefono, nombreDerivacion, notasCerca, respuestaEnVivo, type Procedimiento as ProcRespuesta } from "@plataforma/datos";
 
 const ESTADO_UNIDAD: Record<EstadoUnidad, string> = { asignado: "despachada", en_camino: "en camino", en_el_lugar: "en el lugar", liberado: "liberada" };
 import { ListaDespacho } from "./ListaDespacho";
@@ -273,6 +273,8 @@ export function Detalle({ procedimiento: p, moviles, procedimientos }: { procedi
           <Antecedentes punto={p.ubicacion} direccion={p.direccion} clave={p.claveNumero} telefono={p.telefono} actual={p} />
         </div>
       )}
+
+      <TiemposRespuesta p={p} />
 
       {activo && p.estado !== "recibido" && (
         <div className="detalle__bloque">
@@ -540,5 +542,42 @@ function EditarProcedimiento({ procedimiento: p, onCerrar }: { procedimiento: Pr
         </Campo>
       </div>
     </Modal>
+  );
+}
+
+/** Tiempos de respuesta del procedimiento: cada tramo contra la meta de su clave. */
+function TiemposRespuesta({ p }: { p: ProcRespuesta }) {
+  const ahora = useAhora();
+  const t = respuestaEnVivo(p, ahora);
+  const m = (x: number | null) => (x == null ? "—" : x < 1 ? "< 1 min" : `${Math.round(x)} min`);
+  const tramos = [
+    { nombre: "Despacho", valor: t.despacho, ayuda: "de la llamada al despacho" },
+    { nombre: "Aceptación", valor: t.aceptacion, ayuda: "del despacho a que el patrullero acepta" },
+    { nombre: "Llegada", valor: t.llegada, ayuda: "de la llamada a «en el lugar»" },
+  ];
+  return (
+    <div className="detalle__bloque">
+      <h3>
+        Tiempos de respuesta{" "}
+        {t.etapa !== "cerrado" && t.etapa !== "en_el_lugar" && (
+          <span className={`tiempo-respuesta tiempo-respuesta--${t.nivel}`}>
+            <span className="tiempo-respuesta__punto" aria-hidden="true" />
+            {t.texto}
+          </span>
+        )}
+      </h3>
+      <dl className="tiempos-tramos">
+        {tramos.map((x) => (
+          <div key={x.nombre} title={x.ayuda}>
+            <dt>{x.nombre}</dt>
+            <dd className={x.nombre === "Llegada" && t.meta != null && x.valor != null && x.valor > t.meta ? "tiempos-tramos__fuera" : ""}>{m(x.valor)}</dd>
+          </div>
+        ))}
+        <div>
+          <dt>Meta de llegada</dt>
+          <dd>{t.meta == null ? "Según disponibilidad" : `${t.meta} min`}</dd>
+        </div>
+      </dl>
+    </div>
   );
 }

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { esActivo, MODO_SERVIDOR, puede, puedeIniciarComo, turnoCentralAbierto, TURNOS, useDatos, rolesDe } from "@plataforma/datos";
 import { Marco, useUsuario } from "@plataforma/ui";
 import { BarraTurnoCentral, PuertaCentral } from "./TurnoCentral";
-import { ApoyoEnCentral, CambiosDeActividad } from "./AlertasCentral";
+import { ApoyoEnCentral, CambiosDeActividad, DespachosSinAceptar } from "./AlertasCentral";
 import { PuertaPermisos } from "../comun/Permisos";
 
 /**
@@ -48,6 +48,7 @@ export function MarcoCentral({ titulo, subtitulo, acciones, children, sinTurno }
     >
       <ApoyoEnCentral />
       <CambiosDeActividad />
+      <DespachosSinAceptar />
       {children}
     </Marco>
     </Puerta>

@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { analizarFlota, duracion, fechaHora, numero, porcentaje, puede, useDatos, type FilaChecklist } from "@plataforma/datos";
 import { Boton, Indicador, Insignia, Tarjeta, useUsuario, Vacio } from "@plataforma/ui";
 import { BarrasHorizontales } from "./graficos";
-import { BarraFiltros, nombrePeriodo, useFiltros } from "./filtros";
+import { BarraFiltros, textoRango, useFiltros } from "./filtros";
 import { MarcoAnalisis } from "./MarcoAnalisis";
 
 function exportarChecklists(filas: FilaChecklist[]) {
@@ -49,7 +49,7 @@ export function Flota() {
   const conDatos = puede(usuario.rol, "ver_datos_personales");
 
   return (
-    <MarcoAnalisis titulo="Flota" subtitulo={`${nombrePeriodo(estado.periodo)} · checklist y uso de cada móvil, desde la app del patrullero`}>
+    <MarcoAnalisis titulo="Flota" subtitulo={`${textoRango(estado)} · checklist y uso de cada móvil, desde la app del patrullero`}>
       <div className="analisis">
         <BarraFiltros />
         {f.turnos === 0 ? (

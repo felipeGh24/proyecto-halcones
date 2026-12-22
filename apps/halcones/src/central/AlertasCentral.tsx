@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { hace, obtenerCliente, textoActividad, unidadesEnTurno, useDatos } from "@plataforma/datos";
-import { Boton, Campo, Icono, Modal, avisar, useUsuario } from "@plataforma/ui";
+import { esActivo, hace, MINUTOS_PARA_ACEPTAR, obtenerCliente, textoActividad, respuestaEnVivo, unidadesEnTurno, useDatos } from "@plataforma/datos";
+import { Boton, Campo, Icono, Modal, avisar, useAhora, useUsuario } from "@plataforma/ui";
 import { sonarTutGrave } from "../comun/sirena";
 
 /**
@@ -168,5 +168,29 @@ export function CambiosDeActividad() {
       avisar(act ? `${nombres.get(id)} informa: ${textoActividad(act)}` : a ? `${nombres.get(id)} vuelve a estar disponible` : "");
     }
   }, [moviles, personal]);
+  return null;
+}
+
+/**
+ * Despachos que el patrullero no acepta a tiempo (MINUTOS_PARA_ACEPTAR): la Central recibe un aviso
+ * una sola vez por despacho, para llamar por radio o mandar otra unidad.
+ */
+export function DespachosSinAceptar() {
+  const { procedimientos, moviles } = useDatos();
+  const ahora = useAhora(30_000);
+  const avisados = useRef(new Set<string>());
+  useEffect(() => {
+    for (const p of procedimientos) {
+      if (!esActivo(p.estado)) continue;
+      const t = respuestaEnVivo(p, ahora);
+      if (t.etapa !== "por_aceptar" || t.minutosEtapa < MINUTOS_PARA_ACEPTAR) continue;
+      const u = (p.unidades ?? []).find((x) => x.aCargo && x.estado !== "liberado");
+      const clave = `${p.id}|${u?.id ?? ""}|${u?.asignadoEn ?? ""}`;
+      if (avisados.current.has(clave)) continue;
+      avisados.current.add(clave);
+      const nombre = u?.nombre ?? moviles.find((m) => m.id === p.movilId)?.nombre ?? "La unidad";
+      avisar(`${nombre} no ha aceptado ${p.folio} (${Math.round(t.minutosEtapa)} min). Llámalo por radio o envía otra unidad.`);
+    }
+  }, [procedimientos, ahora]);
   return null;
 }

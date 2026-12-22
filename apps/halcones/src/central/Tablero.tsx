@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { analizarPatrones, duracion, esActivo, infoDeClave, obtenerCliente, puede, resumen, TIPOS_RECOMENDACION, useDatos } from "@plataforma/datos";
+import { analizarPatrones, duracion, esActivo, infoDeClave, obtenerCliente, puede, respuestaEnVivo, resumen, TIPOS_RECOMENDACION, useDatos } from "@plataforma/datos";
 import { FiltrosMapa, Mapa, puntosVisibles, useFiltros, useLugares, type Seleccion } from "@plataforma/mapa";
 import { useLocation, useNavigate } from "react-router-dom";
 import type { Punto } from "@plataforma/datos";
-import { Boton, useUsuario, Modal } from "@plataforma/ui";
+import { Boton, useAhora, useUsuario, Modal } from "@plataforma/ui";
 import { Cola, ordenarCola } from "./Cola";
 import { Detalle } from "./Detalle";
 import { DetalleMovil } from "./DetalleMovil";
@@ -85,6 +85,9 @@ export function Tablero() {
 
   const sugerencias = useMemo(() => analizarPatrones(procedimientos, Date.now(), 84, reportes).recomendaciones.filter((r) => r.tipo !== "respuesta").slice(0, 4), [procedimientos, reportes]);
 
+  const ahora = useAhora();
+  const atrasados = activos.filter((p) => respuestaEnVivo(p, ahora).nivel === "atrasado").length;
+
   const procSel = seleccion?.tipo === "procedimiento" ? procedimientos.find((p) => p.id === seleccion.id) : undefined;
   const movilSel = seleccion?.tipo === "movil" ? moviles.find((m) => m.id === seleccion.id) : undefined;
 
@@ -97,7 +100,7 @@ export function Tablero() {
           <button type="button" className={`chip-simular${simular ? " chip-simular--activo" : ""}`} aria-pressed={simular} onClick={() => setSimular((s) => !s)} title="Solo demo: mueve los móviles y avanza procedimientos">
             {simular ? "Simulando…" : "Simular"}
           </button>
-          <Boton variante="fantasma" soloIcono icono="teclado" onClick={() => setVerAtajos(true)} title="Atajos de teclado (?)">
+          <Boton variante="fantasma" soloIcono icono="teclado" className="solo-escritorio" onClick={() => setVerAtajos(true)} title="Atajos de teclado (?)">
             Atajos de teclado
           </Boton>
           {puedeCrear && (
@@ -139,6 +142,10 @@ export function Tablero() {
               {personal.length}
               <small className="consola__gps"> · GPS {conGps}/{enTurno + personal.length}</small>
             </dd>
+          </div>
+          <div className={atrasados > 0 ? "consola__dato--alerta" : ""} title="Procedimientos que pasaron su meta de llegada o con un despacho sin aceptar hace más de 3 minutos">
+            <dt>Atrasados</dt>
+            <dd>{atrasados}</dd>
           </div>
           <div>
             <dt>Despacho · 12 h</dt>

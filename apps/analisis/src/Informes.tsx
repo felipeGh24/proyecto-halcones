@@ -2,7 +2,7 @@ import { ESTADOS, fechaHora, infoDeClave, numero, obtenerClave, puede, tiemposDe
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Boton, Tarjeta, useSesion, useUsuario } from "@plataforma/ui";
-import { BarraFiltros, PERIODOS, useFiltros } from "./filtros";
+import { BarraFiltros, mesAnterior, nombreMes, PERIODOS, textoRango, useFiltros } from "./filtros";
 import { DocumentoInforme, useInforme } from "./InformeGestion";
 import { MarcoAnalisis } from "./MarcoAnalisis";
 
@@ -57,7 +57,7 @@ export function Informes() {
     if (!imprimiendo) return;
     const antes = document.title;
     const hoy = new Date().toISOString().slice(0, 10);
-    document.title = `Informe de gestión ${PERIODOS.find((p) => p.valor === estado.periodo)?.texto.toLowerCase() ?? ""} ${hoy}`;
+    document.title = estado.mes ? `Informe mensual ${nombreMes(estado.mes)}` : `Informe de gestión ${PERIODOS.find((p) => p.valor === estado.periodo)?.texto.toLowerCase() ?? ""} ${hoy}`;
     document.body.classList.add("imprimir-informe");
     const fin = () => {
       document.body.classList.remove("imprimir-informe");
@@ -72,22 +72,32 @@ export function Informes() {
       document.body.classList.remove("imprimir-informe");
       document.title = antes;
     };
-  }, [imprimiendo, estado.periodo]);
+  }, [imprimiendo, estado.periodo, estado.mes]);
+  const mesListo = mesAnterior();
 
   return (
     <MarcoAnalisis titulo="Informes" subtitulo="Informe de gestión listo para entregar, y datos para Excel">
       <div className="analisis">
         <BarraFiltros />
+        {estado.mes !== mesListo && (
+          <div className="informe-listo no-imprimir" role="status">
+            <div>
+              <strong>Informe mensual de {nombreMes(mesListo)}</strong>
+              <span>El mes ya cerró: indicadores, zonas de calor y comparación con el mes anterior, listos para descargar en PDF.</span>
+            </div>
+            <Boton variante="primario" onClick={() => cambiar({ mes: mesListo })}>Ver informe de {nombreMes(mesListo).split(" ")[0]}</Boton>
+          </div>
+        )}
         <div className="informes">
           <Tarjeta
-            titulo={`Informe de gestión · ${PERIODOS.find((p) => p.valor === estado.periodo)?.texto ?? ""}`}
-            subtitulo={`${d.titulo} · ${numero(actual.length)} procedimientos. Elige arriba el periodo: diario, semanal, mensual, trimestral, semestral o anual.`}
+            titulo={estado.mes ? `Informe mensual · ${textoRango(estado)}` : `Informe de gestión · ${PERIODOS.find((p) => p.valor === estado.periodo)?.texto ?? ""}`}
+            subtitulo={`${d.titulo} · ${numero(actual.length)} procedimientos. Elige arriba un mes completo o un periodo: diario, semanal, mensual, trimestral, semestral o anual.`}
             acciones={
               <div className="informes__acciones">
                 <Boton variante="primario" icono="descargar" disabled={actual.length === 0} onClick={() => setImprimiendo(true)}>
                   Descargar PDF
                 </Boton>
-                {estado.periodo !== 30 && (
+                {estado.periodo !== 30 && !estado.mes && (
                   <Boton icono="reloj" onClick={() => cambiar({ periodo: 30 })}>
                     Ver informe mensual
                   </Boton>

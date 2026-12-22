@@ -28,13 +28,14 @@ import {
   tiemposPorGrupo,
 } from "@plataforma/datos";
 import { LogoHalcones } from "@plataforma/ui";
-import { nombrePeriodo, useFiltros, type Periodo } from "./filtros";
+import { nombreMes, nombrePeriodo, useFiltros, type Periodo } from "./filtros";
 import { MapaCalorHoras } from "./graficos";
 
 const DIA = 86400000;
 
 /** Nombre del periodo para la portada: «Mensual · 07-nov al 07-dic 2026». */
-function tituloPeriodo(periodo: Periodo, desde: number, hasta: number) {
+function tituloPeriodo(periodo: Periodo, desde: number, hasta: number, mes: string | null = null) {
+  if (mes) return `Mensual · ${nombreMes(mes)}`;
   const f = new Intl.DateTimeFormat("es-CL", { day: "2-digit", month: "short", timeZone: "America/Santiago" });
   const a = new Intl.DateTimeFormat("es-CL", { year: "numeric", timeZone: "America/Santiago" });
   const tipo = { 1: "Diario", 7: "Semanal", 30: "Mensual", 90: "Trimestral", 182: "Semestral", 365: "Anual" }[periodo];
@@ -57,7 +58,8 @@ export function useInforme() {
     const validos = actual.filter((p) => p.estado !== "cancelado");
     return {
       periodo: estado.periodo,
-      titulo: tituloPeriodo(estado.periodo, desde, hasta),
+      mes: estado.mes,
+      titulo: tituloPeriodo(estado.periodo, desde, hasta, estado.mes),
       filtrosActivos: [
         estado.semaforo !== "todos" ? `semáforo ${estado.semaforo}` : null,
         estado.turno !== "todos" ? `turno ${TURNOS[estado.turno].etiqueta}` : null,
@@ -180,7 +182,7 @@ export function DocumentoInforme({ d, autor, demo, conDatos }: { d: DatosInforme
           <LogoHalcones alto={56} conTexto />
           <div>
             <p className="informe-doc__antetitulo">Municipalidad de Conchalí · Dirección de Seguridad Pública</p>
-            <h1>Informe de gestión</h1>
+            <h1>{d.mes ? "Informe mensual de gestión" : "Informe de gestión"}</h1>
             <p className="informe-doc__periodo">{d.titulo}</p>
             <p className="informe-doc__meta">
               Generado el {fechaHora(new Date().toISOString())} por {autor}
@@ -215,7 +217,7 @@ export function DocumentoInforme({ d, autor, demo, conDatos }: { d: DatosInforme
       <section className="informe-doc__pagina">
         <h2>Zonas de calor</h2>
         <p className="informe-doc__nota">
-          Calculadas por el sistema: áreas de unos 750 × 750 m donde se concentraron los procedimientos del periodo ({nombrePeriodo(d.periodo).toLowerCase()}). La presencia
+          Calculadas por el sistema: áreas de unos 750 × 750 m donde se concentraron los procedimientos del periodo ({(d.mes ? nombreMes(d.mes) : nombrePeriodo(d.periodo)).toLowerCase()}). La presencia
           cuenta los reportes de patrullaje preventivo y punto estático hechos dentro de cada zona.
         </p>
         {d.zonas.length === 0 ? (

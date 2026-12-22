@@ -15,8 +15,42 @@ export const PERIODOS: { valor: Periodo; texto: string; nombre: string }[] = [
 /** «Últimos 30 días», «Último año»… para subtítulos e informes. */
 export const nombrePeriodo = (p: Periodo) => PERIODOS.find((x) => x.valor === p)?.nombre ?? `Últimos ${p} días`;
 
+/** Nombre del rango elegido: «Noviembre de 2026» o «Últimos 30 días». */
+export const textoRango = (e: { periodo: Periodo; mes: string | null }) => (e.mes ? nombreMes(e.mes).replace(/^./, (c) => c.toUpperCase()) : nombrePeriodo(e.periodo));
+
+/** Mes calendario «AAAA-MM» (hora de Chile del navegador). */
+export type Mes = string;
+
+/** Inicio y fin de un mes calendario. */
+export function limitesMes(mes: Mes): { desde: number; hasta: number } {
+  const [a, m] = mes.split("-").map(Number);
+  return { desde: new Date(a, m - 1, 1).getTime(), hasta: new Date(a, m, 1).getTime() };
+}
+
+/** «noviembre de 2026». */
+export function nombreMes(mes: Mes): string {
+  const [a, m] = mes.split("-").map(Number);
+  return new Intl.DateTimeFormat("es-CL", { month: "long", year: "numeric" }).format(new Date(a, m - 1, 15));
+}
+
+/** Mes calendario anterior al actual (el que ya está completo). */
+export function mesAnterior(ahora = new Date()): Mes {
+  const d = new Date(ahora.getFullYear(), ahora.getMonth() - 1, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+/** Los últimos 12 meses completos, del más reciente al más antiguo. */
+export function mesesCompletos(ahora = new Date()): Mes[] {
+  return Array.from({ length: 12 }, (_, i) => {
+    const d = new Date(ahora.getFullYear(), ahora.getMonth() - 1 - i, 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  });
+}
+
 interface Estado {
   periodo: Periodo;
+  /** Si hay mes calendario, manda sobre el periodo: ese mes completo comparado con el anterior. */
+  mes: Mes | null;
   semaforo: Semaforo | "todos";
   turno: Turno | "todos";
   uv: number | "todas";
@@ -28,7 +62,7 @@ interface Estado {
   origen: "todos" | "central" | "terreno";
 }
 
-const INICIAL: Estado = { periodo: 30, semaforo: "todos", turno: "todos", uv: "todas", clave: "todas", movil: "todos", origen: "todos" };
+const INICIAL: Estado = { periodo: 30, mes: null, semaforo: "todos", turno: "todos", uv: "todas", clave: "todas", movil: "todos", origen: "todos" };
 
 /** Filtros extra que no están en `filtrar` de datos: clave, móvil y origen. */
 function filtrarExtra(ps: Procedimiento[], e: Estado, moviles: Movil[]): Procedimiento[] {
@@ -62,17 +96,29 @@ export function ProveedorFiltros({ children }: { children: ReactNode }) {
   const { procedimientos, moviles } = useDatos();
   const [estado, setEstado] = useState<Estado>(INICIAL);
   const valor = useMemo(() => {
-    const hasta = Date.now() + 1;
-    const largo = estado.periodo * 86400000;
     const base = { semaforo: estado.semaforo, turno: estado.turno, unidadVecinal: estado.uv };
-    const filtros: Filtros = { desde: hasta - largo, hasta, ...base };
+    let desde: number, hasta: number, desdeAnt: number, hastaAnt: number;
+    if (estado.mes) {
+      ({ desde, hasta } = limitesMes(estado.mes));
+      const [a, m] = estado.mes.split("-").map(Number);
+      desdeAnt = new Date(a, m - 2, 1).getTime();
+      hastaAnt = desde;
+    } else {
+      hasta = Date.now() + 1;
+      const largo = estado.periodo * 86400000;
+      desde = hasta - largo;
+      desdeAnt = hasta - 2 * largo;
+      hastaAnt = desde;
+    }
+    const filtros: Filtros = { desde, hasta, ...base };
     return {
       estado,
-      cambiar: (c: Partial<Estado>) => setEstado((e) => ({ ...e, ...c })),
-      limpiar: () => setEstado((e) => ({ ...INICIAL, periodo: e.periodo })),
+      // Elegir un periodo («Últimos 30 días»…) quita el mes calendario.
+      cambiar: (c: Partial<Estado>) => setEstado((e) => ({ ...e, ...("periodo" in c && !("mes" in c) ? { mes: null } : {}), ...c })),
+      limpiar: () => setEstado((e) => ({ ...INICIAL, periodo: e.periodo, mes: e.mes })),
       filtros,
       actual: filtrarExtra(filtrar(procedimientos, filtros), estado, moviles),
-      anterior: filtrarExtra(filtrar(procedimientos, { desde: hasta - 2 * largo, hasta: hasta - largo, ...base }), estado, moviles),
+      anterior: filtrarExtra(filtrar(procedimientos, { desde: desdeAnt, hasta: hastaAnt, ...base }), estado, moviles),
     };
   }, [procedimientos, moviles, estado]);
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
@@ -97,10 +143,19 @@ export function BarraFiltros() {
         <span className="ui-campo__etiqueta">Periodo</span>
         <Segmentos<string>
           etiqueta="Periodo"
-          valor={String(estado.periodo)}
+          valor={estado.mes ? "" : String(estado.periodo)}
           onCambio={(v) => cambiar({ periodo: Number(v) as Periodo })}
           opciones={PERIODOS.map((p) => ({ valor: String(p.valor), texto: p.texto }))}
         />
+      </div>
+      <div className="filtros__grupo">
+        <label className="ui-campo__etiqueta" htmlFor="filtro-mes">Mes completo</label>
+        <select id="filtro-mes" className="ui-entrada filtros__mes" value={estado.mes ?? ""} onChange={(e) => cambiar({ mes: e.target.value || null })}>
+          <option value="">— Elegir mes —</option>
+          {mesesCompletos().map((m) => (
+            <option key={m} value={m}>{nombreMes(m).replace(/^./, (c) => c.toUpperCase())}</option>
+          ))}
+        </select>
       </div>
       <div className="filtros__grupo">
         <span className="ui-campo__etiqueta">Semáforo</span>
