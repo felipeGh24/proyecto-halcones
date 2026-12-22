@@ -1168,3 +1168,26 @@ kbd { display: inline-grid; place-items: center; min-width: 28px; height: 26px; 
 :root:not([data-tema="oscuro"]):not([data-tema="noche"]) .patrulla__cabeza .gps-chip { color: #1e3a8a; background: rgba(255, 255, 255, 0.82); border-color: rgba(30, 64, 175, 0.25); }
 :root:not([data-tema="oscuro"]):not([data-tema="noche"]) .patrulla__cabeza .gps-chip--ok { color: #065f46; }
 :root:not([data-tema="oscuro"]):not([data-tema="noche"]) .patrulla__cabeza .gps-chip--mal { color: #92400e; background: #fffbeb; border-color: #f59e0b; }
+
+/* =========================================================
+   Crítica (Impeccable): barras laterales decorativas → fondo teñido con borde completo.
+   La franja de color de las tarjetas de la cola se mantiene: codifica la prioridad.
+   ========================================================= */
+.sugerencias li { border-left-width: 1px; border-color: color-mix(in srgb, var(--secundario) 35%, var(--borde)); background: color-mix(in srgb, var(--secundario) 6%, var(--fondo)); }
+.turno-central__nota { border-left: 0; border: 1px solid #fcd9a0; }
+.proc-reporte { border-left: 0; border: 1px solid color-mix(in srgb, var(--acento, #0891b2) 30%, transparent); }
+.lugar-p { border-left-width: 1px; }
+.patrulla__proc { border-top-width: 1px; box-shadow: inset 0 4px 0 var(--borde-fuerte); }
+/* Estado del patrullero: el punto acompaña al título, no flota a media altura. */
+.estado-unidad { align-items: flex-start; }
+.estado-unidad__punto { margin-top: 9px; }
+
+/* Movimiento: un procedimiento nuevo entra en la cola; el estado del patrullero cambia con un fundido corto. */
+.tarjeta-proc { animation: mov-entra 260ms var(--curva-salida) both; }
+.estado-unidad, .patrulla__proc { animation: mov-entra 240ms var(--curva-salida) both; }
+@keyframes mov-entra { from { opacity: 0; transform: translateY(6px); } }
+.tiempo-respuesta__alerta { animation: mov-alerta 220ms var(--curva-salida) both; }
+@keyframes mov-alerta { from { opacity: 0; transform: scale(0.9); } }
+@media (prefers-reduced-motion: reduce) { .tarjeta-proc, .estado-unidad, .patrulla__proc, .tiempo-respuesta__alerta { animation: none; } }
+.tarjeta-proc--urgente { animation: mov-entra 260ms var(--curva-salida) both, pulso 2s 260ms ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .tarjeta-proc--urgente { animation: none; } }
