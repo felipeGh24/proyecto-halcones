@@ -80,7 +80,7 @@ export function Personal() {
         ) : vista === "solicitudes" ? (
           <Solicitudes lista={pendientes} resueltas={datos.solicitudes.filter((s) => s.estado !== "pendiente").slice(0, 20)} alCambiar={recargar} />
         ) : vista === "personal" ? (
-          <ListaPersonal personas={datos.personas} miId={usuario.id} alCambiar={recargar} />
+          <ListaPersonal personas={datos.personas} miId={usuario.id} alCambiar={recargar} datos={datos} />
         ) : vista === "invitar" ? (
           <Invitar datos={datos} alCambiar={recargar} />
         ) : (
@@ -235,7 +235,7 @@ function TarjetaSolicitud({ s, alCambiar }: { s: SolicitudAcceso; alCambiar: () 
   );
 }
 
-function ListaPersonal({ personas, miId, alCambiar }: { personas: PersonaConAcceso[]; miId: string; alCambiar: () => void }) {
+function ListaPersonal({ personas, miId, alCambiar, datos }: { personas: PersonaConAcceso[]; miId: string; alCambiar: () => void; datos: DatosPersonal }) {
   const [editando, setEditando] = useState<PersonaConAcceso | null>(null);
   const [filtro, setFiltro] = useState<"activos" | "inactivos">("activos");
   const { moviles } = useDatos();
@@ -272,12 +272,14 @@ function ListaPersonal({ personas, miId, alCambiar }: { personas: PersonaConAcce
           </tbody>
         </table>
       </div>
-      {editando && <EditarPersona p={editando} esYo={editando.id === miId} onCerrar={() => setEditando(null)} alCambiar={alCambiar} />}
+      {editando && <EditarPersona p={editando} esYo={editando.id === miId} onCerrar={() => setEditando(null)} alCambiar={alCambiar} datos={datos} />}
     </>
   );
 }
 
-function EditarPersona({ p, esYo, onCerrar, alCambiar }: { p: PersonaConAcceso; esYo: boolean; onCerrar: () => void; alCambiar: () => void }) {
+function EditarPersona({ p, esYo, onCerrar, alCambiar, datos }: { p: PersonaConAcceso; esYo: boolean; onCerrar: () => void; alCambiar: () => void; datos: DatosPersonal }) {
+  const historial = datos.registro.filter((r) => r.afectadoId === p.id).slice(0, 8);
+  const quien = (id: string | null) => (id ? datos.personas.find((x) => x.id === id)?.nombre ?? "—" : "Sistema");
   const [rol, setRol] = useState<Rol>(p.rol);
   const [movil, setMovil] = useState<string | null>(p.movilId);
   const [ocupado, setOcupado] = useState(false);
@@ -338,6 +340,21 @@ function EditarPersona({ p, esYo, onCerrar, alCambiar }: { p: PersonaConAcceso; 
           </Campo>
         )}
         <p className="pequeno texto-2">Desactivar quita el acceso de inmediato y conserva su historial. Cada cambio queda en el registro.</p>
+        <section className="caja-clave" aria-labelledby="titulo-historial">
+          <h3 id="titulo-historial">Historial de esta cuenta</h3>
+          {historial.length ? (
+            <ol className="historial-cuenta">
+              {historial.map((r) => (
+                <li key={r.id}>
+                  <span className="pequeno texto-2">{fechaHora(r.en)} · {quien(r.porId)}</span>
+                  <span>{ACCIONES[r.accion] ?? r.accion}{detalleAcceso(r.detalle) ? `: ${detalleAcceso(r.detalle)}` : ""}</span>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="pequeno texto-2">Sin cambios registrados.</p>
+          )}
+        </section>
         {!esYo && p.activo && (
           <section className="caja-clave" aria-labelledby="titulo-clave">
             <h3 id="titulo-clave">Contraseña</h3>
@@ -440,12 +457,26 @@ function Invitar({ datos, alCambiar }: { datos: DatosPersonal; alCambiar: () => 
   );
 }
 
+/** Detalle legible de una entrada del registro de accesos: «Operador → Supervisor», móvil, motivo… */
+function detalleAcceso(d: Record<string, unknown>): string {
+  const antes = d.antes as { rol?: Rol; movil?: string | null; activo?: boolean } | undefined;
+  const despues = d.despues as { rol?: Rol; movil?: string | null; activo?: boolean } | undefined;
+  const partes: string[] = [];
+  if (antes && despues) {
+    if (antes.rol !== despues.rol) partes.push(`Rol: ${ROLES[antes.rol!]?.etiqueta ?? antes.rol} → ${ROLES[despues.rol!]?.etiqueta ?? despues.rol}`);
+    else if (despues.rol) partes.push(`Rol: ${ROLES[despues.rol]?.etiqueta ?? despues.rol}`);
+    if ((antes.movil ?? null) !== (despues.movil || null)) partes.push(`Móvil: ${antes.movil || "ninguno"} → ${despues.movil || "ninguno"}`);
+  } else {
+    const r = (d.rol as Rol | undefined) ?? despues?.rol;
+    if (r) partes.push(ROLES[r]?.etiqueta ?? r);
+  }
+  for (const k of ["correo", "motivo"] as const) if (typeof d[k] === "string" && d[k]) partes.push(d[k] as string);
+  return partes.join(" · ");
+}
+
 function Registro({ datos }: { datos: DatosPersonal }) {
   const nombre = (id: string | null) => (id ? datos.personas.find((p) => p.id === id)?.nombre ?? datos.solicitudes.find((s) => s.usuarioId === id)?.correo ?? "—" : "—");
-  const detalle = (d: Record<string, unknown>) => {
-    const r = (d.rol as Rol | undefined) ?? ((d.despues as Record<string, unknown> | undefined)?.rol as Rol | undefined);
-    return [d.correo as string | undefined, r ? ROLES[r]?.etiqueta : undefined, d.motivo as string | undefined].filter(Boolean).join(" · ");
-  };
+  const detalle = detalleAcceso;
   return (
     <div className="ui-tarjeta tabla-contenedor">
       <table className="ui-tabla">

@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { consultarAcceso, MODO_SERVIDOR, recienSalio, type EstadoAcceso } from "@plataforma/datos";
+import { cambiarMiContrasena, consultarAcceso, correoRecordado, MODO_SERVIDOR, recienSalio, recordarCorreo, vieneDeRecuperacion, type EstadoAcceso } from "@plataforma/datos";
 import { IngresoServidor } from "./IngresoServidor";
 import { CONTRASENA_DEMO, iniciarSesion, modulosDe, PLATAFORMA, ROLES, SISTEMAS, tieneAlgunAcceso, USUARIOS_DEMO_VISIBLES, type Sesion } from "@plataforma/datos";
 import { urlRuta } from "./Marco";
@@ -58,7 +58,10 @@ export function PantallaIngreso({ puntos, destino }: { puntos: string[]; destino
   const { sistema, entrar } = useSesion();
   const navegar = useNavigate();
   const ubicacion = useLocation();
-  const [correo, setCorreo] = useState("");
+  const [correo, setCorreo] = useState(() => (MODO_SERVIDOR ? correoRecordado() : ""));
+  const [recordar, setRecordar] = useState(true);
+  // Se abrió desde el enlace del correo «Recuperar contraseña»: primero se crea la contraseña nueva.
+  const [recuperacion, setRecuperacion] = useState<"no" | "revisando" | "lista" | "vencida">(() => (MODO_SERVIDOR && vieneDeRecuperacion() ? "revisando" : "no"));
   const [contrasena, setContrasena] = useState("");
   const [ver, setVer] = useState(false);
   const [error, setError] = useState("");
@@ -86,6 +89,10 @@ export function PantallaIngreso({ puntos, destino }: { puntos: string[]; destino
     void consultarAcceso()
       .then((a) => {
         if (!vivo) return;
+        if (recuperacion === "revisando") {
+          setRecuperacion(a.tipo === "sin_sesion" ? "vencida" : "lista");
+          return;
+        }
         if (a.tipo === "activo") irDentro(a.sesion);
         else if (a.tipo !== "sin_sesion") setAcceso(a);
         else if (!esHalcones) location.assign(urlRuta("halcones", "/ingreso"));
@@ -113,6 +120,7 @@ export function PantallaIngreso({ puntos, destino }: { puntos: string[]; destino
       setError(r.error);
       return;
     }
+    recordarCorreo(recordar ? correo : null);
     // En Halcones siempre se elige cómo iniciar (Central o patrullero), aunque la sesión anterior quedara en otra pantalla.
     irDentro(r.sesion);
   }
@@ -134,8 +142,23 @@ export function PantallaIngreso({ puntos, destino }: { puntos: string[]; destino
             MODO_SERVIDOR ? (
               revisando ? (
                 <p className="ic__nota" role="status">Revisando tu acceso…</p>
+              ) : recuperacion === "lista" || recuperacion === "vencida" ? (
+                <ClaveNueva
+                  vencida={recuperacion === "vencida"}
+                  onListo={async () => {
+                    history.replaceState(null, "", location.pathname);
+                    setRecuperacion("no");
+                    const a = await consultarAcceso().catch(() => null);
+                    if (a?.tipo === "activo") irDentro(a.sesion);
+                    else if (a && a.tipo !== "sin_sesion") setAcceso(a);
+                  }}
+                  onVolver={() => {
+                    history.replaceState(null, "", location.pathname);
+                    setRecuperacion("no");
+                  }}
+                />
               ) : (
-                <IngresoServidor correo={correo} setCorreo={setCorreo} contrasena={contrasena} setContrasena={setContrasena} error={error} setError={setError} enviando={enviando} onEnviar={enviar} acceso={acceso} setAcceso={setAcceso} />
+                <IngresoServidor recordar={recordar} setRecordar={setRecordar} correo={correo} setCorreo={setCorreo} contrasena={contrasena} setContrasena={setContrasena} error={error} setError={setError} enviando={enviando} onEnviar={enviar} acceso={acceso} setAcceso={setAcceso} />
               )
             ) : undefined
           }
@@ -290,5 +313,73 @@ export function PantallaSinAcceso() {
         <Boton onClick={salir}>Ingresar con otra cuenta</Boton>
       </div>
     </main>
+  );
+}
+
+/** Pantalla que se abre desde el enlace del correo: crear la contraseña nueva. */
+function ClaveNueva({ vencida, onListo, onVolver }: { vencida: boolean; onListo: () => void; onVolver: () => void }) {
+  const [nueva, setNueva] = useState("");
+  const [repetir, setRepetir] = useState("");
+  const [ver, setVer] = useState(false);
+  const [error, setError] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+
+  if (vencida) {
+    return (
+      <>
+        <h2 id="ic-titulo">El enlace ya no sirve</h2>
+        <div className="ic__error" role="alert">
+          <Icono nombre="alerta" tamano={16} />
+          El enlace venció o se abrió en otro equipo. Pide uno nuevo desde «¿Olvidaste tu contraseña?», en este mismo teléfono o computador.
+        </div>
+        <button type="button" className="ic__cuentas-boton" onClick={onVolver}>Volver a ingresar</button>
+      </>
+    );
+  }
+
+  async function guardar(e: FormEvent) {
+    e.preventDefault();
+    setError("");
+    if (nueva.length < 8) return setError("Usa al menos 8 caracteres.");
+    if (nueva !== repetir) return setError("Las dos contraseñas no coinciden.");
+    setOcupado(true);
+    try {
+      await cambiarMiContrasena(nueva);
+      onListo();
+    } catch (err) {
+      setError((err as Error).message);
+      setOcupado(false);
+    }
+  }
+
+  return (
+    <>
+      <h2 id="ic-titulo">Crea tu contraseña nueva</h2>
+      {error && (
+        <div className="ic__error" role="alert">
+          <Icono nombre="alerta" tamano={16} />
+          {error}
+        </div>
+      )}
+      <form onSubmit={guardar} noValidate className="ic__form">
+        <div className="ic__campo">
+          <label htmlFor="clave-nueva" className="solo-lector">Contraseña nueva</label>
+          <Icono nombre="candado" />
+          <input id="clave-nueva" type={ver ? "text" : "password"} autoComplete="new-password" value={nueva} onChange={(e) => setNueva(e.target.value)} placeholder="Contraseña nueva (mínimo 8)" />
+          <button type="button" className="ic__ojo" onClick={() => setVer((v) => !v)} aria-label={ver ? "Ocultar contraseña" : "Mostrar contraseña"} aria-pressed={ver}>
+            <Icono nombre={ver ? "ojoNo" : "ojo"} />
+          </button>
+        </div>
+        <div className="ic__campo">
+          <label htmlFor="clave-repetir" className="solo-lector">Repite la contraseña</label>
+          <Icono nombre="candado" />
+          <input id="clave-repetir" type={ver ? "text" : "password"} autoComplete="new-password" value={repetir} onChange={(e) => setRepetir(e.target.value)} placeholder="Repite la contraseña" />
+        </div>
+        <button type="submit" className="ic__boton" disabled={ocupado}>
+          <span>{ocupado ? "Guardando…" : "Guardar y entrar"}</span>
+          <Icono nombre="flecha" />
+        </button>
+      </form>
+    </>
   );
 }

@@ -365,3 +365,47 @@ export function recienSalio(): boolean {
     return false;
   }
 }
+
+/* ---------- Recuperar contraseña por correo y recordar la cuenta ---------- */
+
+const CLAVE_CORREO = "plataforma.ultimoCorreo";
+
+/** Correo recordado en este equipo (nunca la contraseña: esa la guarda el llavero del teléfono). */
+export function correoRecordado(): string {
+  try {
+    return localStorage.getItem(CLAVE_CORREO) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function recordarCorreo(correo: string | null) {
+  try {
+    if (correo) localStorage.setItem(CLAVE_CORREO, normalizarCorreo(correo));
+    else localStorage.removeItem(CLAVE_CORREO);
+  } catch {
+    /* sin almacenamiento */
+  }
+}
+
+/**
+ * Envía el enlace para crear una contraseña nueva. Por seguridad la respuesta es la misma exista o no la cuenta.
+ * El enlace debe abrirse en el mismo equipo y navegador donde se pidió.
+ */
+export async function pedirRecuperacion(correo: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!supabase) return { ok: false, error: "La recuperación por correo funciona solo con cuentas reales." };
+  const email = normalizarCorreo(correo);
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: "Escribe tu correo para enviarte el enlace." };
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${urlIngreso()}?recuperar=1` });
+  if (error) return { ok: false, error: mensajeDeError(error) };
+  return { ok: true };
+}
+
+/** ¿La página se abrió desde el enlace de recuperación? */
+export function vieneDeRecuperacion(): boolean {
+  try {
+    return new URLSearchParams(location.search).has("recuperar") || /recuperar/.test(location.hash);
+  } catch {
+    return false;
+  }
+}

@@ -726,3 +726,11 @@ select.ui-entrada { padding-right: 32px; appearance: none; background-image: url
 }
 .ui-aviso-sesion span { font-size: 13px; opacity: .8; }
 .ui-aviso-sesion .ui-boton { justify-self: start; margin-top: 4px; }
+
+/* Ingreso: recordar cuenta y recuperar contraseña */
+.ic__opciones { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.ic__recordar { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; color: #e0f2fe; font-size: 14px; cursor: pointer; }
+.ic__recordar input { width: 20px; height: 20px; accent-color: #38bdf8; }
+.ic__enlace { min-height: 40px; padding: 0 2px; border: 0; background: none; color: #bae6fd; font: inherit; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ic__enlace:focus-visible, .ic__recordar input:focus-visible { outline: 3px solid #fde68a; outline-offset: 2px; }
+.ic__clave-nueva { display: grid; gap: 12px; }

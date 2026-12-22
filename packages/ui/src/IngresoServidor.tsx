@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { cerrarSesion, completarSolicitud, registrarCuenta, type EstadoAcceso } from "@plataforma/datos";
+import { cerrarSesion, completarSolicitud, pedirRecuperacion, registrarCuenta, type EstadoAcceso } from "@plataforma/datos";
 import { Icono } from "./Icono";
 
 /**
@@ -17,6 +17,8 @@ export function IngresoServidor({
   onEnviar,
   acceso,
   setAcceso,
+  recordar,
+  setRecordar,
 }: {
   correo: string;
   setCorreo: (v: string) => void;
@@ -28,6 +30,8 @@ export function IngresoServidor({
   onEnviar: (e: FormEvent) => void;
   acceso: EstadoAcceso | null;
   setAcceso: (a: EstadoAcceso | null) => void;
+  recordar: boolean;
+  setRecordar: (v: boolean) => void;
 }) {
   const [ver, setVer] = useState(false);
   const [registrando, setRegistrando] = useState(false);
@@ -35,6 +39,7 @@ export function IngresoServidor({
   const [cargo, setCargo] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState("");
+  const [recuperando, setRecuperando] = useState(false);
 
   if (acceso && acceso.tipo !== "activo" && acceso.tipo !== "sin_sesion") {
     return <EnEspera acceso={acceso} onSalir={() => { cerrarSesion(); setAcceso(null); }} />;
@@ -57,6 +62,52 @@ export function IngresoServidor({
       return;
     }
     setAcceso(r.acceso);
+  }
+
+  async function recuperar(e: FormEvent) {
+    e.preventDefault();
+    setError("");
+    setAviso("");
+    setOcupado(true);
+    const r = await pedirRecuperacion(correo);
+    setOcupado(false);
+    if (!r.ok) return setError(r.error);
+    setAviso("Si el correo tiene cuenta, te llegará un enlace en unos minutos (revisa también «Spam»). Ábrelo en este mismo teléfono o computador.");
+  }
+
+  if (recuperando) {
+    return (
+      <>
+        <h2 id="ic-titulo">Recuperar contraseña</h2>
+        {error && (
+          <div className="ic__error" role="alert">
+            <Icono nombre="alerta" tamano={16} />
+            {error}
+          </div>
+        )}
+        {aviso && (
+          <div className="ic__ok" role="status">
+            <Icono nombre="check" tamano={16} />
+            {aviso}
+          </div>
+        )}
+        <form onSubmit={recuperar} noValidate className="ic__form">
+          <label className="ic__campo">
+            <span className="solo-lector">Correo</span>
+            <Icono nombre="correo" />
+            <input id="correo" type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="username" value={correo} onChange={(e) => setCorreo(e.target.value)} placeholder="Correo de tu cuenta" />
+          </label>
+          <button type="submit" className="ic__boton" disabled={ocupado}>
+            <span>{ocupado ? "Enviando…" : "Enviarme un enlace"}</span>
+            <Icono nombre="flecha" />
+          </button>
+          <p className="ic__nota">Te enviaremos un enlace para crear una contraseña nueva. Si no llega, pídele al administrador una contraseña temporal.</p>
+        </form>
+        <button type="button" className="ic__cuentas-boton" onClick={() => { setRecuperando(false); setError(""); setAviso(""); }}>
+          Volver a ingresar
+        </button>
+      </>
+    );
   }
 
   const campos = (
@@ -116,6 +167,15 @@ export function IngresoServidor({
       ) : (
         <form onSubmit={onEnviar} noValidate className="ic__form">
           {campos}
+          <div className="ic__opciones">
+            <label className="ic__recordar">
+              <input type="checkbox" checked={recordar} onChange={(e) => setRecordar(e.target.checked)} />
+              <span>Recordar mi cuenta en este equipo</span>
+            </label>
+            <button type="button" className="ic__enlace" onClick={() => { setRecuperando(true); setError(""); setAviso(""); }}>
+              ¿Olvidaste tu contraseña?
+            </button>
+          </div>
           <button type="submit" className="ic__boton" disabled={enviando}>
             <span>{enviando ? "Verificando…" : "Ingresar"}</span>
             <Icono nombre="flecha" />
