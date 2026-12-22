@@ -30,6 +30,8 @@ export function exigirServidor(): SupabaseClient {
 /** Traduce los errores del servidor a mensajes que entiende el personal. */
 export function mensajeDeError(e: unknown): string {
   const m = (e as { message?: string } | null)?.message ?? String(e ?? "");
+  if (/validate email|invalid format/i.test(m)) return "El correo no es válido: revisa que no tenga tildes, ñ, espacios ni puntos de más.";
+  if (/Signups not allowed|signup.*disabled/i.test(m)) return "El registro está desactivado en el servidor. Avisa al administrador.";
   if (/Invalid login credentials/i.test(m)) return "Correo o contraseña incorrectos.";
   if (/Email not confirmed/i.test(m)) return "Falta confirmar el correo. Revisa tu bandeja de entrada.";
   if (/User already registered|already been registered/i.test(m)) return "Ese correo ya tiene una cuenta. Usa «Ingresar».";

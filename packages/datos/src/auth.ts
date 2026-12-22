@@ -210,10 +210,12 @@ export async function consultarAcceso(): Promise<EstadoAcceso> {
 export async function registrarCuenta(d: { nombre: string; correo: string; contrasena: string; cargo: string }): Promise<{ ok: true; acceso: EstadoAcceso; revisarCorreo: boolean } | { ok: false; error: string }> {
   if (!supabase) return { ok: false, error: "La plataforma no está conectada al servidor." };
   if (d.nombre.trim().length < 3) return { ok: false, error: "Escribe tu nombre completo." };
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.correo.trim())) return { ok: false, error: "Escribe un correo válido." };
+  const correo = normalizarCorreo(d.correo);
+  if (/[^\x21-\x7e]/.test(correo)) return { ok: false, error: "El correo no puede tener tildes, ñ ni espacios. Revísalo (por ejemplo: nombre@gmail.com)." };
+  if (!/^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(correo)) return { ok: false, error: "Escribe un correo válido (por ejemplo: nombre@gmail.com)." };
   if (d.contrasena.length < 8) return { ok: false, error: "La contraseña debe tener al menos 8 caracteres." };
   const { data, error } = await supabase.auth.signUp({
-    email: d.correo.trim().toLowerCase(),
+    email: correo,
     password: d.contrasena,
     options: { data: { nombre: d.nombre.trim(), cargo: d.cargo.trim() }, emailRedirectTo: urlIngreso() },
   });
@@ -241,6 +243,11 @@ export async function completarSolicitud(nombre: string, cargo: string): Promise
   return error ? mensajeDeError(error) : null;
 }
 
+/** Quita espacios (también los invisibles que agrega el autocompletado) y pasa a minúsculas. */
+export function normalizarCorreo(c: string): string {
+  return c.normalize("NFC").replace(/[\s\u200B-\u200D\uFEFF]/g, "").toLowerCase();
+}
+
 function urlIngreso(): string {
   return typeof location === "undefined" ? "" : `${location.origin}/halcones/ingreso`;
 }
@@ -256,7 +263,7 @@ export async function iniciarSesion(correo: string, contrasena: string, sistema:
     } catch {
       /* nada */
     }
-    const { error } = await supabase.auth.signInWithPassword({ email: correo.trim().toLowerCase(), password: contrasena });
+    const { error } = await supabase.auth.signInWithPassword({ email: normalizarCorreo(correo), password: contrasena });
     if (error) {
       const n = intentos.n + 1;
       escribir(CLAVE_INTENTOS, n >= MAX_INTENTOS ? { n: 0, hasta: Date.now() + BLOQUEO_MS } : { n });
