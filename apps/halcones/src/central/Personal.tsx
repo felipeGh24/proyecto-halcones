@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  actualizarPersona, aprobarSolicitud, cargarPersonal, escucharSolicitudes, fechaHora, invitarCorreo, MODO_SERVIDOR, quitarInvitacion, restablecerContrasena,
+  actualizarPersona, aprobarSolicitud, cargarPersonal, escucharSolicitudes, fechaHora, invitarCorreo, MODO_SERVIDOR, quitarInvitacion, restablecerContrasena, fijarRolesAdicionales, fijarNombreUsuario,
   rechazarSolicitud, ROLES, useDatos, type DatosPersonal, type PersonaConAcceso, type Rol, type SolicitudAcceso,
 } from "@plataforma/datos";
 import { avisar, Boton, Campo, Insignia, Modal, Segmentos, Tarjeta, useUsuario, Vacio } from "@plataforma/ui";
@@ -17,6 +17,8 @@ const ACCIONES: Record<string, string> = {
   invitar: "Pre-autorizó un correo",
   quitar_invitacion: "Quitó una pre-autorización",
   restablecer_contrasena: "Restableció la contraseña",
+  cambiar_roles: "Cambió los roles adicionales",
+  cambiar_usuario: "Cambió el nombre de usuario",
 };
 
 /**
@@ -262,9 +264,9 @@ function ListaPersonal({ personas, miId, alCambiar, datos }: { personas: Persona
           <tbody>
             {lista.map((p) => (
               <tr key={p.id}>
-                <td>{p.nombre}{p.id === miId ? " (tú)" : ""}<div className="pequeno texto-2">{p.correo}</div></td>
-                <td>{ROLES[p.rol].etiqueta}</td>
-                <td>{p.rol === "patrullero" ? nombreMovil(p.movilId) : "—"}</td>
+                <td>{p.nombre}{p.id === miId ? " (tú)" : ""}<div className="pequeno texto-2">{p.correo}{p.nombreUsuario ? ` · usuario: ${p.nombreUsuario}` : ""}</div></td>
+                <td>{[p.rol, ...p.rolesExtra].map((r) => ROLES[r].etiqueta).join(" + ")}</td>
+                <td>{p.rol === "patrullero" || p.rolesExtra.includes("patrullero") ? nombreMovil(p.movilId) : "—"}</td>
                 <td className="pequeno">{fechaHora(p.aprobadoEn ?? p.creadoEn)}</td>
                 <td className="derecha"><Boton onClick={() => setEditando(p)}>Cambiar</Boton></td>
               </tr>
@@ -281,8 +283,15 @@ function EditarPersona({ p, esYo, onCerrar, alCambiar, datos }: { p: PersonaConA
   const historial = datos.registro.filter((r) => r.afectadoId === p.id).slice(0, 8);
   const quien = (id: string | null) => (id ? datos.personas.find((x) => x.id === id)?.nombre ?? "—" : "Sistema");
   const [rol, setRol] = useState<Rol>(p.rol);
+  const [extras, setExtras] = useState<Rol[]>(p.rolesExtra);
+  const [nombreUsuario, setNombreUsuario] = useState(p.nombreUsuario ?? "");
   const [movil, setMovil] = useState<string | null>(p.movilId);
   const [ocupado, setOcupado] = useState(false);
+  const extrasLimpios = extras.filter((r) => r !== rol).sort();
+  const cambioExtras = extrasLimpios.join() !== [...p.rolesExtra].sort().join();
+  const cambioUsuario = nombreUsuario.trim().toLowerCase() !== (p.nombreUsuario ?? "");
+  const patrulla = rol === "patrullero" || extrasLimpios.includes("patrullero");
+  const hayCambios = rol !== p.rol || movil !== p.movilId || cambioExtras || cambioUsuario;
   const [confirmarClave, setConfirmarClave] = useState(false);
   const [clave, setClave] = useState<string | null>(null);
 
@@ -302,7 +311,9 @@ function EditarPersona({ p, esYo, onCerrar, alCambiar, datos }: { p: PersonaConA
   async function guardar(activo: boolean) {
     setOcupado(true);
     try {
-      await actualizarPersona(p.id, { rol, movilId: rol === "patrullero" ? movil : null, activo });
+      if (cambioExtras) await fijarRolesAdicionales(p.id, extrasLimpios);
+      if (rol !== p.rol || movil !== p.movilId || activo !== p.activo) await actualizarPersona(p.id, { rol, movilId: patrulla ? movil : null, activo });
+      if (cambioUsuario) await fijarNombreUsuario(p.id, nombreUsuario);
       avisar(activo ? `Cambios guardados para ${p.nombre}.` : `${p.nombre} ya no puede entrar a la plataforma.`);
       alCambiar();
       onCerrar();
@@ -326,7 +337,7 @@ function EditarPersona({ p, esYo, onCerrar, alCambiar, datos }: { p: PersonaConA
           {!p.activo && (
             <Boton onClick={() => guardar(true)} disabled={ocupado}>Reactivar</Boton>
           )}
-          <Boton variante="primario" onClick={() => guardar(p.activo)} disabled={ocupado || (rol === p.rol && movil === p.movilId)}>Guardar</Boton>
+          <Boton variante="primario" onClick={() => guardar(p.activo)} disabled={ocupado || !hayCambios}>Guardar</Boton>
         </>
       }
     >
@@ -334,11 +345,28 @@ function EditarPersona({ p, esYo, onCerrar, alCambiar, datos }: { p: PersonaConA
         <Campo etiqueta="Rol" htmlFor="editar-rol" ayuda={esYo ? "No puedes cambiar tu propio rol: pídeselo a otro administrador." : ROLES[rol].descripcion}>
           {esYo ? <div className="ui-entrada">{ROLES[p.rol].etiqueta}</div> : <SelectorRol id="editar-rol" valor={rol} onCambio={setRol} />}
         </Campo>
-        {rol === "patrullero" && (
+        {!esYo && rol !== "administrador" && (
+          <fieldset className="roles-extra">
+            <legend>Roles adicionales (doble rol)</legend>
+            <p className="pequeno texto-2">Para quien cumple más de una función, por ejemplo un operador que también sale a patrullar. Al entrar elige el módulo y trabaja con el rol que corresponde.</p>
+            <div className="roles-extra__opciones">
+              {ORDEN_ROLES.filter((r) => r !== rol && r !== "administrador").map((r) => (
+                <label key={r} className="roles-extra__opcion">
+                  <input type="checkbox" checked={extras.includes(r)} onChange={(e) => setExtras((x) => (e.target.checked ? [...x, r] : x.filter((y) => y !== r)))} />
+                  <span>{ROLES[r].etiqueta}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        {patrulla && (
           <Campo etiqueta="Móvil habitual" htmlFor="editar-movil" ayuda="Se propone al iniciar turno; el patrullero puede elegir otro.">
             <SelectorMovil id="editar-movil" valor={movil} onCambio={setMovil} />
           </Campo>
         )}
+        <Campo etiqueta="Nombre de usuario (opcional)" htmlFor="editar-usuario" ayuda="Para ingresar sin escribir el correo. De 3 a 30 letras sin tilde, números, punto o guion. Ej.: jperez">
+          <input id="editar-usuario" className="ui-entrada" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={nombreUsuario} maxLength={30} onChange={(e) => setNombreUsuario(e.target.value.toLowerCase().replace(/\s/g, ""))} placeholder="jperez" />
+        </Campo>
         <p className="pequeno texto-2">Desactivar quita el acceso de inmediato y conserva su historial. Cada cambio queda en el registro.</p>
         <section className="caja-clave" aria-labelledby="titulo-historial">
           <h3 id="titulo-historial">Historial de esta cuenta</h3>
@@ -466,6 +494,13 @@ function detalleAcceso(d: Record<string, unknown>): string {
     if (antes.rol !== despues.rol) partes.push(`Rol: ${ROLES[antes.rol!]?.etiqueta ?? antes.rol} → ${ROLES[despues.rol!]?.etiqueta ?? despues.rol}`);
     else if (despues.rol) partes.push(`Rol: ${ROLES[despues.rol]?.etiqueta ?? despues.rol}`);
     if ((antes.movil ?? null) !== (despues.movil || null)) partes.push(`Móvil: ${antes.movil || "ninguno"} → ${despues.movil || "ninguno"}`);
+    const ad = (x?: Rol[]) => (x?.length ? x.map((r) => ROLES[r]?.etiqueta ?? r).join(" + ") : "ninguno");
+    const aa = (antes as { adicionales?: Rol[] }).adicionales;
+    const da = (despues as { adicionales?: Rol[] }).adicionales;
+    if (aa || da) partes.splice(0, partes.length, `Adicionales: ${ad(aa)} → ${ad(da)}`);
+    const au = (antes as { usuario?: string | null }).usuario;
+    const du = (despues as { usuario?: string | null }).usuario;
+    if (au !== undefined || du !== undefined) partes.splice(0, partes.length, `Usuario: ${au || "ninguno"} → ${du || "ninguno"}`);
   } else {
     const r = (d.rol as Rol | undefined) ?? despues?.rol;
     if (r) partes.push(ROLES[r]?.etiqueta ?? r);

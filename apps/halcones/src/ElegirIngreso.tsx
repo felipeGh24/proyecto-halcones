@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { PLATAFORMA, ROLES, puedeIniciarComo, tieneAcceso, useDatos, type Rol } from "@plataforma/datos";
+import { PLATAFORMA, ROLES, puedeIniciarComo, tieneAcceso, useDatos, type Rol, rolesDe } from "@plataforma/datos";
 import { Boton, Insignia, LogoHalcones, urlSistema, useSesion, FOTO_MODULO } from "@plataforma/ui";
 
 type Modo = "central" | "patrulla" | "analisis" | "mapa";
@@ -12,7 +12,7 @@ const OPCIONES: { modo: Modo; titulo: string; texto: string; ruta: string; exter
   { modo: "analisis", titulo: "Análisis de eventos", texto: "Indicadores, zonas de calor, flota, búsqueda de procedimientos e informes.", ruta: urlSistema("analisis"), externo: true },
 ];
 
-const permite = (rol: Rol, modo: Modo) =>
+const permite = (rol: Rol | readonly Rol[], modo: Modo) =>
   modo === "analisis" ? tieneAcceso(rol, "analisis") : modo === "mapa" ? tieneAcceso(rol, "georreferenciado") : puedeIniciarComo(rol, modo);
 const NOMBRE: Record<Modo, string> = { central: "la Central", patrulla: "la app del patrullero", analisis: "Análisis de eventos", mapa: "Mapa en vivo" };
 
@@ -27,7 +27,7 @@ export function ElegirIngreso() {
   const enTurno = moviles.some((m) => m.turno?.usuarioId === u.id);
 
   function elegir(o: (typeof OPCIONES)[number]) {
-    if (!permite(u.rol, o.modo)) {
+    if (!permite(rolesDe(u), o.modo)) {
       setError(`Tu rol (${ROLES[u.rol].etiqueta}) no permite entrar a ${NOMBRE[o.modo]}. Si es un error, pide el acceso al administrador.`);
       return;
     }
@@ -44,7 +44,7 @@ export function ElegirIngreso() {
             <p className="elegir__plataforma">{PLATAFORMA.nombre}</p>
             <h1>¿A qué módulo quieres entrar?</h1>
             <p className="texto-2">
-              {u.nombre} · {ROLES[u.rol].etiqueta}
+              {u.nombre} · {rolesDe(u).map((r) => ROLES[r].etiqueta).join(" + ")}
             </p>
           </div>
         </header>
@@ -55,7 +55,7 @@ export function ElegirIngreso() {
         )}
         <div className="elegir__opciones">
           {OPCIONES.map((o) => {
-            const permitido = permite(u.rol, o.modo);
+            const permitido = permite(rolesDe(u), o.modo);
             return (
               <button key={o.modo} type="button" data-modo={o.modo} className={`elegir__opcion${permitido ? "" : " elegir__opcion--bloqueada"}`} onClick={() => elegir(o)}>
                 <span className="elegir__foto">

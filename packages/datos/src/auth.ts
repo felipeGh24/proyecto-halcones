@@ -1,5 +1,5 @@
 import type { Rol, Sesion, Sistema, Usuario } from "./tipos";
-import { MODO_SERVIDOR, mensajeDeError, supabase } from "./servidor";
+import { CLAVE_PUBLICA, MODO_SERVIDOR, URL_SERVIDOR, mensajeDeError, supabase } from "./servidor";
 
 /**
  * Autenticación.
@@ -67,25 +67,49 @@ export const ROLES_MODO: Record<ModoHalcones, readonly Rol[]> = {
   central: ["administrador", "jefatura", "supervisor", "operador"],
   patrulla: ["administrador", "patrullero"],
 };
-export function puedeIniciarComo(rol: Rol, modo: ModoHalcones): boolean {
-  return ROLES_MODO[modo].includes(rol);
+/** Uno o varios roles (doble rol): los permisos se suman. */
+export type Roles = Rol | readonly Rol[];
+const lista = (r: Roles): readonly Rol[] => (typeof r === "string" ? [r] : r);
+
+/** Orden de alcance: el primero que tenga la persona es su rol «de más alcance». */
+export const ORDEN_ROLES: readonly Rol[] = ["administrador", "jefatura", "supervisor", "operador", "patrullero", "analista"];
+
+/** Todos los roles de una persona (principal + adicionales), del de más alcance al de menos. */
+export function rolesDe(u: Pick<Usuario, "rol" | "rolesExtra">): Rol[] {
+  const todos = new Set<Rol>([u.rol, ...(u.rolesExtra ?? [])]);
+  return ORDEN_ROLES.filter((r) => todos.has(r));
 }
 
-export function puede(rol: Rol, accion: Accion): boolean {
-  return accesoTotal || PERMISOS[rol].includes(accion);
+/** El rol con que trabaja en un módulo: en la app del patrullero, «patrullero»; en la Central, su rol de Central. */
+export function rolParaModo(u: Pick<Usuario, "rol" | "rolesExtra">, modo: ModoHalcones | null): Rol {
+  const todos = rolesDe(u);
+  if (modo === "patrulla" && todos.includes("patrullero") && !todos.includes("administrador")) return "patrullero";
+  if (modo) {
+    const r = todos.find((x) => ROLES_MODO[modo].includes(x));
+    if (r) return r;
+  }
+  return todos[0] ?? u.rol;
 }
 
-export function tieneAcceso(rol: Rol, sistema: Sistema): boolean {
-  return accesoTotal || ACCESO[sistema].includes(rol);
+export function puedeIniciarComo(rol: Roles, modo: ModoHalcones): boolean {
+  return lista(rol).some((r) => ROLES_MODO[modo].includes(r));
+}
+
+export function puede(rol: Roles, accion: Accion): boolean {
+  return accesoTotal || lista(rol).some((r) => PERMISOS[r].includes(accion));
+}
+
+export function tieneAcceso(rol: Roles, sistema: Sistema): boolean {
+  return accesoTotal || lista(rol).some((r) => ACCESO[sistema].includes(r));
 }
 
 /** ¿Puede este rol abrir una pantalla restringida a ciertos roles? */
-export function permiteRoles(rol: Rol, roles?: readonly Rol[]): boolean {
-  return accesoTotal || !roles || roles.includes(rol);
+export function permiteRoles(rol: Roles, roles?: readonly Rol[]): boolean {
+  return accesoTotal || !roles || lista(rol).some((r) => roles.includes(r));
 }
 
 /** Módulos a los que entra un rol, en palabras (para el ingreso y la ayuda). */
-export function modulosDe(rol: Rol): string[] {
+export function modulosDe(rol: Roles): string[] {
   const m: string[] = [];
   if (puedeIniciarComo(rol, "central")) m.push("Central");
   if (puedeIniciarComo(rol, "patrulla")) m.push("App patrullero");
@@ -98,7 +122,7 @@ export function modulosDe(rol: Rol): string[] {
 export const PLATAFORMA = { nombre: "Plataforma de Seguridad Pública", organizacion: "Municipalidad de Conchalí" } as const;
 
 /** ¿Puede entrar a la plataforma (a algún módulo)? */
-export function tieneAlgunAcceso(rol: Rol): boolean {
+export function tieneAlgunAcceso(rol: Roles): boolean {
   return (Object.keys(SISTEMAS) as Sistema[]).some((s) => tieneAcceso(rol, s));
 }
 
@@ -170,7 +194,7 @@ export type EstadoAcceso =
   | { tipo: "activo"; sesion: Sesion };
 
 interface RespuestaAcceso {
-  usuario: { id: string; nombre: string; correo: string | null; rol: Rol; activo: boolean; movilId: string | null } | null;
+  usuario: { id: string; nombre: string; correo: string | null; rol: Rol; rolesExtra?: Rol[]; activo: boolean; movilId: string | null; nombreUsuario?: string | null } | null;
   solicitud: { estado: "pendiente" | "aprobada" | "rechazada"; nombre: string; cargo: string; motivo: string | null } | null;
 }
 
@@ -191,7 +215,11 @@ export async function consultarAcceso(): Promise<EstadoAcceso> {
       correo: r.usuario.correo ?? correo,
       rol: r.usuario.rol,
       ...(r.usuario.movilId ? { movilId: r.usuario.movilId } : {}),
+      ...(r.usuario.rolesExtra?.length ? { rolesExtra: r.usuario.rolesExtra } : {}),
+      ...(r.usuario.nombreUsuario ? { nombreUsuario: r.usuario.nombreUsuario } : {}),
     };
+    // Con doble rol, la sesión parte con el de más alcance; cada módulo usa el que le corresponde.
+    usuario.rol = rolesDe(usuario)[0] ?? usuario.rol;
     const previa = leer<SesionGuardada>(CLAVE_SESION);
     const sesion: SesionGuardada = {
       usuario,
@@ -265,7 +293,10 @@ export async function iniciarSesion(correo: string, contrasena: string, sistema:
     } catch {
       /* nada */
     }
-    const { error } = await supabase.auth.signInWithPassword({ email: normalizarCorreo(correo), password: contrasena });
+    const identificador = normalizarCorreo(correo);
+    const { error } = identificador.includes("@")
+      ? await supabase.auth.signInWithPassword({ email: identificador, password: contrasena })
+      : await ingresarConUsuario(identificador, contrasena);
     if (error) {
       const n = intentos.n + 1;
       escribir(CLAVE_INTENTOS, n >= MAX_INTENTOS ? { n: 0, hasta: Date.now() + BLOQUEO_MS } : { n });
@@ -366,11 +397,41 @@ export function recienSalio(): boolean {
   }
 }
 
+/* ---------- Ingreso con nombre de usuario ---------- */
+
+/**
+ * El servidor busca el correo de ese usuario y valida la contraseña (función «ingresar-usuario»):
+ * el equipo nunca conoce el correo de nadie, solo recibe la sesión si la contraseña es correcta.
+ */
+async function ingresarConUsuario(usuario: string, contrasena: string): Promise<{ error: { message: string } | null }> {
+  if (!supabase || !URL_SERVIDOR) return { error: { message: "Sin servidor" } };
+  try {
+    const r = await fetch(`${URL_SERVIDOR}/functions/v1/ingresar-usuario`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: CLAVE_PUBLICA ?? "" },
+      body: JSON.stringify({ usuario, contrasena }),
+    });
+    const d = (await r.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string; error?: string };
+    if (!r.ok || !d.access_token || !d.refresh_token) return { error: { message: d.error ?? "Usuario o contraseña incorrectos." } };
+    const { error } = await supabase.auth.setSession({ access_token: d.access_token, refresh_token: d.refresh_token });
+    return { error: error ? { message: error.message } : null };
+  } catch (e) {
+    return { error: { message: (e as Error).message || "network" } };
+  }
+}
+
+/** Cambia el nombre de usuario propio (o el de otra persona, si es administrador). Vacío lo quita. */
+export async function fijarNombreUsuario(usuarioId: string, nombre: string): Promise<void> {
+  if (!supabase) throw new Error("Solo con cuentas reales.");
+  const { error } = await supabase.rpc("fijar_nombre_usuario", { p_usuario: usuarioId, p_nombre: nombre });
+  if (error) throw new Error(mensajeDeError(error));
+}
+
 /* ---------- Recuperar contraseña por correo y recordar la cuenta ---------- */
 
 const CLAVE_CORREO = "plataforma.ultimoCorreo";
 
-/** Correo recordado en este equipo (nunca la contraseña: esa la guarda el llavero del teléfono). */
+/** Correo o usuario recordado en este equipo (nunca la contraseña: esa la guarda el llavero del teléfono). */
 export function correoRecordado(): string {
   try {
     return localStorage.getItem(CLAVE_CORREO) ?? "";

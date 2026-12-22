@@ -2,7 +2,7 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { ClienteDemo, type ClienteDatos } from "./cliente";
 import { datosVacios, type DatosDemo } from "./demo/semilla";
 import { exigirServidor } from "./servidor";
-import { sesionActual } from "./auth";
+import { rolesDe, sesionActual } from "./auth";
 import type { Procedimiento, SuscripcionPush } from "./tipos";
 
 /**
@@ -398,7 +398,8 @@ export function crearClienteServidor(): ClienteDatos {
 
     private async cargarArchivo(inicial: boolean) {
       const sb = exigirServidor();
-      const completo = ["administrador", "jefatura"].includes(sesionActual()?.usuario.rol ?? "");
+      const u = sesionActual()?.usuario;
+      const completo = !!u && rolesDe(u).some((r) => r === "administrador" || r === "jefatura");
       const desde = inicial || !this.marca ? "1970-01-01T00:00:00Z" : new Date(new Date(this.marca).getTime() - 10_000).toISOString();
       const filas: Fila[] = [];
       for (let i = 0; ; i += 1000) {

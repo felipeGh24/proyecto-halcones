@@ -12,6 +12,10 @@ export interface PersonaConAcceso {
   nombre: string;
   correo: string;
   rol: Rol;
+  /** Doble rol: roles además del principal. */
+  rolesExtra: Rol[];
+  /** Nombre de usuario para ingresar sin correo (opcional). */
+  nombreUsuario: string | null;
   activo: boolean;
   movilId: string | null;
   aprobadoEn: string | null;
@@ -58,7 +62,7 @@ export interface DatosPersonal {
 export async function cargarPersonal(): Promise<DatosPersonal> {
   const sb = exigirServidor();
   const [u, s, i, a] = await Promise.all([
-    sb.from("usuarios").select("id, nombre, correo, rol, activo, movil_codigo, aprobado_en, creado_en").order("nombre"),
+    sb.from("usuarios").select("id, nombre, correo, rol, roles_extra, usuario, activo, movil_codigo, aprobado_en, creado_en").order("nombre"),
     sb.from("solicitudes_acceso").select("*").order("creada_en", { ascending: false }).limit(300),
     sb.from("invitaciones").select("*").order("creada_en", { ascending: false }),
     sb.from("auditoria").select("id, en, accion, usuario_id, registro_id, detalle").eq("tabla", "acceso").order("en", { ascending: false }).limit(200),
@@ -67,7 +71,7 @@ export async function cargarPersonal(): Promise<DatosPersonal> {
   if (err) throw new Error(mensajeDeError(err));
   return {
     personas: (u.data ?? []).map((x) => ({
-      id: x.id, nombre: x.nombre, correo: x.correo ?? "", rol: x.rol, activo: x.activo, movilId: x.movil_codigo, aprobadoEn: x.aprobado_en, creadoEn: x.creado_en,
+      id: x.id, nombre: x.nombre, correo: x.correo ?? "", rol: x.rol, rolesExtra: (x.roles_extra ?? []) as Rol[], nombreUsuario: x.usuario ?? null, activo: x.activo, movilId: x.movil_codigo, aprobadoEn: x.aprobado_en, creadoEn: x.creado_en,
     })),
     solicitudes: (s.data ?? []).map((x) => ({
       id: x.id, usuarioId: x.usuario_id, nombre: x.nombre, correo: x.correo, cargo: x.cargo, proveedor: x.proveedor, estado: x.estado,
@@ -91,6 +95,9 @@ export const rechazarSolicitud = (id: string, motivo: string) => llamar("rechaza
 
 export const actualizarPersona = (id: string, cambios: { rol: Rol; movilId: string | null; activo: boolean }) =>
   llamar("actualizar_usuario", { p_usuario: id, p_rol: cambios.rol, p_movil: cambios.movilId, p_activo: cambios.activo });
+
+/** Roles adicionales (doble rol). Solo administrador; queda en el registro con antes y después. */
+export const fijarRolesAdicionales = (id: string, roles: Rol[]) => llamar("fijar_roles_adicionales", { p_usuario: id, p_roles: roles });
 
 export const invitarCorreo = async (correo: string, rol: Rol, movilId: string | null, nombre: string) =>
   (await llamar("invitar_correo", { p_correo: correo, p_rol: rol, p_movil: movilId, p_nombre: nombre })) as "aprobada" | "invitada";

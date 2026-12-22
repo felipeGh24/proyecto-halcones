@@ -109,7 +109,7 @@ export function PantallaIngreso({ puntos, destino }: { puntos: string[]; destino
     e.preventDefault();
     setError("");
     if (!correo.trim() || !contrasena) {
-      setError("Ingresa tu correo institucional y tu contraseña.");
+      setError(MODO_SERVIDOR ? "Ingresa tu correo o nombre de usuario y tu contraseña." : "Ingresa tu correo institucional y tu contraseña.");
       return;
     }
     setEnviando(true);

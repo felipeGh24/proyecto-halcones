@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, type ReactNode } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import { PLATAFORMA, ROLES, SISTEMAS, tieneAcceso, type Sistema } from "@plataforma/datos";
+import { PLATAFORMA, ROLES, SISTEMAS, tieneAcceso, type Sistema, rolesDe } from "@plataforma/datos";
 import { Boton, Insignia, Reloj } from "./componentes";
 import { LogoHalcones } from "./Logo";
 import { Icono, type NombreIcono } from "./Icono";
@@ -48,7 +48,7 @@ export function IrAlIngreso() {
 export function EnlacesModulos({ proc }: { proc: { id: string; folio: string } }) {
   const { sesion, sistema } = useSesion();
   if (!sesion) return null;
-  const rol = sesion.usuario.rol;
+  const rol = rolesDe(sesion.usuario);
   const enlaces: { s: Sistema; texto: string; icono: NombreIcono; url: string }[] = [
     { s: "halcones", texto: "Abrir en la Central", icono: "escudo", url: urlRuta("halcones", `/central?proc=${encodeURIComponent(proc.id)}`) },
     { s: "georreferenciado", texto: "Ver en Mapa en vivo", icono: "mapa", url: urlRuta("georreferenciado", `/mapa?proc=${encodeURIComponent(proc.id)}`) },
@@ -87,7 +87,7 @@ export function Marco({ titulo, subtitulo, nav, acciones, persona, children }: {
   useEffect(() => {
     contenido.current?.scrollTo?.({ top: 0 });
   }, [pathname]);
-  const otros = (Object.keys(SISTEMAS) as Sistema[]).filter((s) => s !== sistema && tieneAcceso(usuario.rol, s));
+  const otros = (Object.keys(SISTEMAS) as Sistema[]).filter((s) => s !== sistema && tieneAcceso(rolesDe(usuario), s));
 
   return (
     <div className={`ui-marco ui-marco--${sistema}${/\/(ajustes|claves|turnos)\b/.test(pathname) ? " ui-marco--config" : ""}`}>

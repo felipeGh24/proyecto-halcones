@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { esActivo, MODO_SERVIDOR, puede, puedeIniciarComo, turnoCentralAbierto, TURNOS, useDatos } from "@plataforma/datos";
+import { esActivo, MODO_SERVIDOR, puede, puedeIniciarComo, turnoCentralAbierto, TURNOS, useDatos, rolesDe } from "@plataforma/datos";
 import { Marco, useUsuario } from "@plataforma/ui";
 import { BarraTurnoCentral, PuertaCentral } from "./TurnoCentral";
 import { ApoyoEnCentral, CambiosDeActividad } from "./AlertasCentral";
@@ -43,7 +43,7 @@ export function MarcoCentral({ titulo, subtitulo, acciones, children, sinTurno }
         ...(MODO_SERVIDOR ? [{ a: "/central/mi-cuenta", texto: "Mi cuenta", icono: "candado" as const }] : []),
         ...(puede(usuario.rol, "configurar") && !MODO_SERVIDOR ? [{ a: "/central/ajustes", texto: "Ajustes (demo)", icono: "ajustes" as const }] : []),
         // Vuelve a «¿Cómo deseas iniciar?» para entrar como patrullero (si el rol lo permite).
-        ...(puedeIniciarComo(usuario.rol, "patrulla") ? [{ a: "/elegir", texto: "Cambiar a patrullero", icono: "telefono" as const }] : []),
+        ...(puedeIniciarComo(rolesDe(usuario), "patrulla") ? [{ a: "/elegir", texto: "Cambiar a patrullero", icono: "telefono" as const }] : []),
       ]}
     >
       <ApoyoEnCentral />
