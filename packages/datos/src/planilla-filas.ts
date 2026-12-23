@@ -386,6 +386,17 @@ export function variantesDireccion(texto: string): string[] {
 const cacheUbicacion = new Map<string, { punto: import("./tipos").Punto; aproximado: boolean } | null>();
 
 /**
+ * Ubicaciones ya calculadas antes (por ejemplo, las que están en el archivo): la sincronización no vuelve a buscar
+ * en el callejero las direcciones conocidas, que es lo que más tiempo toma.
+ */
+export function sembrarUbicaciones(conocidas: { direccion: string; uv: number | null; punto: import("./tipos").Punto | null; aproximado: boolean }[]) {
+  for (const c of conocidas) {
+    const clave = `${c.uv ?? ""}|${c.direccion.trim().toUpperCase()}`;
+    if (!cacheUbicacion.has(clave)) cacheUbicacion.set(clave, c.punto ? { punto: c.punto, aproximado: c.aproximado } : null);
+  }
+}
+
+/**
  * Punto para una dirección de la planilla, confirmado con su unidad vecinal.
  * Exacto: número, esquina o lugar conocido dentro de la UV (o a menos de 700 m de su centro).
  * Aproximado: solo la calle, o el centro de la UV si no se encontró.
