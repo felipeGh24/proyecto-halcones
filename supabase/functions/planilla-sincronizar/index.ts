@@ -7,8 +7,9 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 // La conversión se descarga de la plataforma publicada (misma versión que ve el personal) y se carga una vez por instancia.
 const URL_BIBLIOTECA = "https://proyecto-halcones.vercel.app/lib/planilla-v1.iife.js";
 type Biblioteca = {
-  convertirHojaPlanilla: (hoja: string, valores: unknown[][]) => { registros: unknown[]; omitidas: number; desde: string | null; hasta: string | null };
+  convertirHojaPlanilla: (hoja: string, valores: unknown[][]) => { registros: unknown[]; omitidas: number; pendientes: number; desde: string | null; hasta: string | null };
   sembrarUbicaciones: (conocidas: unknown[]) => void;
+  limitarTiempoUbicacion: (ms: number | null) => void;
 };
 let biblioteca: Promise<Biblioteca> | null = null;
 function cargarBiblioteca(): Promise<Biblioteca> {
@@ -51,12 +52,19 @@ Deno.serve(async (req) => {
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   let r;
   try {
+    const t0 = performance.now();
     const lib = await cargarBiblioteca();
+    console.log(`biblioteca ${Math.round(performance.now() - t0)} ms`);
     // Ubicar direcciones es lo más costoso: las que ya están en el archivo no se vuelven a buscar (límite de CPU de la función).
     const { data: conocidas, error: e1 } = await sb.rpc("ubicaciones_planilla");
     if (e1) throw new Error(e1.message);
+    console.log(`conocidas ${(conocidas as unknown[])?.length} · ${Math.round(performance.now() - t0)} ms`);
     lib.sembrarUbicaciones((conocidas as unknown[]) ?? []);
+    // Tope para buscar direcciones nuevas: lo que no alcance queda en el centro de su UV y se completa en la próxima pasada.
+    lib.limitarTiempoUbicacion(600);
     r = lib.convertirHojaPlanilla(hoja, valores);
+    lib.limitarTiempoUbicacion(null);
+    console.log(`${hoja}: ${valores.length} filas → ${r.registros.length} registros (${r.pendientes} por ubicar) · ${Math.round(performance.now() - t0)} ms`);
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : "No se pudo convertir la hoja" }, 500);
   }
@@ -64,5 +72,6 @@ Deno.serve(async (req) => {
 
   const { data, error } = await sb.rpc("sincronizar_planilla_mes", { p_desde: r.desde, p_hasta: r.hasta, p_filas: r.registros });
   if (error) return json({ error: error.message }, 500);
-  return json({ hoja, omitidas: r.omitidas, ...(data as Record<string, unknown>) });
+  // 202 = guardado, pero quedan direcciones por ubicar: el script no da la hoja por enviada y la reintenta en la próxima pasada.
+  return json({ hoja, omitidas: r.omitidas, pendientes: r.pendientes, ...(data as Record<string, unknown>) }, r.pendientes ? 202 : 200);
 });

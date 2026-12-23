@@ -17,6 +17,7 @@ language sql stable security definer set search_path = public as $$
            ) as u
       from archivo
      where coleccion = 'reportes' and datos->>'origen' = 'planilla' and coalesce(datos->>'direccion', '') <> ''
+       and not coalesce((datos->>'ubicacionPendiente')::boolean, false)
      order by upper(trim(datos->>'direccion')), datos->>'unidadVecinal', actualizado_en desc
   ) x
 $$;
