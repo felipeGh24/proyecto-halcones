@@ -401,13 +401,15 @@ export function crearClienteServidor(): ClienteDatos {
     override async importarPlanilla(rs: ReporteImportado[], por: Usuario, alAvanzar?: (hechas: number, total: number) => void): Promise<number> {
       if (!MODO_ANALISIS) return super.importarPlanilla(rs, por, alAvanzar);
       const sb = exigirServidor();
-      const filas = rs.map((r) => reporteDesdePlanilla(r, por.id));
       let nuevas = 0;
-      for (let i = 0; i < filas.length; i += 400) {
-        const { data, error } = await sb.rpc("importar_planilla", { p_filas: filas.slice(i, i + 400) });
+      for (let i = 0; i < rs.length; i += 400) {
+        // Ubicar las direcciones toma ~1 ms por fila: se hace por partes para no congelar la pantalla.
+        await new Promise((ok) => setTimeout(ok, 0));
+        const lote = rs.slice(i, i + 400).map((r) => reporteDesdePlanilla(r, por.id));
+        const { data, error } = await sb.rpc("importar_planilla", { p_filas: lote });
         if (error) throw new Error(error.code === "42501" ? "Solo administración o jefatura pueden importar la planilla." : `No se pudo importar: ${error.message}`);
         nuevas += Number(data ?? 0);
-        alAvanzar?.(Math.min(i + 400, filas.length), filas.length);
+        alAvanzar?.(Math.min(i + 400, rs.length), rs.length);
       }
       await this.cargarArchivo(false);
       return nuevas;

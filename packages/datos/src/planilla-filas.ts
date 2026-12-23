@@ -3,7 +3,7 @@ import { categoriaDeSubgrupo, rangoHorario, type Clasificacion } from "./planill
 import { TIPOS_INGRESO } from "./planilla-listas";
 import { obtenerClave } from "./claves";
 import type { Procedimiento, Reporte, TipoReporte } from "./tipos";
-import { centroideUV } from "./geo";
+import { buscarLocal, centroideUV, distanciaMetros, unidadVecinalDe } from "./geo";
 
 /** Columnas de la planilla de transcripción, en su orden. */
 export const COLUMNAS_PLANILLA = [
@@ -51,6 +51,9 @@ export interface FilaPlanilla {
   categoria: string | null;
   observacion: string;
   horaTermino: string | null;
+  /** Dónde ocurrió (para el mapa). En lo traído de la planilla puede ser aproximado. */
+  ubicacion: import("./tipos").Punto | null;
+  ubicacionAproximada: boolean;
 }
 
 const fmtFecha = new Intl.DateTimeFormat("es-CL", { timeZone: "America/Santiago", day: "2-digit", month: "2-digit", year: "numeric" });
@@ -109,10 +112,13 @@ export function filasPlanilla(procedimientos: Procedimiento[], reportes: Reporte
       categoria: categoriaDeSubgrupo(c.tipoProcedimiento),
       observacion: [p.descripcion, p.resultado, r?.observaciones].filter((x, i, a) => x && a.indexOf(x) === i).join(" · "),
       horaTermino: fin,
+      ubicacion: p.ubicacion ?? null,
+      ubicacionAproximada: false,
     });
   }
+  const idsProc = new Set(procedimientos.map((p) => p.id));
   for (const r of reportes) {
-    if (r.procedimientoId && procedimientos.some((p) => p.id === r.procedimientoId)) continue;
+    if (r.procedimientoId && idsProc.has(r.procedimientoId)) continue;
     const c = r.clasificacion ?? {};
     filas.push({
       id: r.id,
@@ -131,6 +137,8 @@ export function filasPlanilla(procedimientos: Procedimiento[], reportes: Reporte
       categoria: categoriaDeSubgrupo(c.tipoProcedimiento),
       observacion: [r.observaciones, ...r.complementos.map((x) => x.texto)].filter(Boolean).join(" · "),
       horaTermino: r.horaTerminoPlanilla ?? null,
+      ubicacion: r.ubicacion ?? null,
+      ubicacionAproximada: !!r.ubicacionAproximada,
     });
   }
   return filas.sort((a, b) => b.t - a.t);
@@ -313,12 +321,13 @@ export function idPlanilla(huella: string): string {
 /**
  * Reporte listo para guardar, desde una fila de la planilla central.
  * Nunca lleva datos del vecino (NOMBRE, RUN, TELEFONO quedan en la planilla).
- * Sin coordenadas en la planilla: se ubica en el centro de su unidad vecinal y queda marcado como aproximado.
+ * La planilla no trae coordenadas: se ubica la dirección con el callejero propio (sin internet) y, si no se encuentra
+ * o cae lejos de la unidad vecinal anotada, en el centro de esa unidad vecinal (marcado como aproximado).
  */
 export function reporteDesdePlanilla(r: ReporteImportado, usuarioId: string): Reporte {
   const id = idPlanilla(r.huella);
   const { reportante: _fuera, ...clasificacion } = r.clasificacion;
-  const centro = r.unidadVecinal ? centroideUV(r.unidadVecinal) : null;
+  const lugar = ubicarDireccionPlanilla(r.direccion, r.unidadVecinal);
   return {
     id,
     folio: `PL-${id.slice(4, 10).toUpperCase()}`,
@@ -329,8 +338,8 @@ export function reporteDesdePlanilla(r: ReporteImportado, usuarioId: string): Re
     unidad: "",
     tipo: r.tipo,
     direccion: r.direccion,
-    ubicacion: centro,
-    ...(centro ? { ubicacionAproximada: true } : {}),
+    ubicacion: lugar?.punto ?? null,
+    ...(lugar?.aproximado ? { ubicacionAproximada: true } : {}),
     unidadVecinal: r.unidadVecinal,
     barrio: r.barrio,
     procedimientoId: null,
@@ -346,4 +355,58 @@ export function reporteDesdePlanilla(r: ReporteImportado, usuarioId: string): Re
     ...(r.horaTermino ? { horaTerminoPlanilla: r.horaTermino } : {}),
     huellaPlanilla: r.huella,
   };
+}
+
+/** Formas de escribir la dirección que el callejero entiende mejor («#», «NRO.», «entre … y …», textos agregados). */
+export function variantesDireccion(texto: string): string[] {
+  const t = texto
+    .toUpperCase()
+    .replace(/\s+/g, " ")
+    .replace(/\b(N[°º]|NRO\.?|NUM\.?|NÚMERO|#)\s*[;:.]?\s*(?=\d)/g, " ")
+    .replace(/\bFRENTE AL?\s*(?=\d)/g, " ")
+    .trim();
+  const v: string[] = [];
+  const agregar = (x: string | undefined) => {
+    const y = (x ?? "").replace(/\s+/g, " ").replace(/^[\s,./-]+|[\s,./-]+$/g, "").trim();
+    if (y.length >= 3 && !v.includes(y)) v.push(y);
+  };
+  const sinParentesis = t.replace(/\([^)]*\)/g, " ");
+  const entre = sinParentesis.match(/^(.+?)\s+ENTRE\s+(.+?)\s+Y\s+(.+)$/);
+  if (entre) agregar(`${entre[1]} CON ${entre[2]}`);
+  const conNumero = sinParentesis.match(/^(.*?[A-ZÁÉÍÓÚÑ.]{3,}.*?\s\d{1,5})\b/);
+  if (conNumero) agregar(conNumero[1]);
+  agregar(sinParentesis.split(/[,;]| - |\bSERVICIO\b/)[0]);
+  agregar(sinParentesis);
+  for (const m of t.matchAll(/\(([^)]+)\)/g)) agregar(m[1]);
+  return v.slice(0, 5);
+}
+
+const cacheUbicacion = new Map<string, { punto: import("./tipos").Punto; aproximado: boolean } | null>();
+
+/**
+ * Punto para una dirección de la planilla, confirmado con su unidad vecinal.
+ * Exacto: número, esquina o lugar conocido dentro de la UV (o a menos de 700 m de su centro).
+ * Aproximado: solo la calle, o el centro de la UV si no se encontró.
+ */
+export function ubicarDireccionPlanilla(direccion: string, uv: number | null): { punto: import("./tipos").Punto; aproximado: boolean } | null {
+  const clave = `${uv ?? ""}|${direccion.trim().toUpperCase()}`;
+  if (cacheUbicacion.has(clave)) return cacheUbicacion.get(clave)!;
+  const centro = uv ? centroideUV(uv) : null;
+  const calza = (p: import("./tipos").Punto) => !uv || unidadVecinalDe(p)?.uv === uv || (!!centro && distanciaMetros(centro, p) < 700);
+  let calle: { punto: import("./tipos").Punto; aproximado: boolean } | null = null;
+  let res: { punto: import("./tipos").Punto; aproximado: boolean } | null = null;
+  for (const t of direccion.trim().length > 140 ? [] : variantesDireccion(direccion)) {
+    for (const s of buscarLocal(t, 4)) {
+      if (!calza(s.punto)) continue;
+      if (s.tipo === "calle") calle ??= { punto: s.punto, aproximado: true };
+      else {
+        res = { punto: s.punto, aproximado: !!s.aproximado };
+        break;
+      }
+    }
+    if (res) break;
+  }
+  res ??= calle ?? (centro ? { punto: centro, aproximado: true } : null);
+  cacheUbicacion.set(clave, res);
+  return res;
 }

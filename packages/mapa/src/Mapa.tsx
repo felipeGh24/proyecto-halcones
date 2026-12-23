@@ -116,7 +116,7 @@ export function colorSecuencial(t: number) {
 interface PropsMapa {
   procedimientos?: Procedimiento[];
   /** Procedimientos para el mapa de calor (normalmente el histórico filtrado). */
-  calor?: Procedimiento[];
+  calor?: { ubicacion: Punto }[];
   moviles?: Movil[];
   capas?: Partial<Capas>;
   seleccion?: Seleccion;
@@ -227,7 +227,7 @@ function fcRecorridos(procs: Procedimiento[], moviles: Movil[]) {
   };
 }
 
-function fcCalor(procs: Procedimiento[]) {
+function fcCalor(procs: { ubicacion: Punto }[]) {
   return {
     type: "FeatureCollection" as const,
     features: procs.map((p) => ({ type: "Feature" as const, properties: {}, geometry: { type: "Point" as const, coordinates: [p.ubicacion.lng, p.ubicacion.lat] } })),

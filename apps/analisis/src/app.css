@@ -236,3 +236,17 @@
 .tiempo-malo { color: var(--rojo); font-weight: 700; }
 [data-tema="oscuro"] .tiempo-aviso { color: #fcd34d; }
 [data-tema="oscuro"] .tiempo-malo { color: #fca5a5; }
+
+/* Mapa de los registros (Planilla) */
+.mapa-planilla { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; min-height: 460px; }
+.mapa-planilla__mapa { position: relative; min-height: 460px; border-radius: 10px; overflow: hidden; border: 1px solid var(--borde); }
+.mapa-planilla__mapa > * { position: absolute; inset: 0; }
+.mapa-planilla__lugares { display: grid; align-content: start; gap: 8px; min-width: 0; }
+.mapa-planilla .ranking { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.mapa-planilla__lugar { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 64px 40px; align-items: center; gap: 8px; font: inherit; font-size: 13px; color: inherit; text-align: left; background: none; border: 0; border-radius: 6px; padding: 6px; cursor: pointer; }
+.mapa-planilla__lugar:hover, .mapa-planilla__lugar:focus-visible { background: var(--superficie-2); }
+.mapa-planilla .ranking__nombre { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mapa-planilla .ranking__barra { height: 8px; background: var(--superficie-2); border-radius: 4px; overflow: hidden; }
+.mapa-planilla .ranking__barra i { display: block; height: 100%; background: var(--primario); border-radius: 4px; }
+.mapa-planilla .num { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 900px) { .mapa-planilla { grid-template-columns: 1fr; } }
