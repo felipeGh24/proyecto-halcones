@@ -32,3 +32,4 @@ export * from "./planilla-filas";
 export * from "./respuesta";
 export * from "./reincidencia";
 export * from "./puntos-planilla";
+export * from "./planilla-servidor";

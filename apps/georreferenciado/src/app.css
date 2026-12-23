@@ -85,3 +85,4 @@ button.enlace:focus-visible { box-shadow: var(--foco); border-radius: 4px; }
 .mapa-google-boton { min-height: 36px; font-size: 13px; }
 .historico__planilla { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; cursor: pointer; }
 .historico__planilla input { margin-top: 2px; accent-color: var(--primario); }
+.envivo__calor { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--borde); border-radius: 10px; background: var(--superficie-2); }

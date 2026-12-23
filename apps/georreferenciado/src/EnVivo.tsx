@@ -1,7 +1,7 @@
 import { useLocation } from "react-router-dom";
 import { useMemo, useState, useEffect } from "react";
-import { buscarLocal, cargarPuntosPlanilla, describirSenal, MODO_SERVIDOR, puntosPlanillaDe, type PuntoPlanilla, analizarPatrones, esActivo, leerPuntosInteres, ubicarPunto, normalizar, obtenerClave, TIPOS_REPORTE, useDatos, type PuntoInteres, type Punto } from "@plataforma/datos";
-import { CAPAS_INICIALES, MAPA_GOOGLE_URL, EscalaCoropleta, LeyendaBarrios, LeyendaMapa, Mapa, type Capas, type MarcaMapa, type Seleccion } from "@plataforma/mapa";
+import { buscarLocal, cargarPuntosPlanilla, filtrarCalor, FILTRO_CALOR_INICIAL, numero, type FiltroCalor, describirSenal, MODO_SERVIDOR, puntosPlanillaDe, type PuntoPlanilla, analizarPatrones, esActivo, leerPuntosInteres, ubicarPunto, normalizar, obtenerClave, TIPOS_REPORTE, useDatos, type PuntoInteres, type Punto } from "@plataforma/datos";
+import { CAPAS_INICIALES, FiltrosCalor, MAPA_GOOGLE_URL, EscalaCoropleta, LeyendaBarrios, LeyendaMapa, Mapa, type Capas, type MarcaMapa, type Seleccion } from "@plataforma/mapa";
 import { avisar, Icono, Insignia, Semaforo, useUsuario } from "@plataforma/ui";
 import { MarcoGeo } from "./MarcoGeo";
 import { PuntosPropios } from "./PuntosPropios";
@@ -31,7 +31,7 @@ const NOMBRES_EXTRAS: { clave: keyof Extras; texto: string }[] = [
   { clave: "conflicto", texto: "Índice de conflicto por UV" },
   { clave: "sugerencias", texto: "Puntos fijos y patrullajes sugeridos" },
   { clave: "reportes", texto: "Reportes de terreno (últimas 12 h)" },
-  { clave: "planilla", texto: "Planilla central: hechos del último año (calor)" },
+  { clave: "planilla", texto: "Mapa de calor de la planilla central" },
 ];
 const LETRA_REPORTE = { patrullaje_preventivo: "PP", procedimiento: "PR", punto_estatico: "PE" } as const;
 
@@ -80,11 +80,9 @@ export function EnVivo() {
         avisar("No se pudo cargar la planilla central");
       });
   }, [extras.planilla, delServidor]);
-  const planilla = useMemo(() => {
-    if (!extras.planilla) return [];
-    const desde = Date.now() - 365 * 86400000;
-    return (MODO_SERVIDOR ? (delServidor ?? []) : puntosPlanillaDe(reportes)).filter((p) => p.novedad && p.t >= desde);
-  }, [extras.planilla, delServidor, reportes]);
+  const [filtroCalor, setFiltroCalor] = useState<FiltroCalor>(FILTRO_CALOR_INICIAL);
+  const todosPlanilla = useMemo(() => (extras.planilla ? (MODO_SERVIDOR ? (delServidor ?? []) : puntosPlanillaDe(reportes)) : []), [extras.planilla, delServidor, reportes]);
+  const planilla = useMemo(() => filtrarCalor(todosPlanilla, filtroCalor), [todosPlanilla, filtroCalor]);
   const calor = useMemo(() => {
     const desde = Date.now() - 30 * 86400000;
     const propios = capas.calor ? procedimientos.filter((p) => new Date(p.creadoEn).getTime() >= desde).map((p) => ({ ubicacion: p.ubicacion })) : [];
@@ -197,6 +195,14 @@ export function EnVivo() {
               </label>
             ))}
           </fieldset>
+          {extras.planilla && (
+            <div className="envivo__calor">
+              <span className="pequeno texto-2">
+                {delServidor === null && MODO_SERVIDOR ? "Cargando la planilla…" : `${numero(planilla.length)} de ${numero(todosPlanilla.length)} registros en el mapa`}
+              </span>
+              <FiltrosCalor puntos={todosPlanilla} valor={filtroCalor} onCambio={setFiltroCalor} compacto />
+            </div>
+          )}
           {extras.conflicto && <EscalaCoropleta titulo="Índice de conflicto (12 semanas)" min="menor" max="mayor" />}
           {extras.colores && !extras.conflicto && <LeyendaBarrios />}
           <LeyendaMapa />

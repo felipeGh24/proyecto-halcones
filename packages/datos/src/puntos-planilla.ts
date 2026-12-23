@@ -12,6 +12,46 @@ export interface PuntoPlanilla {
   estado: string | null;
   /** false para «SIN NOVEDAD» (patrullajes y puntos estáticos). */
   novedad: boolean;
+  /** MADRUGADA (0–6), MAÑANA (6–12), TARDE (12–20) o NOCHE (20–24), hora de Chile. */
+  rango: RangoHorario;
+}
+
+export type RangoHorario = "MADRUGADA" | "MAÑANA" | "TARDE" | "NOCHE";
+const fmtHora = new Intl.DateTimeFormat("es-CL", { timeZone: "America/Santiago", hour: "2-digit", hourCycle: "h23" });
+function rangoDe(t: number): RangoHorario {
+  const h = Number(fmtHora.format(new Date(t)));
+  return h < 6 ? "MADRUGADA" : h < 12 ? "MAÑANA" : h < 20 ? "TARDE" : "NOCHE";
+}
+
+/** Filtros de los mapas de calor (Mapa en vivo, Histórico, Central). */
+export interface FiltroCalor {
+  dias: number;
+  tipo: string;
+  rango: RangoHorario | "todos";
+  estado: string;
+  soloNovedad: boolean;
+}
+export const FILTRO_CALOR_INICIAL: FiltroCalor = { dias: 365, tipo: "todos", rango: "todos", estado: "todos", soloNovedad: true };
+
+export function filtrarCalor(puntos: PuntoPlanilla[], f: FiltroCalor, ahora = Date.now()): PuntoPlanilla[] {
+  const desde = ahora - f.dias * 86400000;
+  const tipo = f.tipo.toUpperCase();
+  return puntos.filter(
+    (p) =>
+      p.t >= desde &&
+      p.t <= ahora &&
+      (!f.soloNovedad || p.novedad) &&
+      (f.tipo === "todos" || (p.tipo ?? "").toUpperCase() === tipo) &&
+      (f.rango === "todos" || p.rango === f.rango) &&
+      (f.estado === "todos" || (p.estado ?? "").toUpperCase() === f.estado.toUpperCase()),
+  );
+}
+
+/** Tipos presentes, del más al menos frecuente (para el selector). */
+export function tiposEnPuntos(puntos: PuntoPlanilla[]): { tipo: string; n: number }[] {
+  const m = new Map<string, number>();
+  for (const p of puntos) if (p.tipo && p.novedad) m.set(p.tipo.toUpperCase(), (m.get(p.tipo.toUpperCase()) ?? 0) + 1);
+  return [...m.entries()].map(([tipo, n]) => ({ tipo, n })).sort((a, b) => b.n - a.n);
 }
 
 const esNovedad = (tipo: string | null | undefined) => !!tipo && tipo.trim().toUpperCase() !== "SIN NOVEDAD";
@@ -28,6 +68,7 @@ export function puntosPlanillaDe(reportes: Reporte[]): PuntoPlanilla[] {
       tipo: r.clasificacion?.tipoProcedimiento ?? null,
       estado: r.clasificacion?.estado ?? null,
       novedad: esNovedad(r.clasificacion?.tipoProcedimiento),
+      rango: rangoDe(Date.parse(r.creadoEn)),
     }));
 }
 
@@ -43,7 +84,10 @@ export async function cargarPuntosPlanilla(): Promise<PuntoPlanilla[]> {
     const { data, error } = await sb.rpc("puntos_planilla").order("t").range(i, i + 999);
     if (error) throw error;
     const filas = (data ?? []) as { t: string; lat: number; lng: number; uv: number | null; barrio: string | null; tipo: string | null; estado: string | null; novedad: boolean }[];
-    for (const f of filas) out.push({ t: Date.parse(f.t), ubicacion: { lat: f.lat, lng: f.lng }, uv: f.uv, barrio: f.barrio, tipo: f.tipo, estado: f.estado, novedad: f.novedad });
+    for (const f of filas) {
+      const t = Date.parse(f.t);
+      out.push({ t, ubicacion: { lat: f.lat, lng: f.lng }, uv: f.uv, barrio: f.barrio, tipo: f.tipo, estado: f.estado, novedad: f.novedad, rango: rangoDe(t) });
+    }
     if (filas.length < 1000) break;
   }
   cache = { en: Date.now(), datos: out };
