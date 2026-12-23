@@ -3,6 +3,7 @@ import { categoriaDeSubgrupo, rangoHorario, type Clasificacion } from "./planill
 import { TIPOS_INGRESO } from "./planilla-listas";
 import { obtenerClave } from "./claves";
 import type { Procedimiento, Reporte, TipoReporte } from "./tipos";
+import { CLAVES } from "./claves";
 import { buscarLocal, centroideUV, distanciaMetros, unidadVecinalDe } from "./geo";
 
 /** Columnas de la planilla de transcripción, en su orden. */
@@ -87,7 +88,8 @@ export function filasPlanilla(procedimientos: Procedimiento[], reportes: Reporte
   for (const r of reportes) if (r.procedimientoId && !reportePorProc.has(r.procedimientoId)) reportePorProc.set(r.procedimientoId, r);
   const filas: FilaPlanilla[] = [];
   for (const p of procedimientos) {
-    if (p.estado === "cancelado" || p.duplicadoDe) continue;
+    // Los derivados de la planilla ya están como fila (su reporte).
+    if (p.estado === "cancelado" || p.duplicadoDe || p.origen === "planilla") continue;
     const r = reportePorProc.get(p.id);
     const c: Clasificacion = { ...(r?.clasificacion ?? {}), ...(p.clasificacion ?? {}) };
     if (!c.reportante && r?.clasificacion?.reportante) c.reportante = r.clasificacion.reportante;
@@ -409,4 +411,105 @@ export function ubicarDireccionPlanilla(direccion: string, uv: number | null): {
   res ??= calle ?? (centro ? { punto: centro, aproximado: true } : null);
   cacheUbicacion.set(clave, res);
   return res;
+}
+
+/* ---------- Procedimientos derivados de la planilla (para los indicadores de Análisis) ---------- */
+
+/** TIPO PROCEDIMIENTO de la planilla → nombre de la clave radial más cercana (para semáforo y rankings). */
+const CLAVE_DE_TIPO: [RegExp, string][] = [
+  [/HOMICIDIO/, "Homicidio"],
+  [/MUERTE|CADAVER/, "Muerto"],
+  [/SUICIDIO/, "Suicidio"],
+  [/VIOLACI[OÓ]N|ABUSO SEXUAL|ACOSO/, "Violación"],
+  [/SECUESTRO|RAPTO/, "Secuestro"],
+  [/DISPAROS/, "Disparos"],
+  [/ARMA/, "Armamento"],
+  [/INCENDIO|EMANACI[OÓ]N/, "Incendio"],
+  [/ROBO CON VIOLENCIA|PORTONAZO|ASALTO/, "Asalto mano armada"],
+  [/ROBO/, "Robo"],
+  [/HURTO/, "Hurto"],
+  [/ACCIDENTE|SEGURIDAD VIAL/, "Accidente"],
+  [/LESIONES|EMERGENCIA M[EÉ]DICA|LESIONADO/, "Lesionado"],
+  [/VIOLENCIA INTRAFAMILIAR|AMENAZAS|AGRESI[OÓ]N/, "Agresión"],
+  [/RIÑA/, "Riña"],
+  [/DESORDEN|ALTERACI[OÓ]N ORDEN|RUIDOS|OFENSAS/, "Desorden"],
+  [/DROGAS/, "Drogas"],
+  [/ALCOHOL|EBRIO/, "Ebrios"],
+  [/DAÑOS/, "Daños"],
+  [/ALARMA/, "Alarma"],
+  [/SOSPECHOS/, "Grupo o individuo sospechoso"],
+  [/VEH[IÍ]CULO ABANDONADO/, "Vehículo abandonado"],
+  [/COMERCIO|AMBULANTE|TALLER CLANDESTINO/, "Comerciante ambulante"],
+  [/CORTE DE TR[AÁ]NSITO|CA[IÍ]DA [AÁ]RBOL|OBST[AÁ]CULO|SOCAV[OÓ]N|ANEGADA/, "Obstáculo vía pública"],
+  [/ORDEN JUDICIAL|ENCARGO/, "Proceda con personal de carabineros"],
+];
+const PORNOMBRE = new Map(CLAVES.map((c) => [c.nombre, c.numero]));
+const CLAVE_RECLAMO = PORNOMBRE.get("Reclamo") ?? 0;
+
+/** Clave radial para un TIPO PROCEDIMIENTO de la planilla. Servicios y otros quedan como «Reclamo» (prioridad media). */
+export function claveDeTipoPlanilla(tipo: string | undefined): number {
+  const t = (tipo ?? "").toUpperCase();
+  const nombre = CLAVE_DE_TIPO.find(([re]) => re.test(t))?.[1];
+  return (nombre && PORNOMBRE.get(nombre)) || CLAVE_RECLAMO;
+}
+
+const ESTADOS_ABIERTOS = new Set(["PENDIENTE"]);
+
+/**
+ * Un hecho de la planilla (con TIPO PROCEDIMIENTO distinto de «SIN NOVEDAD») como procedimiento, para que entre en el
+ * panel de jefatura, patrones, reincidencia, informes y búsqueda. No tiene tiempos de despacho ni llegada: solo
+ * recepción y, si la planilla tiene HORA TERMINO, cierre. Queda marcado con origen «planilla».
+ */
+export function procedimientoDesdePlanilla(r: Reporte): Procedimiento | null {
+  const c = r.clasificacion ?? {};
+  const tipo = c.tipoProcedimiento?.trim();
+  if (r.origen !== "planilla" || !tipo || /^SIN NOVEDAD$/i.test(tipo) || !r.ubicacion) return null;
+  const quien = r.patrullero || r.halcon || "Planilla central";
+  let fin: string | null = null;
+  const ht = r.horaTerminoPlanilla?.match(/^(\d{1,2}):(\d{2})/);
+  if (ht) {
+    const ini = new Date(r.creadoEn);
+    const f = new Date(ini);
+    // La hora de término es la hora de Chile del mismo día (o del siguiente si es menor).
+    const local = new Date(ini.getTime() - 3 * 3600_000);
+    const delta = (Number(ht[1]) * 60 + Number(ht[2]) - (local.getUTCHours() * 60 + local.getUTCMinutes()) + 1440) % 1440;
+    f.setTime(ini.getTime() + delta * 60_000);
+    fin = f.toISOString();
+  }
+  const abierto = ESTADOS_ABIERTOS.has((c.estado ?? "").toUpperCase());
+  return {
+    id: `proc-${r.id}`,
+    folio: r.folio,
+    claveNumero: claveDeTipoPlanilla(tipo),
+    descripcion: r.observaciones,
+    direccion: r.direccion,
+    ubicacion: r.ubicacion,
+    unidadVecinal: r.unidadVecinal,
+    barrio: r.barrio,
+    // Lo histórico no queda «activo»: el estado de la planilla (pendiente, transferido) va en la clasificación.
+    estado: "finalizado",
+    movilId: null,
+    origen: "planilla",
+    clasificacion: c,
+    creadoEn: r.creadoEn,
+    resultado: abierto ? "Pendiente según la planilla" : undefined,
+    eventos: [
+      { estado: "recibido", en: r.creadoEn, porUsuarioId: "", porNombre: r.operadorPlanilla || "Planilla central" },
+      { estado: "finalizado", en: fin ?? r.creadoEn, porUsuarioId: "", porNombre: quien },
+    ],
+  };
+}
+
+const cachePlanilla = new WeakMap<Reporte[], Procedimiento[]>();
+/** Todos los procedimientos derivados de la planilla (se recalculan solo si cambia la lista de reportes). */
+export function procedimientosDePlanilla(reportes: Reporte[]): Procedimiento[] {
+  const hit = cachePlanilla.get(reportes);
+  if (hit) return hit;
+  const out: Procedimiento[] = [];
+  for (const r of reportes) {
+    const p = procedimientoDesdePlanilla(r);
+    if (p) out.push(p);
+  }
+  cachePlanilla.set(reportes, out);
+  return out;
 }

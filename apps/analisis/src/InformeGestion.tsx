@@ -66,7 +66,7 @@ export function useInforme() {
         estado.uv !== "todas" ? `UV ${String(estado.uv).padStart(2, "0")}` : null,
         estado.clave !== "todas" ? `clave ${estado.clave} · ${obtenerClave(estado.clave)?.nombre ?? ""}` : null,
         estado.movil !== "todos" ? estado.movil : null,
-        estado.origen !== "todos" ? (estado.origen === "terreno" ? "iniciados en terreno" : "creados por la Central") : null,
+        estado.origen !== "todos" ? (estado.origen === "terreno" ? "iniciados en terreno" : estado.origen === "planilla" ? "de la Planilla central" : "creados por la Central") : null,
       ].filter(Boolean) as string[],
       actual,
       r: resumen(actual),

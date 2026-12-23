@@ -46,7 +46,16 @@ export function normalizarDireccion(d: string): string {
     .trim();
 }
 
+/** «A / B», «A con B», «A esq. B»: la misma esquina se escribe en cualquier orden. */
+function esquina(texto: string): string | null {
+  const partes = texto.split(/\s*\/\s*|\s+(?:con|esq\.?|esquina(?:\s+de)?)\s+/i).map(normalizarDireccion).filter((x) => x.length >= 3);
+  if (partes.length !== 2 || partes.some((x) => /\d/.test(x))) return null;
+  return partes.sort().join(" con ");
+}
+
 const claveDe = (p: Procedimiento) => {
+  const e = esquina(p.direccion ?? "");
+  if (e) return { clave: `d:${e}`, exacta: true };
   const d = normalizarDireccion(p.direccion ?? "");
   // Una dirección exacta trae calle y número; «Sector UV 05…» (punto marcado en el mapa sin dirección) no lo es.
   if (d.length >= 4 && /[a-z]{3,}.*\d/.test(d) && !/^sector uv \d+/.test(d)) return { clave: `d:${d}`, exacta: true };
