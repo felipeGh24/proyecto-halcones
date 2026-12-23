@@ -30,8 +30,17 @@ export interface FiltroCalor {
   rango: RangoHorario | "todos";
   estado: string;
   soloNovedad: boolean;
+  /** Mostrar cada registro como un punto sobre las zonas de calor. */
+  puntos: boolean;
 }
-export const FILTRO_CALOR_INICIAL: FiltroCalor = { dias: 365, tipo: "todos", rango: "todos", estado: "todos", soloNovedad: true };
+export const FILTRO_CALOR_INICIAL: FiltroCalor = { dias: 365, tipo: "todos", rango: "todos", estado: "todos", soloNovedad: true, puntos: true };
+
+/** Texto del punto en el mapa: «Riña pública · 16 dic 2026 · madrugada». */
+export function etiquetaPunto(p: PuntoPlanilla): string {
+  const tipo = (p.tipo ?? "Registro").toLowerCase().replace(/^./, (c) => c.toUpperCase()).replace(/_/g, " ");
+  const fecha = new Date(p.t).toLocaleDateString("es-CL", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Santiago" });
+  return `${tipo} · ${fecha} · ${p.rango.toLowerCase()}${p.estado ? ` · ${p.estado.toLowerCase()}` : ""}`;
+}
 
 export function filtrarCalor(puntos: PuntoPlanilla[], f: FiltroCalor, ahora = Date.now()): PuntoPlanilla[] {
   const desde = ahora - f.dias * 86400000;

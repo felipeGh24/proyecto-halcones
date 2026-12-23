@@ -14,4 +14,15 @@ await build({
   outfile: `${raiz}dist/lib/planilla-v1.js`,
   logLevel: "warning",
 });
-console.log("dist/lib/planilla-v1.js listo");
+// Misma biblioteca como script (variable global PlanillaV1): la función de Supabase la descarga y la carga al iniciar.
+await build({
+  entryPoints: [`${raiz}packages/datos/src/planilla-servidor.ts`],
+  bundle: true,
+  format: "iife",
+  globalName: "PlanillaV1",
+  platform: "neutral",
+  minify: true,
+  outfile: `${raiz}dist/lib/planilla-v1.iife.js`,
+  logLevel: "warning",
+});
+console.log("dist/lib/planilla-v1.js y planilla-v1.iife.js listos");

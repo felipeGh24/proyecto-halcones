@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { cargarPuntosPlanilla, filtrarCalor, FILTRO_CALOR_INICIAL, MODO_SERVIDOR, numero, puntosPlanillaDe, useDatos, type FiltroCalor, type PuntoPlanilla } from "@plataforma/datos";
+import { cargarPuntosPlanilla, etiquetaPunto, filtrarCalor, FILTRO_CALOR_INICIAL, MODO_SERVIDOR, numero, puntosPlanillaDe, useDatos, type FiltroCalor, type PuntoPlanilla } from "@plataforma/datos";
 import { FiltrosCalor } from "@plataforma/mapa";
 
 /**
@@ -16,7 +16,7 @@ export function useCalorPlanilla() {
     cargarPuntosPlanilla().then(setDelServidor).catch(() => setDelServidor([]));
   }, [activo, delServidor]);
   const todos = useMemo(() => (activo ? (MODO_SERVIDOR ? (delServidor ?? []) : puntosPlanillaDe(reportes)) : []), [activo, delServidor, reportes]);
-  const puntos = useMemo(() => filtrarCalor(todos, filtro).map((p) => ({ ubicacion: p.ubicacion })), [todos, filtro]);
+  const puntos = useMemo(() => filtrarCalor(todos, filtro).map((p) => ({ ubicacion: p.ubicacion, etiqueta: etiquetaPunto(p) })), [todos, filtro]);
   const [abierto, setAbierto] = useState(false);
 
   const control = (
@@ -45,5 +45,5 @@ export function useCalorPlanilla() {
       )}
     </div>
   );
-  return { activo, puntos, control };
+  return { activo, puntos, verPuntos: filtro.puntos, control };
 }

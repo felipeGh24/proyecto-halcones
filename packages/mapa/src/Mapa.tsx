@@ -116,7 +116,9 @@ export function colorSecuencial(t: number) {
 interface PropsMapa {
   procedimientos?: Procedimiento[];
   /** Procedimientos para el mapa de calor (normalmente el histórico filtrado). */
-  calor?: { ubicacion: Punto }[];
+  calor?: { ubicacion: Punto; etiqueta?: string }[];
+  /** Muestra cada registro del calor como un punto (por defecto, sí). */
+  puntosCalor?: boolean;
   moviles?: Movil[];
   capas?: Partial<Capas>;
   seleccion?: Seleccion;
@@ -227,12 +229,15 @@ function fcRecorridos(procs: Procedimiento[], moviles: Movil[]) {
   };
 }
 
-function fcCalor(procs: { ubicacion: Punto }[]) {
+function fcCalor(procs: { ubicacion: Punto; etiqueta?: string }[]) {
   return {
     type: "FeatureCollection" as const,
-    features: procs.map((p) => ({ type: "Feature" as const, properties: {}, geometry: { type: "Point" as const, coordinates: [p.ubicacion.lng, p.ubicacion.lat] } })),
+    features: procs.map((p) => ({ type: "Feature" as const, properties: { titulo: p.etiqueta ?? "" }, geometry: { type: "Point" as const, coordinates: [p.ubicacion.lng, p.ubicacion.lat] } })),
   };
 }
+
+/** Rampa de colores de las zonas de calor (como en QGIS): azul → verde → amarillo → naranjo → rojo. */
+export const RAMPA_CALOR = ["#2b83ba", "#2fb34a", "#f2e64b", "#f39c32", "#d7191c"];
 
 function metrosEntre(a: Punto, b: Punto) {
   return Math.hypot((a.lng - b.lng) * 93000, (a.lat - b.lat) * 111000);
@@ -241,6 +246,7 @@ function metrosEntre(a: Punto, b: Punto) {
 export function Mapa({
   procedimientos = [],
   calor = [],
+  puntosCalor = true,
   moviles = [],
   capas: capasParciales,
   seleccion = null,
@@ -339,11 +345,46 @@ export function Mapa({
         source: "calor",
         layout: { visibility: "none" },
         paint: {
-          "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 12, 14, 16, 34],
-          "heatmap-intensity": 0.7,
-          "heatmap-opacity": 0.75,
-          "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"], 0, "rgba(29,78,216,0)", 0.2, "#c7d7fe", 0.45, "#84adff", 0.7, "#2970ff", 1, "#1d2b6b"],
+          "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 12, 18, 14, 28, 16, 48],
+          "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 12, 0.6, 16, 1.2],
+          "heatmap-opacity": 0.78,
+          "heatmap-color": [
+            "interpolate", ["linear"], ["heatmap-density"],
+            0, "rgba(43,131,186,0)",
+            0.08, "rgba(43,131,186,0.45)",
+            0.25, RAMPA_CALOR[0],
+            0.45, RAMPA_CALOR[1],
+            0.65, RAMPA_CALOR[2],
+            0.82, RAMPA_CALOR[3],
+            1, RAMPA_CALOR[4],
+          ],
         },
+      });
+      // Cada registro como un punto oscuro sobre las zonas de calor.
+      m.addLayer({
+        id: "calor-puntos",
+        type: "circle",
+        source: "calor",
+        layout: { visibility: "none" },
+        minzoom: 12.5,
+        paint: {
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 12.5, 1.8, 15, 3.2, 17, 5],
+          "circle-color": "#101828",
+          "circle-opacity": 0.85,
+          "circle-stroke-color": "#ffffff",
+          "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 12.5, 0.4, 16, 1],
+        },
+      });
+      m.on("mouseenter", "calor-puntos", (e: MapLayerMouseEvent) => {
+        const f = e.features?.[0];
+        const t = f ? String(f.properties.titulo ?? "") : "";
+        if (!t) return;
+        m.getCanvas().style.cursor = "pointer";
+        popup.setLngLat(e.lngLat).setText(t).addTo(m);
+      });
+      m.on("mouseleave", "calor-puntos", () => {
+        m.getCanvas().style.cursor = "";
+        popup.remove();
       });
 
       m.addSource("rastros", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
@@ -442,6 +483,9 @@ export function Mapa({
     (m.getSource("moviles") as GeoJSONSource).setData(fcMoviles(moviles, selMovil));
     (m.getSource("recorridos") as GeoJSONSource).setData(fcRecorridos(procedimientos, moviles));
     (m.getSource("calor") as GeoJSONSource).setData(fcCalor(calor));
+    // Con muchos registros todo se vería rojo: la intensidad baja con la cantidad, para que el rojo marque solo los focos.
+    const k = Math.min(1, 7 / Math.sqrt(Math.max(1, calor.length)));
+    m.setPaintProperty("calor", "heatmap-intensity", ["interpolate", ["linear"], ["zoom"], 12, 0.9 * k, 14, 1.3 * k, 16, 2 * k]);
   }, [listo, procedimientos, moviles, calor, selProc, selMovil]);
 
   // Recorrido por GPS de las unidades que comparten su ubicación.
@@ -549,6 +593,7 @@ export function Mapa({
     m.setLayoutProperty("proc-halo", "visibility", vis(capas.procedimientos));
     m.setLayoutProperty("moviles", "visibility", vis(capas.moviles));
     m.setLayoutProperty("calor", "visibility", vis(capas.calor));
+    m.setLayoutProperty("calor-puntos", "visibility", vis(capas.calor && puntosCalor));
     m.setLayoutProperty("recorridos", "visibility", vis(capas.recorridos));
     m.setLayoutProperty("rastros", "visibility", vis(capas.moviles));
     if (m.getLayer("avenidas")) m.setLayoutProperty("avenidas", "visibility", vis(capas.avenidas));
@@ -557,7 +602,7 @@ export function Mapa({
       m.setLayoutProperty(`lugar-${t}`, "visibility", vis(capas[t]));
       m.setLayoutProperty(`lugar-${t}-texto`, "visibility", vis(capas[t]));
     }
-  }, [listo, capas.unidadesVecinales, capas.procedimientos, capas.moviles, capas.calor, capas.recorridos, capas.avenidas, capas.salud, capas.bomberos, capas.policia, capas.municipal]);
+  }, [listo, capas.unidadesVecinales, capas.procedimientos, capas.moviles, capas.calor, puntosCalor, capas.recorridos, capas.avenidas, capas.salud, capas.bomberos, capas.policia, capas.municipal]);
 
   // Puntos de interés: íconos chicos (cruz para SAPU/SAR, escudo para Carabineros, edificio para GAMA…);
   // al tocarlos se abre una ficha con el nombre, la dirección y «Cómo llegar».

@@ -1,7 +1,7 @@
 import workerMapa from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { useMemo, useState } from "react";
-import { normalizarDireccion, numero, porcentaje, type FilaPlanilla, type Punto } from "@plataforma/datos";
-import { configurarWorkerMapa, Mapa } from "@plataforma/mapa";
+import { bonito, normalizarDireccion, numero, porcentaje, type FilaPlanilla, type Punto } from "@plataforma/datos";
+import { configurarWorkerMapa, LeyendaCalor, Mapa } from "@plataforma/mapa";
 import { Tarjeta } from "@plataforma/ui";
 
 configurarWorkerMapa(workerMapa);
@@ -13,7 +13,25 @@ configurarWorkerMapa(workerMapa);
  */
 export function MapaPlanilla({ filas }: { filas: FilaPlanilla[] }) {
   const [enfoque, setEnfoque] = useState<Punto | null>(null);
-  const conPunto = useMemo(() => filas.filter((x): x is FilaPlanilla & { ubicacion: Punto } => !!x.ubicacion), [filas]);
+  const [verPuntos, setVerPuntos] = useState(true);
+  const [soloNovedad, setSoloNovedad] = useState(true);
+  const conPunto = useMemo(
+    () =>
+      filas.filter(
+        (x): x is FilaPlanilla & { ubicacion: Punto } => !!x.ubicacion && (!soloNovedad || (!!x.c.tipoProcedimiento && x.c.tipoProcedimiento.toUpperCase() !== "SIN NOVEDAD")),
+      ),
+    [filas, soloNovedad],
+  );
+  const fmt = new Intl.DateTimeFormat("es-CL", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Santiago" });
+  const calor = useMemo(
+    () =>
+      conPunto.map((x) => ({
+        ubicacion: x.ubicacion,
+        etiqueta: [bonito(x.c.tipoProcedimiento ?? "") || "Registro", fmt.format(new Date(x.t)), x.direccion, x.c.estado ? bonito(x.c.estado) : ""].filter(Boolean).join(" · "),
+      })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [conPunto],
+  );
   const exactos = conPunto.filter((x) => !x.ubicacionAproximada).length;
   const lugares = useMemo(() => {
     const m = new Map<string, { direccion: string; n: number; punto: Punto; barrio: string; uv: number | null }>();
@@ -30,13 +48,24 @@ export function MapaPlanilla({ filas }: { filas: FilaPlanilla[] }) {
   return (
     <Tarjeta
       titulo="Mapa de los registros"
-      subtitulo={`${numero(conPunto.length)} de ${numero(filas.length)} en el mapa · ${porcentaje(exactos / Math.max(1, conPunto.length))} en su dirección, el resto aproximado (calle o centro de la unidad vecinal). Usa los filtros de arriba.`}
+      subtitulo={`Zonas de calor (azul = menos, rojo = más) y cada registro como punto. ${numero(conPunto.length)} en el mapa · ${porcentaje(exactos / Math.max(1, conPunto.length))} en su dirección, el resto aproximado. Filtra arriba por periodo, barrio, UV, tipo, estado, turno, horario o halcón.`}
     >
       <div className="mapa-planilla">
         <div className="mapa-planilla__mapa">
-          <Mapa calor={conPunto} etiquetas={{ barrios: true }} enfocar={enfoque} capas={{ calor: true, procedimientos: false, moviles: false, recorridos: false }} />
+          <Mapa calor={calor} puntosCalor={verPuntos} etiquetas={{ barrios: true }} enfocar={enfoque} capas={{ calor: true, procedimientos: false, moviles: false, recorridos: false }} />
         </div>
         <div className="mapa-planilla__lugares">
+          <div className="mapa-planilla__opciones">
+            <label className="filtros-calor__check">
+              <input type="checkbox" checked={soloNovedad} onChange={(e) => setSoloNovedad(e.target.checked)} />
+              <span>Solo hechos con novedad</span>
+            </label>
+            <label className="filtros-calor__check">
+              <input type="checkbox" checked={verPuntos} onChange={(e) => setVerPuntos(e.target.checked)} />
+              <span>Ver cada registro como punto (al acercar)</span>
+            </label>
+            <LeyendaCalor />
+          </div>
           <span className="ui-campo__etiqueta">Lugares que más se repiten</span>
           <ol className="ranking">
             {lugares.map((l) => (

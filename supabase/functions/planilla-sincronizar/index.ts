@@ -3,7 +3,24 @@
 // - La conversión (fechas, tipos, ubicación por dirección) es la misma de la plataforma: dist/lib/planilla-v1.js.
 // - NOMBRE, RUN y TELÉFONO se descartan al convertir y otra vez en la base (sincronizar_planilla_mes).
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { convertirHojaPlanilla } from "https://proyecto-halcones.vercel.app/lib/planilla-v1.js";
+
+// La conversión se descarga de la plataforma publicada (misma versión que ve el personal) y se carga una vez por instancia.
+const URL_BIBLIOTECA = "https://proyecto-halcones.vercel.app/lib/planilla-v1.iife.js";
+type Biblioteca = { convertirHojaPlanilla: (hoja: string, valores: unknown[][]) => { registros: unknown[]; omitidas: number; desde: string | null; hasta: string | null } };
+let biblioteca: Promise<Biblioteca> | null = null;
+function cargarBiblioteca(): Promise<Biblioteca> {
+  biblioteca ??= fetch(URL_BIBLIOTECA)
+    .then((r) => {
+      if (!r.ok) throw new Error(`No se pudo descargar la conversión (${r.status})`);
+      return r.text();
+    })
+    .then((codigo) => new Function(`${codigo}\nreturn PlanillaV1;`)() as Biblioteca)
+    .catch((e) => {
+      biblioteca = null;
+      throw e;
+    });
+  return biblioteca;
+}
 
 const json = (cuerpo: unknown, status = 200) => new Response(JSON.stringify(cuerpo), { status, headers: { "Content-Type": "application/json" } });
 
@@ -28,7 +45,12 @@ Deno.serve(async (req) => {
   const { hoja, valores } = cuerpo;
   if (typeof hoja !== "string" || !Array.isArray(valores) || valores.length > 30000) return json({ error: "Se espera { hoja, valores }" }, 400);
 
-  const r = convertirHojaPlanilla(hoja, valores);
+  let r;
+  try {
+    r = (await cargarBiblioteca()).convertirHojaPlanilla(hoja, valores);
+  } catch (e) {
+    return json({ error: e instanceof Error ? e.message : "No se pudo convertir la hoja" }, 500);
+  }
   if (!r.desde || !r.hasta) return json({ hoja, recibidas: r.registros.length, omitidas: r.omitidas, nota: "Hoja sin mes reconocible o sin filas con fecha: no se cambió nada." });
 
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
