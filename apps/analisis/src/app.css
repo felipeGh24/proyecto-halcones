@@ -227,3 +227,12 @@
 .informe-listo strong::first-letter { text-transform: uppercase; }
 .informe-listo span { font-size: 13.5px; color: var(--texto-2); }
 .filtros__mes { min-height: 40px; min-width: 190px; }
+
+/* Reincidencia y respuesta */
+.reincidencia__minimo { display: inline-flex; align-items: center; gap: 8px; }
+.reincidencia__minimo .ui-entrada { min-height: 38px; width: auto; }
+.reincidencia__mas { display: flex; justify-content: center; padding: 10px; }
+.tiempo-aviso { color: #92400e; font-weight: 600; }
+.tiempo-malo { color: var(--rojo); font-weight: 700; }
+[data-tema="oscuro"] .tiempo-aviso { color: #fcd34d; }
+[data-tema="oscuro"] .tiempo-malo { color: #fca5a5; }

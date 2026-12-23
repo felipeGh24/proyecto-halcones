@@ -3,6 +3,7 @@ import { categoriaDeSubgrupo, rangoHorario, type Clasificacion } from "./planill
 import { TIPOS_INGRESO } from "./planilla-listas";
 import { obtenerClave } from "./claves";
 import type { Procedimiento, Reporte, TipoReporte } from "./tipos";
+import { centroideUV } from "./geo";
 
 /** Columnas de la planilla de transcripción, en su orden. */
 export const COLUMNAS_PLANILLA = [
@@ -293,4 +294,56 @@ export function leerFilasPlanilla(hojas: { hoja: string; filas: FilaLeida[] }[],
     });
   }
   return { reportes, omitidas };
+}
+
+/* ---------- Registro de la plataforma a partir de una fila de la planilla ---------- */
+
+/** Huella corta y estable (dos FNV-1a de 32 bits): la misma fila de la planilla da siempre el mismo id. */
+export function idPlanilla(huella: string): string {
+  let a = 0x811c9dc5,
+    b = 0x01000193 ^ 0x5bd1e995;
+  for (let i = 0; i < huella.length; i++) {
+    const c = huella.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x01000193) >>> 0;
+    b = Math.imul(b ^ c, 0x5bd1e995) >>> 0;
+  }
+  return `PLN-${a.toString(36).padStart(7, "0")}${b.toString(36).padStart(7, "0")}`;
+}
+
+/**
+ * Reporte listo para guardar, desde una fila de la planilla central.
+ * Nunca lleva datos del vecino (NOMBRE, RUN, TELEFONO quedan en la planilla).
+ * Sin coordenadas en la planilla: se ubica en el centro de su unidad vecinal y queda marcado como aproximado.
+ */
+export function reporteDesdePlanilla(r: ReporteImportado, usuarioId: string): Reporte {
+  const id = idPlanilla(r.huella);
+  const { reportante: _fuera, ...clasificacion } = r.clasificacion;
+  const centro = r.unidadVecinal ? centroideUV(r.unidadVecinal) : null;
+  return {
+    id,
+    folio: `PL-${id.slice(4, 10).toUpperCase()}`,
+    creadoEn: r.creadoEn,
+    usuarioId,
+    patrullero: r.patrullero,
+    halcon: r.halcon,
+    unidad: "",
+    tipo: r.tipo,
+    direccion: r.direccion,
+    ubicacion: centro,
+    ...(centro ? { ubicacionAproximada: true } : {}),
+    unidadVecinal: r.unidadVecinal,
+    barrio: r.barrio,
+    procedimientoId: null,
+    observaciones: r.observaciones,
+    adjuntos: [],
+    complementos: [],
+    leidoPorCentral: true,
+    clasificacion,
+    origen: "planilla",
+    ...(r.turno ? { turnoPlanilla: r.turno } : {}),
+    ...(r.rango ? { rangoPlanilla: r.rango } : {}),
+    ...(r.operador ? { operadorPlanilla: r.operador } : {}),
+    ...(r.horaTermino ? { horaTerminoPlanilla: r.horaTermino } : {}),
+    huellaPlanilla: r.huella,
+  };
 }

@@ -81,7 +81,7 @@ export function Cola({ procedimientos, moviles, seleccionId, onSeleccionar }: { 
                 {t.etapa !== "cerrado" && (
                   <span className={`tiempo-respuesta tiempo-respuesta--${t.nivel}`}>
                     <span className="tiempo-respuesta__punto" aria-hidden="true" />
-                    <span>{t.texto}</span>
+                    <span>{t.etapa === "sin_despachar" ? `Esperando ${t.texto.replace("Sin despachar ", "")}` : t.texto}</span>
                     {t.meta != null && t.etapa !== "en_el_lugar" && <span className="tiempo-respuesta__meta">meta {t.meta} min</span>}
                     {t.nivel === "atrasado" && <strong className="tiempo-respuesta__alerta">Atrasado</strong>}
                   </span>

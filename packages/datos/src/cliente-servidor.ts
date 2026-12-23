@@ -3,7 +3,8 @@ import { ClienteDemo, type ClienteDatos } from "./cliente";
 import { datosVacios, type DatosDemo } from "./demo/semilla";
 import { exigirServidor } from "./servidor";
 import { rolesDe, sesionActual } from "./auth";
-import type { Procedimiento, SuscripcionPush } from "./tipos";
+import type { Procedimiento, SuscripcionPush, Usuario } from "./tipos";
+import { reporteDesdePlanilla, type ReporteImportado } from "./planilla-filas";
 
 /**
  * Cliente en modo servidor (piloto en terreno).
@@ -395,6 +396,22 @@ export function crearClienteServidor(): ClienteDatos {
     }
 
     /* ---------- Análisis: archivo completo, de solo lectura ---------- */
+
+    /** En Análisis la planilla va directo al archivo (no a la operación de la Central), por partes de 400 filas. */
+    override async importarPlanilla(rs: ReporteImportado[], por: Usuario, alAvanzar?: (hechas: number, total: number) => void): Promise<number> {
+      if (!MODO_ANALISIS) return super.importarPlanilla(rs, por, alAvanzar);
+      const sb = exigirServidor();
+      const filas = rs.map((r) => reporteDesdePlanilla(r, por.id));
+      let nuevas = 0;
+      for (let i = 0; i < filas.length; i += 400) {
+        const { data, error } = await sb.rpc("importar_planilla", { p_filas: filas.slice(i, i + 400) });
+        if (error) throw new Error(error.code === "42501" ? "Solo administración o jefatura pueden importar la planilla." : `No se pudo importar: ${error.message}`);
+        nuevas += Number(data ?? 0);
+        alAvanzar?.(Math.min(i + 400, filas.length), filas.length);
+      }
+      await this.cargarArchivo(false);
+      return nuevas;
+    }
 
     private async cargarArchivo(inicial: boolean) {
       const sb = exigirServidor();

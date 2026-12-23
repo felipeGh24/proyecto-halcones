@@ -4,6 +4,7 @@ import { Avisos, Cargando, IrAlIngreso, PantallaSinAcceso, ProveedorSesion, Ruta
 import { ProveedorFiltros } from "./filtros";
 import { Buscar } from "./Buscar";
 import { Flota } from "./Flota";
+import { Reincidencia } from "./Reincidencia";
 import { Informes } from "./Informes";
 import { Panel } from "./Panel";
 const Patrones = lazy(async () => ({ default: (await import("./Patrones")).Patrones }));
@@ -29,6 +30,7 @@ export function App() {
                   <Route path="/reportes" element={<Reportes />} />
                   <Route path="/planilla" element={<Planilla />} />
                   <Route path="/flota" element={<Flota />} />
+                  <Route path="/reincidencia" element={<Reincidencia />} />
                   <Route path="/buscar" element={<Buscar />} />
                   <Route path="/informes" element={<Informes />} />
                   <Route path="*" element={<Navigate to="/panel" replace />} />
