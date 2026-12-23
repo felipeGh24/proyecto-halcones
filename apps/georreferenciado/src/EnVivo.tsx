@@ -1,6 +1,6 @@
 import { useLocation } from "react-router-dom";
 import { useMemo, useState, useEffect } from "react";
-import { buscarLocal, describirSenal, analizarPatrones, esActivo, leerPuntosInteres, ubicarPunto, normalizar, obtenerClave, TIPOS_REPORTE, useDatos, type PuntoInteres, type Punto } from "@plataforma/datos";
+import { buscarLocal, cargarPuntosPlanilla, describirSenal, MODO_SERVIDOR, puntosPlanillaDe, type PuntoPlanilla, analizarPatrones, esActivo, leerPuntosInteres, ubicarPunto, normalizar, obtenerClave, TIPOS_REPORTE, useDatos, type PuntoInteres, type Punto } from "@plataforma/datos";
 import { CAPAS_INICIALES, MAPA_GOOGLE_URL, EscalaCoropleta, LeyendaBarrios, LeyendaMapa, Mapa, type Capas, type MarcaMapa, type Seleccion } from "@plataforma/mapa";
 import { avisar, Icono, Insignia, Semaforo, useUsuario } from "@plataforma/ui";
 import { MarcoGeo } from "./MarcoGeo";
@@ -23,7 +23,7 @@ const NOMBRES_LUGARES: { clave: keyof Capas; texto: string; color: string }[] = 
   { clave: "municipal", texto: "Edificios municipales del mapa base", color: "#0F766E" },
 ];
 
-type Extras = { colores: boolean; barrios: boolean; uvs: boolean; conflicto: boolean; sugerencias: boolean; reportes: boolean };
+type Extras = { colores: boolean; barrios: boolean; uvs: boolean; conflicto: boolean; sugerencias: boolean; reportes: boolean; planilla: boolean };
 const NOMBRES_EXTRAS: { clave: keyof Extras; texto: string }[] = [
   { clave: "colores", texto: "Colores por barrio" },
   { clave: "barrios", texto: "Nombres de barrios (al acercar: números de UV)" },
@@ -31,6 +31,7 @@ const NOMBRES_EXTRAS: { clave: keyof Extras; texto: string }[] = [
   { clave: "conflicto", texto: "Índice de conflicto por UV" },
   { clave: "sugerencias", texto: "Puntos fijos y patrullajes sugeridos" },
   { clave: "reportes", texto: "Reportes de terreno (últimas 12 h)" },
+  { clave: "planilla", texto: "Planilla central: hechos del último año (calor)" },
 ];
 const LETRA_REPORTE = { patrullaje_preventivo: "PP", procedimiento: "PR", punto_estatico: "PE" } as const;
 
@@ -42,7 +43,7 @@ export function EnVivo() {
   const [ubicando, setUbicando] = useState<PuntoInteres | null>(null);
   const usuario = useUsuario();
   const puedeEditarPuntos = usuario.rol === "administrador" || usuario.rol === "supervisor";
-  const [extras, setExtras] = useState<Extras>({ colores: true, barrios: true, uvs: false, conflicto: false, sugerencias: false, reportes: true });
+  const [extras, setExtras] = useState<Extras>({ colores: true, barrios: true, uvs: false, conflicto: false, sugerencias: false, reportes: true, planilla: false });
   const patrones = useMemo(() => (extras.conflicto || extras.sugerencias ? analizarPatrones(procedimientos, Date.now(), 84, reportes) : null), [procedimientos, reportes, extras.conflicto, extras.sugerencias]);
   const coropleta = useMemo(() => {
     if (!extras.conflicto || !patrones) return null;
@@ -69,11 +70,26 @@ export function EnVivo() {
   }, [ruta.search]);
 
   const activos = useMemo(() => procedimientos.filter((p) => esActivo(p.estado)), [procedimientos, reportes]);
+  const [delServidor, setDelServidor] = useState<PuntoPlanilla[] | null>(null);
+  useEffect(() => {
+    if (!extras.planilla || !MODO_SERVIDOR || delServidor) return;
+    cargarPuntosPlanilla()
+      .then(setDelServidor)
+      .catch(() => {
+        setDelServidor([]);
+        avisar("No se pudo cargar la planilla central");
+      });
+  }, [extras.planilla, delServidor]);
+  const planilla = useMemo(() => {
+    if (!extras.planilla) return [];
+    const desde = Date.now() - 365 * 86400000;
+    return (MODO_SERVIDOR ? (delServidor ?? []) : puntosPlanillaDe(reportes)).filter((p) => p.novedad && p.t >= desde);
+  }, [extras.planilla, delServidor, reportes]);
   const calor = useMemo(() => {
-    if (!capas.calor) return [];
     const desde = Date.now() - 30 * 86400000;
-    return procedimientos.filter((p) => new Date(p.creadoEn).getTime() >= desde);
-  }, [procedimientos, capas.calor]);
+    const propios = capas.calor ? procedimientos.filter((p) => new Date(p.creadoEn).getTime() >= desde).map((p) => ({ ubicacion: p.ubicacion })) : [];
+    return [...propios, ...planilla.map((p) => ({ ubicacion: p.ubicacion }))];
+  }, [procedimientos, capas.calor, planilla]);
 
   const resultados = useMemo(() => {
     const q = normalizar(texto.trim());
@@ -202,7 +218,7 @@ export function EnVivo() {
             moviles={moviles}
             rastros={recorridos}
             calor={calor}
-            capas={capas}
+            capas={extras.planilla ? { ...capas, calor: true } : capas}
             seleccion={seleccion}
             onSeleccionar={setSeleccion}
             enfocar={enfoque}

@@ -5,7 +5,9 @@ import { obtenerClave } from "./claves";
 import { datosVacios, generarDemo, folio, type DatosDemo } from "./demo/semilla";
 import { esActivo, SIGUIENTE } from "./estados";
 import { direccionLocal, distanciaMetros, unidadVecinalDe } from "./geo";
-import { reporteDesdePlanilla } from "./planilla-filas";
+import { procedimientosDePlanilla, reporteDesdePlanilla } from "./planilla-filas";
+
+const ES_ANALISIS = typeof location !== "undefined" && location.pathname.startsWith("/analisis");
 import { accesoTotalActivo } from "./auth";
 import { ESTADOS, textoActividad } from "./estados";
 import { resumirTurnoCentral } from "./turno-central";
@@ -231,7 +233,8 @@ export class ClienteDemo implements ClienteDatos {
     return {
       auditoria: this.datos.auditoria ?? [],
       turnosCentral: this.datos.turnosCentral ?? [],
-      procedimientos: this.datos.procedimientos,
+      // En Análisis, los hechos traídos de la Planilla central cuentan como procedimientos (origen «planilla»).
+      procedimientos: ES_ANALISIS ? [...this.datos.procedimientos, ...procedimientosDePlanilla(this.datos.reportes ?? [])] : this.datos.procedimientos,
       moviles: this.datos.moviles,
       personal: this.datos.personal ?? [],
       historialTurnos: this.datos.historialTurnos ?? [],

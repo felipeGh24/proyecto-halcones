@@ -245,7 +245,7 @@ function FichaProcedimiento({ proc, chat, conDatos }: { proc: Procedimiento; cha
     ["Estado", ESTADOS[proc.estado].etiqueta],
     ["Recepción", fechaHora(proc.creadoEn)],
     ["Turno de Central", TURNOS[turnoDe(proc.creadoEn)].etiqueta],
-    ["Origen", proc.origen === "terreno" ? "Iniciado en terreno por un patrullero" : "Creado por la Central"],
+    ["Origen", proc.origen === "terreno" ? "Iniciado en terreno por un patrullero" : proc.origen === "planilla" ? "Traído de la Planilla central" : "Creado por la Central"],
     ["Sector", [proc.unidadVecinal ? `UV ${proc.unidadVecinal}` : null, proc.barrio].filter(Boolean).join(" · ") || "—"],
   ];
   if (conDatos) filas.push(["Dirección", proc.direccion || "—"]);

@@ -59,7 +59,7 @@ interface Estado {
   /** Nombre del móvil que atendió. */
   movil: string | "todos";
   /** Quién inició el procedimiento: la Central o un patrullero en terreno. */
-  origen: "todos" | "central" | "terreno";
+  origen: "todos" | "central" | "terreno" | "planilla";
 }
 
 const INICIAL: Estado = { periodo: 30, mes: null, semaforo: "todos", turno: "todos", uv: "todas", clave: "todas", movil: "todos", origen: "todos" };
@@ -70,7 +70,7 @@ function filtrarExtra(ps: Procedimiento[], e: Estado, moviles: Movil[]): Procedi
   const nombre = new Map(moviles.map((m) => [m.id, m.nombre]));
   return ps.filter((p) => {
     if (e.clave !== "todas" && p.claveNumero !== e.clave) return false;
-    if (e.origen !== "todos" && (p.origen === "terreno" ? "terreno" : "central") !== e.origen) return false;
+    if (e.origen !== "todos" && (p.origen === "terreno" || p.origen === "planilla" ? p.origen : "central") !== e.origen) return false;
     if (e.movil !== "todos") {
       const unidades = (p.unidades ?? []).map((u) => u.nombre);
       if (p.movilId) unidades.push(nombre.get(p.movilId) ?? p.movilId);
@@ -237,6 +237,7 @@ export function BarraFiltros() {
                 { valor: "todos", texto: "Todos" },
                 { valor: "central", texto: "Central" },
                 { valor: "terreno", texto: "Terreno" },
+                { valor: "planilla", texto: "Planilla central" },
               ]}
             />
           </div>

@@ -65,3 +65,14 @@ describe("puntos sin dirección", () => {
     expect(lugaresReincidentes(ps)[0].exacta).toBe(false);
   });
 });
+
+describe("esquinas", () => {
+  it("«A / B» y «B con A» son el mismo lugar", async () => {
+    const { lugaresReincidentes } = await import("../src");
+    const base = { estado: "finalizado", eventos: [], claveNumero: 64, ubicacion: { lat: -33.38, lng: -70.67 }, unidadVecinal: 30, barrio: null, movilId: null, descripcion: "" };
+    const ps = ["MARSELLA / BRISTOL", "Bristol con Marsella", "MARSELLA ESQ. BRISTOL"].map((d, i) => ({ ...base, id: `p${i}`, folio: `${i}`, direccion: d, creadoEn: `2026-12-0${i + 1}T12:00:00Z` }));
+    const l = lugaresReincidentes(ps as never, { minimo: 3, hasta: Date.parse("2026-12-20") });
+    expect(l).toHaveLength(1);
+    expect(l[0].n).toBe(3);
+  });
+});

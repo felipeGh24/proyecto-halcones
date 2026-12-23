@@ -125,6 +125,11 @@ export function Panel() {
   const { historialTurnos, moviles } = useDatos();
   const nombreMovil = useMemo(() => new Map(moviles.map((m) => [m.id, m.nombre])), [moviles]);
   const carga = useMemo(() => cargaDeTrabajo(historialTurnos, actual, reportes, moviles, filtros.desde, filtros.hasta), [historialTurnos, actual, reportes, moviles, filtros.desde, filtros.hasta]);
+  // Sin turnos cerrados (por ejemplo, lo traído de la planilla central): se cuenta la presencia por sus reportes.
+  const presencia = useMemo(
+    () => reportes.filter((x) => (x.tipo === "patrullaje_preventivo" || x.tipo === "punto_estatico") && Date.parse(x.creadoEn) >= filtros.desde && Date.parse(x.creadoEn) < filtros.hasta).length,
+    [reportes, filtros.desde, filtros.hasta],
+  );
   const [agrupar, setAgrupar] = useState<"turno" | "barrio" | "movil">("turno");
   const [verCarga, setVerCarga] = useState<"movil" | "patrullero">("movil");
   const filasTiempos = useMemo(() => {
@@ -161,8 +166,14 @@ export function Panel() {
               <Indicador etiqueta="Cancelados" valor={numero(r.cancelados)} detalle={r.total ? `${porcentaje(r.cancelados / r.total)} del total` : ""} icono="cerrar" />
               <Indicador
                 etiqueta="Patrullaje preventivo"
-                valor={carga.preventivoFlota == null ? "—" : porcentaje(carga.preventivoFlota)}
-                detalle={carga.horasTurno ? `del tiempo de turno libre de procedimientos (${numero(Math.round(carga.horasTurno))} h de turno)` : "sin turnos cerrados en el periodo"}
+                valor={carga.preventivoFlota != null ? porcentaje(carga.preventivoFlota) : presencia ? numero(presencia) : "—"}
+                detalle={
+                  carga.horasTurno
+                    ? `del tiempo de turno libre de procedimientos (${numero(Math.round(carga.horasTurno))} h de turno)`
+                    : presencia
+                      ? "reportes de patrullaje y punto estático en el periodo"
+                      : "sin turnos cerrados en el periodo"
+                }
                 icono="escudo"
               />
             </div>

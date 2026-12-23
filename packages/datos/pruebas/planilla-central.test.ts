@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BARRIOS, idPlanilla, leerFilasPlanilla, reporteDesdePlanilla, type FilaLeida } from "../src";
+import { BARRIOS, claveDeTipoPlanilla, filasPlanilla, idPlanilla, leerFilasPlanilla, obtenerClave, procedimientoDesdePlanilla, reporteDesdePlanilla, type FilaLeida } from "../src";
 
 const fila = (extra: Partial<Record<string, string>> = {}): FilaLeida =>
   ({
@@ -45,5 +45,35 @@ describe("planilla central → archivo de Análisis", () => {
     expect(rep.ubicacionAproximada).toBe(true);
     expect(rep.origen).toBe("planilla");
     expect(rep.barrio).toBe("Barrio Juanita Aguirre");
+  });
+});
+
+describe("hechos de la planilla como procedimientos", () => {
+  const rep = (tipo: string, extra: Partial<Record<string, string>> = {}) =>
+    reporteDesdePlanilla(leerFilasPlanilla([{ hoja: "Diciembre", filas: [fila({ "TIPO PROCEDIMIENTO": tipo, ...extra })] }], BARRIOS, new Set()).reportes[0], "u1");
+
+  it("«SIN NOVEDAD» no es un procedimiento; un hecho sí, cerrado y con su clave", () => {
+    expect(procedimientoDesdePlanilla(rep("SIN NOVEDAD"))).toBeNull();
+    const p = procedimientoDesdePlanilla(rep("RIÑA PÚBLICA", { "HORA TERMINO": "01:40" }))!;
+    expect(p.origen).toBe("planilla");
+    expect(p.estado).toBe("finalizado");
+    expect(obtenerClave(p.claveNumero)?.nombre).toBe("Riña");
+    // Recibido 00:55, término 01:40 → 45 minutos después.
+    expect((Date.parse(p.eventos[1].en) - Date.parse(p.eventos[0].en)) / 60000).toBe(45);
+  });
+
+  it("los tipos de la planilla caen en claves parecidas; servicios como «Reclamo»", () => {
+    const n = (t: string) => obtenerClave(claveDeTipoPlanilla(t))?.nombre;
+    expect(n("ROBO LUGAR HABITADO")).toBe("Robo");
+    expect(n("ROBO CON VIOLENCIA O INTIMIDACIÓN")).toBe("Asalto mano armada");
+    expect(n("VIOLENCIA INTRAFAMILIAR")).toBe("Agresión");
+    expect(n("ACCIDENTE TRÁNSITO")).toBe("Accidente");
+    expect(n("ALUMBRADO PÚBLICO FUERA DE SERVICIO")).toBe("Reclamo");
+  });
+
+  it("no se repiten en la planilla de transcripción", () => {
+    const r = rep("HURTO");
+    const p = procedimientoDesdePlanilla(r)!;
+    expect(filasPlanilla([p], [r])).toHaveLength(1);
   });
 });

@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { ESTADOS, hace, historialDireccion, llamadasDelNumero, notasCerca, obtenerClave, obtenerCliente, posiblesDuplicados, puede, useDatos, type Procedimiento, type Punto } from "@plataforma/datos";
+import { useEffect, useState } from "react";
+import { antecedentesPlanilla, bonito, ESTADOS, hace, type AntecedentePlanilla, historialDireccion, llamadasDelNumero, notasCerca, obtenerClave, obtenerCliente, posiblesDuplicados, puede, useDatos, type Procedimiento, type Punto } from "@plataforma/datos";
 import { avisar, Boton, Icono, useUsuario } from "@plataforma/ui";
 
 const cuando = (iso: string) => {
@@ -31,7 +31,22 @@ export function Antecedentes({
   /** Modo nuevo: la llamada es por un hecho que ya está en curso. */
   onSumarLlamada?: (procedimientoId: string) => void;
 }) {
-  const { procedimientos, notasDomicilio } = useDatos();
+  const { procedimientos, notasDomicilio, reportes } = useDatos();
+  const [planilla, setPlanilla] = useState<AntecedentePlanilla[] | null>(null);
+  // Lo que pasó antes en el lugar según la Planilla central (archivo de Análisis): se consulta al servidor con una pausa.
+  useEffect(() => {
+    let vigente = true;
+    const t = setTimeout(() => {
+      antecedentesPlanilla(punto, direccion, reportes)
+        .then((a) => vigente && setPlanilla(a))
+        .catch(() => vigente && setPlanilla([]));
+    }, 500);
+    return () => {
+      vigente = false;
+      clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [punto.lat, punto.lng, direccion]);
   const usuario = useUsuario();
   const puedeEditar = puede(usuario.rol, "crear_procedimiento");
   const [nota, setNota] = useState("");
@@ -163,6 +178,27 @@ export function Antecedentes({
               </li>
             ))}
           </ul>
+        )}
+        {planilla && planilla.length > 0 && (
+          <div className="antecedentes__planilla">
+            <strong>
+              Planilla central: {planilla.length === 20 ? "20 o más" : planilla.length} {planilla.length === 1 ? "hecho anterior" : "hechos anteriores"} en este lugar
+            </strong>
+            <ul>
+              {planilla.slice(0, 4).map((a, i) => (
+                <li key={`${a.en}-${i}`}>
+                  <span>
+                    <b>{bonito(a.tipo)}</b>
+                    <span className="pequeno texto-2">
+                      {new Date(a.en).toLocaleDateString("es-CL", { day: "numeric", month: "short", year: "numeric" })}
+                      {a.estado ? ` · ${bonito(a.estado)}` : ""}
+                      {a.direccion ? ` · ${a.direccion}` : ""}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
         {puedeEditar &&
           (escribiendo ? (

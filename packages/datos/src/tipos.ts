@@ -55,7 +55,7 @@ export interface Procedimiento {
   unidades?: UnidadAsignada[];
   resultado?: string;
   /** «central»: lo creó la Central; «terreno»: lo inició un patrullero en la calle sin despacho previo. */
-  origen?: "central" | "terreno";
+  origen?: "central" | "terreno" | "planilla";
   /** Solicitud de apoyo de un patrullero: la unidad que lo pidió (no se le ofrece ir a sí misma). */
   apoyoDe?: { unidadId: string; unidad: string; patrullero: string };
   /** Número del que llamó (solo para la Central; se muestra con dígitos ocultos en el análisis). */

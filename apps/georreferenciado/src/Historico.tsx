@@ -19,16 +19,17 @@ type Periodo = "7" | "30" | "90" | "365";
 
 /**
  * Dónde se concentran los registros: mapa de calor y ranking por unidad vecinal.
- * Además de los procedimientos de la plataforma, administración y jefatura ven lo traído de la Planilla central
- * (archivo de Análisis), que no tiene semáforo: se muestra solo con «Todos».
+ * Además de los procedimientos de la plataforma, el personal (no patrulleros) ve lo traído de la Planilla central,
+ * que no tiene semáforo: se muestra solo con «Todos». Se puede elegir solo los hechos con novedad.
  */
 export function Historico() {
   const { procedimientos, reportes } = useDatos();
   const usuario = useUsuario();
-  const puedeArchivo = rolesDe(usuario).some((r) => r === "administrador" || r === "jefatura");
+  const puedeArchivo = rolesDe(usuario).some((r) => r !== "patrullero");
   const [periodo, setPeriodo] = useState<Periodo>("30");
   const [semaforo, setSemaforo] = useState<TipoSemaforo | "todos">("todos");
   const [conPlanilla, setConPlanilla] = useState(true);
+  const [soloNovedad, setSoloNovedad] = useState(true);
   const [delServidor, setDelServidor] = useState<PuntoPlanilla[] | null>(null);
   const [cargando, setCargando] = useState(false);
 
@@ -50,8 +51,8 @@ export function Historico() {
   const desde = hasta - Number(periodo) * 86400000;
   const lista = useMemo(() => filtrar(procedimientos, { desde, hasta: hasta + 1, semaforo }), [procedimientos, periodo, semaforo]); // eslint-disable-line react-hooks/exhaustive-deps
   const dePlanilla = useMemo(
-    () => (conPlanilla && semaforo === "todos" ? planilla.filter((p) => p.t >= desde && p.t <= hasta) : []),
-    [planilla, conPlanilla, semaforo, periodo], // eslint-disable-line react-hooks/exhaustive-deps
+    () => (conPlanilla && semaforo === "todos" ? planilla.filter((p) => p.t >= desde && p.t <= hasta && (!soloNovedad || p.novedad)) : []),
+    [planilla, conPlanilla, soloNovedad, semaforo, periodo], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const calor = useMemo(() => [...lista.map((p) => ({ ubicacion: p.ubicacion })), ...dePlanilla.map((p) => ({ ubicacion: p.ubicacion }))], [lista, dePlanilla]);
   const porUV = useMemo(() => [...lista.map((p) => ({ uv: p.unidadVecinal, barrio: p.barrio })), ...dePlanilla.map((p) => ({ uv: p.uv, barrio: p.barrio }))], [lista, dePlanilla]);
@@ -103,6 +104,15 @@ export function Historico() {
                   </span>
                 </span>
               </label>
+              {conPlanilla && (
+                <label className="historico__planilla">
+                  <input type="checkbox" checked={soloNovedad} onChange={(e) => setSoloNovedad(e.target.checked)} />
+                  <span>
+                    Solo hechos con novedad
+                    <span className="texto-3 pequeno"> · sin patrullajes ni puntos estáticos «sin novedad»</span>
+                  </span>
+                </label>
+              )}
             </div>
           )}
           <div className="grupo">

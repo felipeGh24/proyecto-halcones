@@ -1191,3 +1191,6 @@ kbd { display: inline-grid; place-items: center; min-width: 28px; height: 26px; 
 @media (prefers-reduced-motion: reduce) { .tarjeta-proc, .estado-unidad, .patrulla__proc, .tiempo-respuesta__alerta { animation: none; } }
 .tarjeta-proc--urgente { animation: mov-entra 260ms var(--curva-salida) both, pulso 2s 260ms ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .tarjeta-proc--urgente { animation: none; } }
+.antecedentes__planilla { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--borde); display: grid; gap: 4px; }
+.antecedentes__planilla ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.antecedentes__planilla li > span { display: grid; }
