@@ -25,6 +25,7 @@ import { COLORES_BARRIO } from "@plataforma/mapa";
 import { avisar, Boton, Indicador, Insignia, Modal, Tarjeta, useUsuario, Vacio } from "@plataforma/ui";
 import { BarrasAgrupadas, BarrasHorizontales, Dona } from "./graficos";
 import { BarraFiltros, textoRango, useFiltros } from "./filtros";
+import { MapaPlanilla } from "./MapaPlanilla";
 import { MarcoAnalisis } from "./MarcoAnalisis";
 
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -293,6 +294,8 @@ export function Planilla() {
               <Indicador etiqueta="Procedimiento más frecuente" valor={porProc[0] ? numero(porProc[0][1]) : "—"} detalle={porProc[0] ? bonito(porProc[0][0]) : "sin datos"} icono="grafico" />
               <Indicador etiqueta="Planilla completa" valor={porcentaje(completas / filas.length)} detalle="con ingreso, reporte, procedimiento y lugar" alerta={completas / filas.length < 0.6} icono="filtro" />
             </div>
+
+            <MapaPlanilla filas={filas} />
 
             <div className="analisis__grilla">
               <Tarjeta titulo="Por tipo de ingreso" subtitulo="Central 1425, acción preventiva, demanda espontánea y servicios especiales">
