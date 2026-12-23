@@ -4,7 +4,8 @@
  * que se arma en cada build con scripts/biblioteca-planilla.mjs. No depende del navegador ni de Supabase.
  */
 import { BARRIOS } from "./geo";
-import { leerFilasPlanilla, reporteDesdePlanilla, type FilaLeida } from "./planilla-filas";
+import { leerFilasPlanilla, reporteDesdePlanilla, sembrarUbicaciones, type FilaLeida } from "./planilla-filas";
+export { sembrarUbicaciones };
 import type { Reporte } from "./tipos";
 
 export const MESES_PLANILLA = ["ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO", "JULIO", "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"];

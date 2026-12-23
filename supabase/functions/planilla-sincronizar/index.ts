@@ -6,7 +6,10 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 // La conversión se descarga de la plataforma publicada (misma versión que ve el personal) y se carga una vez por instancia.
 const URL_BIBLIOTECA = "https://proyecto-halcones.vercel.app/lib/planilla-v1.iife.js";
-type Biblioteca = { convertirHojaPlanilla: (hoja: string, valores: unknown[][]) => { registros: unknown[]; omitidas: number; desde: string | null; hasta: string | null } };
+type Biblioteca = {
+  convertirHojaPlanilla: (hoja: string, valores: unknown[][]) => { registros: unknown[]; omitidas: number; desde: string | null; hasta: string | null };
+  sembrarUbicaciones: (conocidas: unknown[]) => void;
+};
 let biblioteca: Promise<Biblioteca> | null = null;
 function cargarBiblioteca(): Promise<Biblioteca> {
   biblioteca ??= fetch(URL_BIBLIOTECA)
@@ -45,15 +48,20 @@ Deno.serve(async (req) => {
   const { hoja, valores } = cuerpo;
   if (typeof hoja !== "string" || !Array.isArray(valores) || valores.length > 30000) return json({ error: "Se espera { hoja, valores }" }, 400);
 
+  const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   let r;
   try {
-    r = (await cargarBiblioteca()).convertirHojaPlanilla(hoja, valores);
+    const lib = await cargarBiblioteca();
+    // Ubicar direcciones es lo más costoso: las que ya están en el archivo no se vuelven a buscar (límite de CPU de la función).
+    const { data: conocidas, error: e1 } = await sb.rpc("ubicaciones_planilla");
+    if (e1) throw new Error(e1.message);
+    lib.sembrarUbicaciones((conocidas as unknown[]) ?? []);
+    r = lib.convertirHojaPlanilla(hoja, valores);
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : "No se pudo convertir la hoja" }, 500);
   }
   if (!r.desde || !r.hasta) return json({ hoja, recibidas: r.registros.length, omitidas: r.omitidas, nota: "Hoja sin mes reconocible o sin filas con fecha: no se cambió nada." });
 
-  const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const { data, error } = await sb.rpc("sincronizar_planilla_mes", { p_desde: r.desde, p_hasta: r.hasta, p_filas: r.registros });
   if (error) return json({ error: error.message }, 500);
   return json({ hoja, omitidas: r.omitidas, ...(data as Record<string, unknown>) });
