@@ -9,6 +9,7 @@ export function MarcoAnalisis({ titulo, subtitulo, children }: { titulo: string;
       nav={[
         { a: "/panel", texto: "Panel de jefatura", icono: "grafico", seccion: "Indicadores" },
         { a: "/patrones", texto: "Patrones e inteligencia", icono: "capas" },
+        { a: "/reincidencia", texto: "Reincidencia y respuesta", icono: "pin" },
         { a: "/terreno", texto: "Trabajo en terreno", icono: "navegar" },
         { a: "/reportes", texto: "Reportes y tipificación", icono: "lista" },
         { a: "/planilla", texto: "Planilla de transcripción", icono: "documento" },
