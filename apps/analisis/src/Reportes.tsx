@@ -19,7 +19,7 @@ import {
 import { COLORES_BARRIO } from "@plataforma/mapa";
 import { avisar, Boton, Indicador, Insignia, Modal, Segmentos, Tarjeta, useUsuario, Vacio } from "@plataforma/ui";
 import { BarrasAgrupadas, BarrasHorizontales, Dona, LineasSeries } from "./graficos";
-import { BarraFiltros, textoRango, useFiltros } from "./filtros";
+import { SinDatosPeriodo, BarraFiltros, textoRango, useFiltros } from "./filtros";
 import { MarcoAnalisis } from "./MarcoAnalisis";
 
 const COLOR_TIPO: Record<TipoReporte, string> = { patrullaje_preventivo: "#1D4ED8", punto_estatico: "#0F766E", procedimiento: "#98A2B3" };
@@ -108,7 +108,14 @@ export function Reportes() {
         const texto = textoCompleto(r);
         // En los reportes de procedimiento, el tipo de hecho (clave) también ayuda a tipificar.
         const clave = r.procedimientoId ? claveDe.get(r.procedimientoId) ?? "" : "";
-        return { ...r, texto, clave, tip: tipificar(`${clave} ${texto}`) } as ReporteTipificado;
+        // Lo traído de la planilla central ya trae su TIPO PROCEDIMIENTO: manda sobre las palabras clave.
+        const tp = r.origen === "planilla" ? r.clasificacion?.tipoProcedimiento?.trim() : undefined;
+        let tip = tipificar(`${clave} ${texto}`);
+        if (tp) {
+          const porTipo = tipificar(tp);
+          tip = /^SIN NOVEDAD$/i.test(tp) ? { principal: "sin_novedad", categorias: ["sin_novedad"] } : porTipo.principal !== "sin_clasificar" ? porTipo : tipificar(`${tp} ${texto}`);
+        }
+        return { ...r, texto, clave, tip } as ReporteTipificado;
       })
       .sort((a, b) => b.creadoEn.localeCompare(a.creadoEn));
   }, [reportes, procedimientos, filtros.desde, filtros.hasta, version]);
@@ -270,7 +277,7 @@ export function Reportes() {
         {filtrados.length === 0 ? (
           <div className="ui-tarjeta">
             <Vacio icono="documento" titulo={delPeriodo.length ? "Sin reportes con estos filtros" : "Aún no hay reportes de terreno en este periodo"}>
-              {delPeriodo.length ? "Amplía el periodo o quita algún filtro." : "Aparecen cuando los patrulleros envían reportes desde su app. Para ver un ejemplo, carga los datos de muestra en Halcones › Ajustes de la demo."}
+              {delPeriodo.length ? "Amplía el periodo o quita algún filtro." : <SinDatosPeriodo texto="reportes" />}
             </Vacio>
           </div>
         ) : (

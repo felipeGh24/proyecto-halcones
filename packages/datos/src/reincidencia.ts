@@ -59,6 +59,8 @@ const claveDe = (p: Procedimiento) => {
   const d = normalizarDireccion(p.direccion ?? "");
   // Una dirección exacta trae calle y número; «Sector UV 05…» (punto marcado en el mapa sin dirección) no lo es.
   if (d.length >= 4 && /[a-z]{3,}.*\d/.test(d) && !/^sector uv \d+/.test(d)) return { clave: `d:${d}`, exacta: true };
+  // Lo traído de la planilla sin dirección ubicable no se agrupa por su punto (sería el centro de la UV): solo por su texto.
+  if (p.ubicacionAproximada) return d.length >= 6 && /[a-z]{4,}/.test(d) && !/^sector uv \d+/.test(d) ? { clave: `d:${d}`, exacta: true } : null;
   if (p.ubicacion) return { clave: `c:${p.ubicacion.lat.toFixed(3)},${p.ubicacion.lng.toFixed(3)}`, exacta: false };
   return null;
 };

@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { analizarTerreno, numero, porcentaje, TIPOS_REPORTE, useDatos, type TipoReporte } from "@plataforma/datos";
 import { Indicador, Tarjeta, Vacio } from "@plataforma/ui";
 import { BarrasHorizontales, ColumnasApiladas, DispersionCobertura, MapaCalorHoras } from "./graficos";
-import { BarraFiltros, useFiltros, textoRango } from "./filtros";
+import { SinDatosPeriodo, BarraFiltros, useFiltros, textoRango } from "./filtros";
 import { MarcoAnalisis } from "./MarcoAnalisis";
 
 const SERIES: { clave: TipoReporte; etiqueta: string; color: string }[] = [
@@ -31,7 +31,7 @@ export function Terreno() {
         {t.total === 0 && t.turnos === 0 ? (
           <div className="ui-tarjeta">
             <Vacio icono="documento" titulo="Aún no hay reportes de terreno en este periodo">
-              Aparecen cuando los patrulleros envían reportes desde su app y cierran turnos. Para ver un ejemplo, carga los datos de muestra en Halcones › Ajustes de la demo.
+              <SinDatosPeriodo texto="reportes" />
             </Vacio>
           </div>
         ) : (

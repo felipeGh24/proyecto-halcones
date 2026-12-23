@@ -46,6 +46,8 @@ export interface Procedimiento {
   descripcion: string;
   direccion: string;
   ubicacion: Punto;
+  /** Traído de la planilla sin dirección encontrada: el punto es la calle o el centro de la unidad vecinal. */
+  ubicacionAproximada?: boolean;
   unidadVecinal: number | null;
   barrio: string | null;
   estado: EstadoProcedimiento;

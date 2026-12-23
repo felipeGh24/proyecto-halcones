@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BARRIOS, claveDeTipoPlanilla, filasPlanilla, idPlanilla, leerFilasPlanilla, obtenerClave, procedimientoDesdePlanilla, reporteDesdePlanilla, type FilaLeida } from "../src";
+import { BARRIOS, claveDeTipoPlanilla, claveRadialDeTipo, esClavePlanilla, etiquetaClave, infoDeClave, filasPlanilla, idPlanilla, leerFilasPlanilla, obtenerClave, procedimientoDesdePlanilla, reporteDesdePlanilla, type FilaLeida } from "../src";
 
 const fila = (extra: Partial<Record<string, string>> = {}): FilaLeida =>
   ({
@@ -57,18 +57,23 @@ describe("hechos de la planilla como procedimientos", () => {
     const p = procedimientoDesdePlanilla(rep("RIÑA PÚBLICA", { "HORA TERMINO": "01:40" }))!;
     expect(p.origen).toBe("planilla");
     expect(p.estado).toBe("finalizado");
-    expect(obtenerClave(p.claveNumero)?.nombre).toBe("Riña");
+    expect(obtenerClave(p.claveNumero)?.nombre).toBe("Riña pública");
+    expect(infoDeClave(p.claveNumero).semaforo).toBe("rojo");
     // Recibido 00:55, término 01:40 → 45 minutos después.
     expect((Date.parse(p.eventos[1].en) - Date.parse(p.eventos[0].en)) / 60000).toBe(45);
   });
 
-  it("los tipos de la planilla caen en claves parecidas; servicios como «Reclamo»", () => {
-    const n = (t: string) => obtenerClave(claveDeTipoPlanilla(t))?.nombre;
+  it("cada tipo tiene su nombre y la prioridad de la clave radial más parecida", () => {
+    const n = (t: string) => obtenerClave(claveRadialDeTipo(t))?.nombre;
     expect(n("ROBO LUGAR HABITADO")).toBe("Robo");
     expect(n("ROBO CON VIOLENCIA O INTIMIDACIÓN")).toBe("Asalto mano armada");
     expect(n("VIOLENCIA INTRAFAMILIAR")).toBe("Agresión");
-    expect(n("ACCIDENTE TRÁNSITO")).toBe("Accidente");
-    expect(n("ALUMBRADO PÚBLICO FUERA DE SERVICIO")).toBe("Reclamo");
+    expect(n("ALUMBRADO PÚBLICO FUERA DE SERVICIO")).toBe("Normalice los servicios");
+    const a = claveDeTipoPlanilla("ALUMBRADO PÚBLICO FUERA DE SERVICIO");
+    expect(a).toBe(claveDeTipoPlanilla("alumbrado público fuera de servicio"));
+    expect(etiquetaClave(a)).toBe("Alumbrado público fuera de servicio");
+    expect(infoDeClave(a).semaforo).toBe("verde");
+    expect(esClavePlanilla(a)).toBe(true);
   });
 
   it("no se repiten en la planilla de transcripción", () => {

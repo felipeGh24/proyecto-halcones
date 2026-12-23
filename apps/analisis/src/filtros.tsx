@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
-import { CLAVES, filtrar, TURNOS, UNIDADES_VECINALES, useDatos, type Filtros, type Movil, type Procedimiento, type Semaforo, type Turno } from "@plataforma/datos";
+import { CLAVES, esClavePlanilla, filtrar, obtenerClave, TURNOS, UNIDADES_VECINALES, useDatos, type Filtros, type Movil, type Procedimiento, type Semaforo, type Turno } from "@plataforma/datos";
 import { Boton, Segmentos } from "@plataforma/ui";
 
 /** Periodos de informe: días hacia atrás desde ahora. */
@@ -132,7 +132,12 @@ export function useFiltros() {
 
 export function BarraFiltros() {
   const { estado, cambiar, limpiar } = useFiltros();
-  const { moviles } = useDatos();
+  const { moviles, procedimientos } = useDatos();
+  // Los tipos de hecho de la planilla central que hay en los datos, por nombre.
+  const tiposPlanilla = useMemo(() => {
+    const ns = new Set(procedimientos.filter((p) => esClavePlanilla(p.claveNumero)).map((p) => p.claveNumero));
+    return [...ns].map((n) => ({ numero: n, nombre: obtenerClave(n)?.nombre ?? String(n) })).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+  }, [procedimientos]);
   const hayFiltros = estado.semaforo !== "todos" || estado.turno !== "todos" || estado.uv !== "todas" || estado.clave !== "todas" || estado.movil !== "todos" || estado.origen !== "todos";
   const secundarios = [estado.turno !== "todos", estado.uv !== "todas", estado.clave !== "todas", estado.movil !== "todos", estado.origen !== "todos"].filter(Boolean).length;
   const [mas, setMas] = useState(secundarios > 0);
@@ -208,12 +213,23 @@ export function BarraFiltros() {
           <label className="filtros__grupo">
             <span className="ui-campo__etiqueta">Tipo de hecho</span>
             <select className="ui-entrada" aria-label="Tipo de hecho" value={String(estado.clave)} onChange={(e) => cambiar({ clave: e.target.value === "todas" ? "todas" : Number(e.target.value) })}>
-              <option value="todas">Todas las claves</option>
-              {[...CLAVES].sort((a, b) => a.numero - b.numero).map((c) => (
-                <option key={c.numero} value={c.numero}>
-                  {c.numero} · {c.nombre}
-                </option>
-              ))}
+              <option value="todas">Todos</option>
+              {tiposPlanilla.length > 0 && (
+                <optgroup label="Tipos de la planilla central">
+                  {tiposPlanilla.map((c) => (
+                    <option key={c.numero} value={c.numero}>
+                      {c.nombre}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              <optgroup label="Claves radiales">
+                {[...CLAVES].sort((a, b) => a.numero - b.numero).map((c) => (
+                  <option key={c.numero} value={c.numero}>
+                    {c.numero} · {c.nombre}
+                  </option>
+                ))}
+              </optgroup>
             </select>
           </label>
           <label className="filtros__grupo">
@@ -244,5 +260,34 @@ export function BarraFiltros() {
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * Cuando el periodo elegido no tiene datos: dice cuál es el último registro y ofrece ver ese mes.
+ * (Por ejemplo, la planilla central llega hasta el día en que se importó.)
+ */
+export function SinDatosPeriodo({ texto = "registros" }: { texto?: string }) {
+  const { procedimientos, reportes } = useDatos();
+  const { cambiar } = useFiltros();
+  const ultimo = useMemo(() => {
+    let max = 0;
+    for (const p of procedimientos) max = Math.max(max, Date.parse(p.creadoEn) || 0);
+    for (const r of reportes) max = Math.max(max, Date.parse(r.creadoEn) || 0);
+    return max || null;
+  }, [procedimientos, reportes]);
+  if (!ultimo) return <>Amplía el periodo o quita algún filtro.</>;
+  const d = new Date(ultimo);
+  const mes = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  return (
+    <>
+      El último de los {texto} es del {d.toLocaleDateString("es-CL", { day: "numeric", month: "long", year: "numeric" })}.{" "}
+      <Boton variante="secundario" onClick={() => cambiar({ mes })}>
+        Ver {nombreMes(mes)}
+      </Boton>{" "}
+      <Boton variante="fantasma" onClick={() => cambiar({ periodo: 365 })}>
+        Ver el último año
+      </Boton>
+    </>
   );
 }

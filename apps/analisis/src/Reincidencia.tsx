@@ -78,6 +78,9 @@ export function Reincidencia() {
   const [verTodos, setVerTodos] = useState(false);
   const lugares = useMemo(() => lugaresReincidentes(actual, { minimo, hasta: filtros.hasta }), [actual, minimo, filtros.hasta]);
   const respuesta = useMemo(() => respuestaPorSector(actual), [actual]);
+  const notaSinTiempos = actual.some((p) => p.origen === "planilla")
+    ? "Los registros de la planilla central no traen hora de despacho ni de llegada; los tiempos aparecen con los procedimientos que la Central gestiona en la plataforma."
+    : "Aparecen cuando los procedimientos se despachan y la unidad marca su llegada.";
   const exactas = lugares.some((l) => l.exacta);
   const enLugares = lugares.reduce((s, l) => s + l.n, 0);
   const lento = respuesta.porSector.find((f) => f.n >= MINIMO_CONFIABLE && f.llegada != null);
@@ -207,11 +210,15 @@ export function Reincidencia() {
             className="ancho-2"
             sinRelleno
           >
-            {respuesta.comuna.n === 0 ? <Vacio icono="reloj" titulo="Sin procedimientos despachados en el periodo" /> : <TablaRespuesta filas={respuesta.porSector} comuna={respuesta.comuna} />}
+            {respuesta.comuna.n === 0 ? <Vacio icono="reloj" titulo="Sin procedimientos despachados en el periodo">
+                {notaSinTiempos}
+              </Vacio> : <TablaRespuesta filas={respuesta.porSector} comuna={respuesta.comuna} />}
           </Tarjeta>
 
           <Tarjeta titulo="Tiempos de respuesta por turno" subtitulo="Para ver si algún turno necesita más unidades o mejor cobertura." className="ancho-2" sinRelleno>
-            {respuesta.comuna.n === 0 ? <Vacio icono="reloj" titulo="Sin datos" /> : <TablaRespuesta filas={[...respuesta.porTurno, respuesta.comuna]} comuna={respuesta.comuna} />}
+            {respuesta.comuna.n === 0 ? <Vacio icono="reloj" titulo="Sin tiempos de llegada en el periodo">
+                {notaSinTiempos}
+              </Vacio> : <TablaRespuesta filas={[...respuesta.porTurno, respuesta.comuna]} comuna={respuesta.comuna} />}
           </Tarjeta>
         </div>
       </div>

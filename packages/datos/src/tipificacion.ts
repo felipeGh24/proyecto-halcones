@@ -17,24 +17,24 @@ export interface CategoriaTipificacion {
 
 /** Orden = prioridad: si un texto cae en varias, la primera es la principal. */
 export const CATEGORIAS_BASE: CategoriaTipificacion[] = [
-  { id: "graves", nombre: "Delitos graves contra personas", color: "#55160C", palabras: ["homicidio*", "muerto*", "fallecid*", "secuestro*", "rapto*", "violacion*", "abuso sexual", "suicidio*"] },
+  { id: "graves", nombre: "Delitos graves contra personas", color: "#55160C", palabras: ["homicidio*", "muerto*", "fallecid*", "secuestro*", "rapto*", "violacion*", "abuso sexual", "suicidio*", "cadaver*"] },
   { id: "armas", nombre: "Disparos o armas", color: "#7A271A", palabras: ["disparo*", "balazo*", "balacera*", "arma*", "pistola*", "revolver*", "cuchillo*", "arma blanca", "explosivo*"] },
   { id: "vif", nombre: "Violencia intrafamiliar", color: "#9F1239", palabras: ["vif", "intrafamiliar", "violencia de pareja", "agrede a su pareja", "maltrato a su"] },
   { id: "robo", nombre: "Robos y hurtos", color: "#B42318", palabras: ["rob*", "hurt*", "asalt*", "portonazo*", "encerrona*", "lanzazo*", "sustrae*", "sustraccion*", "turbazo*", "escalamiento"] },
-  { id: "rina", nombre: "Riñas y agresiones", color: "#C4320A", palabras: ["riña*", "rina*", "pelea*", "pelean*", "golpe*", "agresi*", "agred*", "amenaz*", "discusion*"] },
+  { id: "rina", nombre: "Riñas y agresiones", color: "#C4320A", palabras: ["riña*", "rina*", "pelea*", "pelean*", "golpe*", "agresi*", "agred*", "amenaz*", "discusion*", "lesiones"] },
   { id: "drogas_alcohol", nombre: "Alcohol o drogas en vía pública", color: "#7C3AED", palabras: ["alcohol*", "ebri*", "bebiendo", "beben", "cerveza*", "droga*", "marihuana", "pasta base", "consum*", "fumando", "trafico", "microtrafico"] },
   { id: "grupos", nombre: "Grupos o desórdenes", color: "#2E90FA", palabras: ["grupo* en esquina", "grupo de jovenes", "grupo de personas", "desorden*", "aglomeracion*", "carrera* clandestina*", "piques", "protesta*", "huelga*", "paro", "saqueo*", "barricada*"] },
   { id: "sospechoso", nombre: "Personas, vehículos o alarmas sospechosas", color: "#C11574", palabras: ["sospechos*", "merodea*", "alarma*", "actitud sospechosa"] },
   { id: "ruidos", nombre: "Ruidos molestos", color: "#DD2590", palabras: ["ruido*", "musica fuerte", "musica alta", "fiesta*", "parlante*", "bocina*"] },
   { id: "transito", nombre: "Accidentes y tránsito", color: "#F79009", palabras: ["choque*", "colision*", "accidente*", "atropell*", "volcamiento", "mal estacionad*", "estacionado en", "bloquea* el paso", "taco*", "obstaculo* via publica", "obstaculo* en la via"] },
   { id: "vehiculo_abandonado", nombre: "Vehículo abandonado o sospechoso", color: "#D444F1", palabras: ["vehiculo abandonado", "auto abandonado", "auto sospechoso", "vehiculo sospechoso", "abandonado en"] },
-  { id: "calle", nombre: "Personas en situación de calle", color: "#475467", palabras: ["situacion de calle", "ruco*", "indigente*", "pernocta*", "persona en calle"] },
-  { id: "salud", nombre: "Salud o persona lesionada", color: "#0E9384", palabras: ["herid*", "lesionad*", "desmay*", "samu", "ambulancia", "convulsion*", "inconsciente", "caida de", "adulto mayor desorientado"] },
+  { id: "calle", nombre: "Personas en situación de calle", color: "#475467", palabras: ["situacion de calle", "ruco*", "indigente*", "pernocta*", "persona en calle", "situacion calle"] },
+  { id: "salud", nombre: "Salud o persona lesionada", color: "#0E9384", palabras: ["herid*", "lesionad*", "desmay*", "samu", "ambulancia", "convulsion*", "inconsciente", "caida de", "adulto mayor desorientado", "emergencia medica"] },
   { id: "incendio", nombre: "Incendio o quema", color: "#E04F16", palabras: ["incendio*", "fuego", "humo", "quema*", "amago"] },
   { id: "animales", nombre: "Animales", color: "#66C61C", palabras: ["perro*", "jauria*", "animal*", "mordedura*", "mordio", "gato*", "caballo*"] },
-  { id: "comercio", nombre: "Comercio ambulante", color: "#0BA5EC", palabras: ["comercio ambulante", "ambulante*", "venta ilegal", "coleros", "toldo*"] },
+  { id: "comercio", nombre: "Comercio ambulante", color: "#0BA5EC", palabras: ["comercio ambulante", "comercio ilegal", "taller clandestino", "ambulante*", "venta ilegal", "coleros", "toldo*"] },
   { id: "incivilidades", nombre: "Daños, rayados y basura", color: "#854A0E", palabras: ["rayado*", "grafiti*", "graffiti*", "daño*", "dano*", "vandal*", "basura*", "microbasural*", "escombro*", "destrozo*"] },
-  { id: "infraestructura", nombre: "Luminarias e infraestructura", color: "#EAAA08", palabras: ["luminaria*", "alumbrado", "poste", "semaforo* apagado*", "semaforo* en falla", "hoyo*", "bache*", "cable* cortado*", "cable* colgando", "tapa de camara", "arbol caido", "rama* caida*"] },
+  { id: "infraestructura", nombre: "Luminarias e infraestructura", color: "#EAAA08", palabras: ["luminaria*", "alumbrado", "poste", "semaforo* apagado*", "semaforo* en falla", "hoyo*", "bache*", "cable* cortado*", "cable* colgando", "tapa de camara", "arbol caido", "rama* caida*", "caida arbol", "desganche", "corte de energia", "rotura matriz", "tendido electrico", "alcantarillado", "calle anegada", "socavon"] },
   { id: "sin_novedad", nombre: "Sin novedad", color: "#12B76A", palabras: ["sin novedad", "sin observaciones", "sin novedades", "normalidad", "tranquil*", "normalizada", "no hay novedad", "solucionado en el lugar", "sin efecto"] },
 ];
 

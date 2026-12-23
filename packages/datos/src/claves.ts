@@ -90,8 +90,25 @@ export const CLAVES: readonly Clave[] = [
 
 const PORNUMERO = new Map(CLAVES.map((c) => [c.numero, c]));
 
+/** Tipos de hecho de la Planilla central, como claves propias (número 100 en adelante). Solo para Análisis. */
+const DE_PLANILLA = new Map<number, Clave>();
+
 export function obtenerClave(numero: number): Clave | undefined {
-  return PORNUMERO.get(numero);
+  return PORNUMERO.get(numero) ?? DE_PLANILLA.get(numero);
+}
+
+/** Registra un tipo de hecho de la planilla (no aparece en el buscador de claves de la Central). */
+export function registrarClavePlanilla(c: Clave) {
+  DE_PLANILLA.set(c.numero, c);
+}
+
+export const esClavePlanilla = (numero: number) => numero >= 100;
+
+/** «41 · Incendio» para las claves radiales; solo el nombre para los tipos de la planilla. */
+export function etiquetaClave(numero: number): string {
+  const c = obtenerClave(numero);
+  if (!c) return `Clave ${numero}`;
+  return esClavePlanilla(numero) ? c.nombre : `${numero} · ${c.nombre}`;
 }
 
 /** Busca por número exacto o por texto (sin distinguir tildes ni mayúsculas). */

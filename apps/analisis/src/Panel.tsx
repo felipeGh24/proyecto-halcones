@@ -15,7 +15,8 @@ import {
   nombreDerivacion,
   horaPorDia,
   numero,
-  obtenerClave,
+  etiquetaClave,
+  mediana,
   porcentaje,
   porDia,
   PRIORIDADES,
@@ -33,7 +34,7 @@ import { useState } from "react";
 import { Indicador, Segmentos, Tarjeta, Vacio } from "@plataforma/ui";
 import { BarrasAgrupadas, BarrasHorizontales, BarrasSemaforo, BarrasVerticales, Dona, GraficoEvolucion, HistogramaRespuesta, MapaCalorHoras } from "./graficos";
 import { COLORES_BARRIO } from "@plataforma/mapa";
-import { BarraFiltros, useFiltros, textoRango } from "./filtros";
+import { BarraFiltros, SinDatosPeriodo, useFiltros, textoRango } from "./filtros";
 import { MarcoAnalisis } from "./MarcoAnalisis";
 
 function variacion(actual: number, anterior: number) {
@@ -138,6 +139,38 @@ export function Panel() {
     return tiemposPorGrupo(actual, anterior, (p) => unidadesDe(p, nombreMovil)).slice(0, 15);
   }, [agrupar, actual, anterior, nombreMovil]);
   const respuestas = useMemo(() => actual.map((p) => tiemposDe(p).respuesta).filter((x): x is number => x != null), [actual]);
+  // La planilla central no trae despacho ni llegada: se explica en vez de mostrar guiones sueltos.
+  const dePlanilla = useMemo(() => actual.filter((p) => p.origen === "planilla").length, [actual]);
+  const sinTiempos = respuestas.length === 0;
+  const notaTiempos = dePlanilla ? "la planilla no registra despacho ni llegada" : "sin llegadas registradas";
+  // Duración de la atención según la planilla (de la hora del registro a la HORA TERMINO).
+  const atencion = useMemo(
+    () =>
+      mediana(
+        actual
+          .filter((p) => p.origen === "planilla")
+          .map((p) => (Date.parse(p.eventos[p.eventos.length - 1].en) - Date.parse(p.creadoEn)) / 60000)
+          .filter((m) => m > 0 && m < 24 * 60),
+      ),
+    [actual],
+  );
+  // Sin turnos cerrados: actividad por halcón según sus reportes (planilla central y app).
+  const porHalcon = useMemo(() => {
+    const m = new Map<string, { nombre: string; reportes: number; novedad: number; patrullaje: number; punto: number }>();
+    for (const x of reportes) {
+      const t = Date.parse(x.creadoEn);
+      if (t < filtros.desde || t >= filtros.hasta) continue;
+      const nombre = (x.patrullero || x.halcon || "").trim() || "(sin halcón)";
+      const f = m.get(nombre) ?? { nombre, reportes: 0, novedad: 0, patrullaje: 0, punto: 0 };
+      f.reportes++;
+      const tp = x.clasificacion?.tipoProcedimiento?.toUpperCase();
+      if (x.tipo === "procedimiento" || (tp && tp !== "SIN NOVEDAD")) f.novedad++;
+      if (x.tipo === "patrullaje_preventivo") f.patrullaje++;
+      if (x.tipo === "punto_estatico") f.punto++;
+      m.set(nombre, f);
+    }
+    return [...m.values()].sort((a, b) => b.reportes - a.reportes);
+  }, [reportes, filtros.desde, filtros.hasta]);
 
   return (
     <MarcoAnalisis titulo="Panel de jefatura" subtitulo={`${textoRango(estado)} · ${numero(r.total)} procedimientos`}>
@@ -146,7 +179,7 @@ export function Panel() {
         {r.total === 0 ? (
           <div className="ui-tarjeta">
             <Vacio icono="filtro" titulo="Sin procedimientos con estos filtros">
-              Amplía el periodo o quita algún filtro.
+              <SinDatosPeriodo />
             </Vacio>
           </div>
         ) : (
@@ -156,13 +189,14 @@ export function Panel() {
               <Indicador
                 etiqueta="Cumplimiento de meta"
                 valor={r.cumplimiento == null ? "—" : porcentaje(r.cumplimiento)}
-                detalle={<Cambio c={cambioPuntos(r.cumplimiento, ra.cumplimiento)} />}
+                detalle={r.cumplimiento == null ? notaTiempos : <Cambio c={cambioPuntos(r.cumplimiento, ra.cumplimiento)} />}
                 alerta={cumpleAlerta}
                 icono="check"
               />
-              <Indicador etiqueta="Respuesta (mediana)" valor={duracion(r.respuestaMediana)} detalle={<Cambio c={cambioMinutos(r.respuestaMediana, ra.respuestaMediana)} />} icono="navegar" />
-              <Indicador etiqueta="Despacho (mediana)" valor={duracion(r.despachoMediana)} detalle={<Cambio c={cambioMinutos(r.despachoMediana, ra.despachoMediana)} />} icono="reloj" />
-              <Indicador etiqueta="Llegada (mediana)" valor={duracion(r.llegadaMediana)} detalle={<Cambio c={cambioMinutos(r.llegadaMediana, ra.llegadaMediana)} />} icono="auto" />
+              <Indicador etiqueta="Respuesta (mediana)" valor={duracion(r.respuestaMediana)} detalle={r.respuestaMediana == null ? notaTiempos : <Cambio c={cambioMinutos(r.respuestaMediana, ra.respuestaMediana)} />} icono="navegar" />
+              <Indicador etiqueta="Despacho (mediana)" valor={duracion(r.despachoMediana)} detalle={r.despachoMediana == null ? notaTiempos : <Cambio c={cambioMinutos(r.despachoMediana, ra.despachoMediana)} />} icono="reloj" />
+              <Indicador etiqueta="Llegada (mediana)" valor={duracion(r.llegadaMediana)} detalle={r.llegadaMediana == null ? notaTiempos : <Cambio c={cambioMinutos(r.llegadaMediana, ra.llegadaMediana)} />} icono="auto" />
+              {atencion != null && <Indicador etiqueta="Atención (mediana)" valor={duracion(atencion)} detalle="del registro a la hora de término, según la planilla" icono="reloj" />}
               <Indicador etiqueta="Cancelados" valor={numero(r.cancelados)} detalle={r.total ? `${porcentaje(r.cancelados / r.total)} del total` : ""} icono="cerrar" />
               <Indicador
                 etiqueta="Patrullaje preventivo"
@@ -211,7 +245,10 @@ export function Panel() {
                       </div>
                     );
                   })}
-                  <p className="pequeno texto-3">Las claves en verde (baja) no tienen tiempo de respuesta comprometido y no entran en este cálculo.</p>
+                  <p className="pequeno texto-3">
+                    Las claves en verde (baja) no tienen tiempo de respuesta comprometido y no entran en este cálculo.
+                    {dePlanilla ? ` Los ${numero(dePlanilla)} registros de la planilla central no tienen hora de llegada, así que tampoco entran.` : ""}
+                  </p>
                 </div>
               </Tarjeta>
 
@@ -272,6 +309,13 @@ export function Panel() {
                 className="ancho-2"
                 acciones={<Segmentos<"turno" | "barrio" | "movil"> etiqueta="Agrupar por" valor={agrupar} onCambio={setAgrupar} opciones={[{ valor: "turno", texto: "Turno" }, { valor: "barrio", texto: "Barrio" }, { valor: "movil", texto: "Móvil" }]} />}
               >
+                {sinTiempos ? (
+                  <Vacio icono="reloj" titulo="Sin tiempos de despacho ni llegada en el periodo">
+                    {dePlanilla
+                      ? "Los registros de la planilla central no traen la hora de despacho ni la de llegada. Estos tiempos aparecen con los procedimientos que la Central gestiona en la plataforma."
+                      : "Aparecen cuando los procedimientos se despachan y la unidad marca su llegada."}
+                  </Vacio>
+                ) : (
                 <div className="tabla-scroll">
                   <table className="ui-tabla tabla-kpi">
                     <thead>
@@ -312,6 +356,7 @@ export function Panel() {
                     </tbody>
                   </table>
                 </div>
+                )}
               </Tarjeta>
 
               <Tarjeta
@@ -320,7 +365,41 @@ export function Panel() {
                 className="ancho-2"
                 acciones={<Segmentos<"movil" | "patrullero"> etiqueta="Ver por" valor={verCarga} onCambio={setVerCarga} opciones={[{ valor: "movil", texto: "Móvil" }, { valor: "patrullero", texto: "Patrullero" }]} />}
               >
-                {(verCarga === "movil" ? carga.porMovil : carga.porPatrullero).length === 0 ? (
+                {(verCarga === "movil" ? carga.porMovil : carga.porPatrullero).length === 0 && porHalcon.length > 0 ? (
+                  <>
+                    <p className="pequeno texto-3">Sin turnos cerrados en el periodo: se muestra la actividad de cada halcón según sus reportes (planilla central y app).</p>
+                    <div className="tabla-scroll">
+                      <table className="ui-tabla tabla-kpi">
+                        <thead>
+                          <tr>
+                            <th>Halcón</th>
+                            <th className="num">Reportes</th>
+                            <th className="num">Con novedad</th>
+                            <th className="num">Patrullaje preventivo</th>
+                            <th className="num">Punto estático</th>
+                            <th>Parte con novedad</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {porHalcon.slice(0, 15).map((f) => (
+                            <tr key={f.nombre}>
+                              <td>
+                                <strong>{f.nombre}</strong>
+                              </td>
+                              <td className="num">{numero(f.reportes)}</td>
+                              <td className="num">{numero(f.novedad)}</td>
+                              <td className="num">{numero(f.patrullaje)}</td>
+                              <td className="num">{numero(f.punto)}</td>
+                              <td>
+                                <Barrita valor={f.reportes ? f.novedad / f.reportes : null} color="#0F766E" />
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                ) : (verCarga === "movil" ? carga.porMovil : carga.porPatrullero).length === 0 ? (
                   <Vacio icono="auto" titulo="Sin turnos cerrados en el periodo">
                     La carga se calcula con los turnos que los patrulleros abren y cierran en su app.
                   </Vacio>
@@ -364,11 +443,17 @@ export function Panel() {
               </Tarjeta>
 
               <Tarjeta titulo="¿Cuánto tardamos en llegar?" subtitulo="Cantidad de procedimientos según minutos de respuesta, con las metas marcadas" className="ancho-2">
-                <HistogramaRespuesta minutos={respuestas} />
+                {sinTiempos ? (
+                  <Vacio icono="reloj" titulo="Sin tiempos de llegada en el periodo">
+                    {dePlanilla ? "La planilla central no registra la hora de llegada al lugar." : "Aparecen cuando las unidades marcan su llegada al lugar."}
+                  </Vacio>
+                ) : (
+                  <HistogramaRespuesta minutos={respuestas} />
+                )}
               </Tarjeta>
 
-              <Tarjeta titulo="Qué pasa" subtitulo="Claves más frecuentes, en procedimientos">
-                <BarrasHorizontales unidad="Claves más frecuentes" filas={topClaves.map((c) => ({ etiqueta: `${c.clave} · ${obtenerClave(c.clave)?.nombre ?? ""}`, n: c.n }))} />
+              <Tarjeta titulo="Qué pasa" subtitulo="Tipos de hecho más frecuentes (clave radial o tipo de la planilla)">
+                <BarrasHorizontales unidad="Tipos de hecho más frecuentes" filas={topClaves.map((c) => ({ etiqueta: etiquetaClave(c.clave), n: c.n }))} />
               </Tarjeta>
 
               <Tarjeta titulo="Dónde pasa" subtitulo="Unidades vecinales con más procedimientos">

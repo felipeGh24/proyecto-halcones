@@ -1,9 +1,9 @@
 import { TURNOS, turnoDe } from "./formato";
 import { categoriaDeSubgrupo, rangoHorario, type Clasificacion } from "./planilla";
 import { TIPOS_INGRESO } from "./planilla-listas";
-import { obtenerClave } from "./claves";
 import type { Procedimiento, Reporte, TipoReporte } from "./tipos";
-import { CLAVES } from "./claves";
+import { CLAVES, obtenerClave, registrarClavePlanilla } from "./claves";
+import { bonito, CATEGORIAS_PLANILLA } from "./planilla";
 import { buscarLocal, centroideUV, distanciaMetros, unidadVecinalDe } from "./geo";
 
 /** Columnas de la planilla de transcripción, en su orden. */
@@ -415,9 +415,9 @@ export function ubicarDireccionPlanilla(direccion: string, uv: number | null): {
 
 /* ---------- Procedimientos derivados de la planilla (para los indicadores de Análisis) ---------- */
 
-/** TIPO PROCEDIMIENTO de la planilla → nombre de la clave radial más cercana (para semáforo y rankings). */
+/** TIPO PROCEDIMIENTO de la planilla → clave radial más parecida (de ella sale la prioridad y el semáforo). */
 const CLAVE_DE_TIPO: [RegExp, string][] = [
-  [/HOMICIDIO/, "Homicidio"],
+  [/HOMICIDIO|FEMICIDIO/, "Homicidio"],
   [/MUERTE|CADAVER/, "Muerto"],
   [/SUICIDIO/, "Suicidio"],
   [/VIOLACI[OÓ]N|ABUSO SEXUAL|ACOSO/, "Violación"],
@@ -432,7 +432,7 @@ const CLAVE_DE_TIPO: [RegExp, string][] = [
   [/LESIONES|EMERGENCIA M[EÉ]DICA|LESIONADO/, "Lesionado"],
   [/VIOLENCIA INTRAFAMILIAR|AMENAZAS|AGRESI[OÓ]N/, "Agresión"],
   [/RIÑA/, "Riña"],
-  [/DESORDEN|ALTERACI[OÓ]N ORDEN|RUIDOS|OFENSAS/, "Desorden"],
+  [/DESORDEN|ALTERACI[OÓ]N ORDEN|RUIDOS|OFENSAS|BARRICADA|FUEGOS/, "Desorden"],
   [/DROGAS/, "Drogas"],
   [/ALCOHOL|EBRIO/, "Ebrios"],
   [/DAÑOS/, "Daños"],
@@ -440,17 +440,42 @@ const CLAVE_DE_TIPO: [RegExp, string][] = [
   [/SOSPECHOS/, "Grupo o individuo sospechoso"],
   [/VEH[IÍ]CULO ABANDONADO/, "Vehículo abandonado"],
   [/COMERCIO|AMBULANTE|TALLER CLANDESTINO/, "Comerciante ambulante"],
-  [/CORTE DE TR[AÁ]NSITO|CA[IÍ]DA [AÁ]RBOL|OBST[AÁ]CULO|SOCAV[OÓ]N|ANEGADA/, "Obstáculo vía pública"],
-  [/ORDEN JUDICIAL|ENCARGO/, "Proceda con personal de carabineros"],
+  [/TENDIDO EL[EÉ]CTRICO ENERGIZADO/, "Adopte medidas de seguridad"],
+  [/CORTE DE TR[AÁ]NSITO|CA[IÍ]DA [AÁ]RBOL|OBST[AÁ]CULO|SOCAV[OÓ]N/, "Obstáculo vía pública"],
+  [/ORDEN JUDICIAL|ENCARGO|USURPACI[OÓ]N/, "Aplique procedimiento"],
+  // Servicios municipales y situaciones sociales: prioridad baja (verde).
+  [/ALUMBRADO|ENERG[IÍ]A|ROTURA MATRIZ|TENDIDO|MICROBASURAL|ALCANTARILLADO|ANEGADA|DESGANCHE|RUCO|SITUACI[OÓ]N CALLE|MAL ESTACIONADO|MEDIDOR/, "Normalice los servicios"],
 ];
 const PORNOMBRE = new Map(CLAVES.map((c) => [c.nombre, c.numero]));
-const CLAVE_RECLAMO = PORNOMBRE.get("Reclamo") ?? 0;
+/** Orden fijo de los tipos de la planilla oficial: el mismo tipo tiene siempre el mismo número (100 + posición). */
+const TIPOS_OFICIALES = CATEGORIAS_PLANILLA.flatMap((c) => c.subgrupos).filter((t) => t !== "SIN NOVEDAD");
+const NUMERO_TIPO = new Map<string, number>(TIPOS_OFICIALES.map((t, i) => [t, 100 + i]));
+let siguiente = 100 + TIPOS_OFICIALES.length + 50;
 
-/** Clave radial para un TIPO PROCEDIMIENTO de la planilla. Servicios y otros quedan como «Reclamo» (prioridad media). */
-export function claveDeTipoPlanilla(tipo: string | undefined): number {
+/** Clave radial a la que se parece un tipo de la planilla (para la prioridad). */
+export function claveRadialDeTipo(tipo: string | undefined): number {
   const t = (tipo ?? "").toUpperCase();
   const nombre = CLAVE_DE_TIPO.find(([re]) => re.test(t))?.[1];
-  return (nombre && PORNOMBRE.get(nombre)) || CLAVE_RECLAMO;
+  return (nombre && PORNOMBRE.get(nombre)) || PORNOMBRE.get("Reclamo") || 0;
+}
+
+/**
+ * Número de «clave» para un TIPO PROCEDIMIENTO de la planilla: un tipo propio (100 en adelante) con el nombre de la planilla
+ * y la prioridad de la clave radial más parecida. Así los rankings muestran «Riña pública» o «Robo lugar habitado», no «Reclamo».
+ */
+export function claveDeTipoPlanilla(tipo: string | undefined): number {
+  const t = (tipo ?? "").trim().toUpperCase().replace(/\s+/g, " ");
+  if (!t) return claveRadialDeTipo(t);
+  let n = NUMERO_TIPO.get(t);
+  if (n == null) {
+    n = siguiente++;
+    NUMERO_TIPO.set(t, n);
+  }
+  if (!obtenerClave(n)) {
+    const radial = obtenerClave(claveRadialDeTipo(t));
+    registrarClavePlanilla({ numero: n, nombre: bonito(t), prioridad: radial?.prioridad ?? "media" });
+  }
+  return n;
 }
 
 const ESTADOS_ABIERTOS = new Set(["PENDIENTE"]);
@@ -484,6 +509,7 @@ export function procedimientoDesdePlanilla(r: Reporte): Procedimiento | null {
     descripcion: r.observaciones,
     direccion: r.direccion,
     ubicacion: r.ubicacion,
+    ...(r.ubicacionAproximada ? { ubicacionAproximada: true } : {}),
     unidadVecinal: r.unidadVecinal,
     barrio: r.barrio,
     // Lo histórico no queda «activo»: el estado de la planilla (pendiente, transferido) va en la clasificación.
