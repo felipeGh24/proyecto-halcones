@@ -129,7 +129,7 @@ export function horaPorDia(procs: Procedimiento[]): number[][] {
   return m;
 }
 
-export function ranking<K>(procs: Procedimiento[], clave: (p: Procedimiento) => K | null, limite = 10): { clave: K; n: number }[] {
+export function ranking<K, T = Procedimiento>(procs: T[], clave: (p: T) => K | null, limite = 10): { clave: K; n: number }[] {
   const m = new Map<K, number>();
   for (const p of procs) {
     const k = clave(p);
