@@ -5,6 +5,7 @@ import { obtenerClave } from "./claves";
 import { datosVacios, generarDemo, folio, type DatosDemo } from "./demo/semilla";
 import { esActivo, SIGUIENTE } from "./estados";
 import { direccionLocal, distanciaMetros, unidadVecinalDe } from "./geo";
+import { reporteDesdePlanilla } from "./planilla-filas";
 import { accesoTotalActivo } from "./auth";
 import { ESTADOS, textoActividad } from "./estados";
 import { resumirTurnoCentral } from "./turno-central";
@@ -139,6 +140,8 @@ export interface ClienteDatos {
   enviarReporte(r: NuevoReporte, por: Usuario): Reporte;
   /** Trae reportes desde una planilla de transcripción anterior (se omiten los ya importados). Devuelve cuántos agregó. */
   importarReportes(rs: import("./planilla-filas").ReporteImportado[], por: Usuario): number;
+  /** Trae filas de la planilla central al archivo de Análisis (en el servidor, por partes). Devuelve cuántas eran nuevas. */
+  importarPlanilla(rs: import("./planilla-filas").ReporteImportado[], por: Usuario, alAvanzar?: (hechas: number, total: number) => void): Promise<number>;
   /** Añade texto, fotos o videos a un reporte ya enviado. */
   complementarReporte(id: string, texto: string, adjuntos: Adjunto[], por: Usuario): void;
   /** Su autor corrige el reporte durante su turno (queda lo que decía antes y la Central lo ve como nuevo). */
@@ -203,7 +206,12 @@ export class ClienteDemo implements ClienteDatos {
     try {
       localStorage.setItem(this.claveAlmacen, JSON.stringify(d));
     } catch {
-      /* sin espacio: la demo sigue en memoria */
+      // Sin espacio (por ejemplo, un archivo grande de Análisis): se trabaja en memoria y no se deja una copia vieja.
+      try {
+        localStorage.removeItem(this.claveAlmacen);
+      } catch {
+        /* nada */
+      }
     }
   }
 
@@ -993,44 +1001,27 @@ export class ClienteDemo implements ClienteDatos {
   }
 
   importarReportes(rs: import("./planilla-filas").ReporteImportado[], por: Usuario): number {
-    const ya = new Set((this.datos.reportes ?? []).map((r) => r.huellaPlanilla).filter(Boolean));
+    const ya = new Set((this.datos.reportes ?? []).flatMap((r) => [r.huellaPlanilla, r.id]).filter(Boolean));
     const nuevos: Reporte[] = [];
     for (const r of rs) {
-      if (ya.has(r.huella)) continue;
+      const rep = reporteDesdePlanilla(r, por.id);
+      rep.clasificacion = limpiarClasificacion(rep.clasificacion);
+      if (ya.has(r.huella) || ya.has(rep.id)) continue;
       ya.add(r.huella);
-      const n = this.siguienteNumero("reportes");
-      nuevos.push({
-        id: `IMP-${n}-${Date.now()}`,
-        folio: `I-${String(n).padStart(5, "0")}`,
-        creadoEn: r.creadoEn,
-        usuarioId: por.id,
-        patrullero: r.patrullero,
-        halcon: r.halcon,
-        unidad: "",
-        tipo: r.tipo,
-        direccion: r.direccion,
-        ubicacion: null,
-        unidadVecinal: r.unidadVecinal,
-        barrio: r.barrio,
-        procedimientoId: null,
-        observaciones: r.observaciones,
-        adjuntos: [],
-        complementos: [],
-        leidoPorCentral: true,
-        clasificacion: limpiarClasificacion(r.clasificacion),
-        origen: "planilla",
-        ...(r.turno ? { turnoPlanilla: r.turno } : {}),
-        ...(r.rango ? { rangoPlanilla: r.rango } : {}),
-        ...(r.operador ? { operadorPlanilla: r.operador } : {}),
-        ...(r.horaTermino ? { horaTerminoPlanilla: r.horaTermino } : {}),
-        huellaPlanilla: r.huella,
-      });
+      ya.add(rep.id);
+      nuevos.push(rep);
     }
     if (!nuevos.length) return 0;
     this.datos.reportes = [...nuevos, ...(this.datos.reportes ?? [])];
     this.anotar(por, "reporte", `Importación de planilla: ${nuevos.length} registro${nuevos.length === 1 ? "" : "s"}`);
     this.confirmar();
     return nuevos.length;
+  }
+
+  async importarPlanilla(rs: import("./planilla-filas").ReporteImportado[], por: Usuario, alAvanzar?: (hechas: number, total: number) => void): Promise<number> {
+    const n = this.importarReportes(rs, por);
+    alAvanzar?.(rs.length, rs.length);
+    return n;
   }
 
   editarReporte(id: string, cambios: { tipo: TipoReporte; direccion: string; observaciones: string }, desdeTurno: string, por: Usuario) {

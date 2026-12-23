@@ -189,6 +189,7 @@ export function Planilla() {
   const tiposReporte = f.ingreso ? TIPOS_INGRESO.find((t) => t.codigo === f.ingreso)?.tipos ?? [] : [...new Set(TIPOS_INGRESO.flatMap((t) => t.tipos))];
   const subgrupos = f.categoria ? CATEGORIAS_PLANILLA.find((c) => c.nombre === f.categoria)?.subgrupos ?? [] : CATEGORIAS_PLANILLA.flatMap((c) => c.subgrupos);
 
+  const [avance, setAvance] = useState<{ hechas: number; total: number } | null>(null);
   async function importar(archivo: File) {
     setLeyendo(true);
     try {
@@ -227,7 +228,7 @@ export function Planilla() {
         <BarraFiltros />
         <div className="ui-tarjeta planilla-acciones no-imprimir">
           <p className="pequeno texto-2">
-            Cada atención es una fila: procedimientos de la Central, los iniciados en terreno, los reportes de los patrulleros y lo traído desde planillas anteriores. Exporta con el mismo formato (una hoja por mes) o importa una planilla llena.
+            Cada atención es una fila: procedimientos de la Central, los iniciados en terreno, los reportes de los patrulleros y lo traído desde planillas anteriores. Exporta con el mismo formato (una hoja por mes) o importa una planilla llena: desde Google Sheets, usa Archivo → Descargar → Microsoft Excel (.xlsx).
           </p>
           <div className="planilla-acciones__botones">
             <input ref={entrada} type="file" accept=".xlsx" hidden onChange={(e) => e.target.files?.[0] && void importar(e.target.files[0])} />
@@ -396,18 +397,29 @@ export function Planilla() {
           onCerrar={() => setLectura(null)}
           pie={
             <>
-              <Boton onClick={() => setLectura(null)}>Cancelar</Boton>
+              <Boton onClick={() => setLectura(null)} disabled={!!avance}>Cancelar</Boton>
               <Boton
                 variante="primario"
                 icono="check"
-                disabled={!lectura.reportes.length}
-                onClick={() => {
-                  const n = obtenerCliente().importarReportes(lectura.reportes, usuario);
-                  avisar(`Se importaron ${numero(n)} registros. Ajusta el periodo (por ejemplo, Anual) para verlos.`);
-                  setLectura(null);
+                disabled={!lectura.reportes.length || !!avance}
+                onClick={async () => {
+                  setAvance({ hechas: 0, total: lectura.reportes.length });
+                  try {
+                    const n = await obtenerCliente().importarPlanilla(lectura.reportes, usuario, (hechas, total) => setAvance({ hechas, total }));
+                    avisar(
+                      n
+                        ? `Se importaron ${numero(n)} registros nuevos. Ajusta el periodo (por ejemplo, Anual) para verlos.`
+                        : "No había registros nuevos: todo lo de esta planilla ya estaba en la plataforma.",
+                    );
+                    setLectura(null);
+                  } catch (e) {
+                    avisar(e instanceof Error ? e.message : "No se pudo importar la planilla.");
+                  } finally {
+                    setAvance(null);
+                  }
                 }}
               >
-                Importar {numero(lectura.reportes.length)} registros
+                {avance ? `Importando… ${numero(avance.hechas)} de ${numero(avance.total)}` : `Importar ${numero(lectura.reportes.length)} registros`}
               </Boton>
             </>
           }
@@ -428,7 +440,7 @@ export function Planilla() {
               </ul>
             </details>
           )}
-          <p className="pequeno texto-3">Quedan como «Planilla anterior», con sus mismos campos, y se pueden filtrar, graficar y volver a exportar. Las filas ya importadas no se repiten.</p>
+          <p className="pequeno texto-3">Quedan como «Planilla anterior», con sus mismos campos, y se pueden filtrar, graficar y volver a exportar. Las filas ya importadas no se repiten. NOMBRE, RUN y TELÉFONO del vecino no se traen. Sin coordenadas en la planilla, cada registro se ubica en el centro de su unidad vecinal.</p>
         </Modal>
       )}
     </MarcoAnalisis>

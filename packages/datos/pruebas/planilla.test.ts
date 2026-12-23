@@ -113,7 +113,8 @@ describe("filas de la planilla, exportar e importar", () => {
     const v = valoresFila(fila, false);
     expect(v.slice(2, 5)).toEqual(["MAÑANA", "A-1", ""]);
     expect(v[11]).toBe("SUR");
-    expect(valoresFila(fila, true)[4]).toBe("Vecino Ejemplo");
+    // Los datos del vecino se quedan en la planilla: no se importan (decisión 23-12-2026).
+    expect(valoresFila(fila, true)[4]).toBe("");
   });
 });
 

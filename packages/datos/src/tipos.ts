@@ -234,6 +234,8 @@ export interface Reporte {
   tipo: TipoReporte;
   direccion: string;
   ubicacion: Punto | null;
+  /** La ubicación es el centro de la unidad vecinal (registro traído de la planilla, sin coordenadas). */
+  ubicacionAproximada?: boolean;
   unidadVecinal: number | null;
   barrio: string | null;
   procedimientoId: string | null;
