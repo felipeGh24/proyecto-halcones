@@ -3,9 +3,15 @@
  * Lo usa la sincronización en vivo (función «planilla-sincronizar» de Supabase) a través de dist/lib/planilla-v1.js,
  * que se arma en cada build con scripts/biblioteca-planilla.mjs. No depende del navegador ni de Supabase.
  */
-import { BARRIOS } from "./geo";
+import { BARRIOS, buscarLocal } from "./geo";
 import { leerFilasPlanilla, limitarTiempoUbicacion, reporteDesdePlanilla, sembrarUbicaciones, type FilaLeida } from "./planilla-filas";
 export { limitarTiempoUbicacion, sembrarUbicaciones };
+
+/** Arma los índices del callejero antes de medir el tiempo (la primera búsqueda tarda unos 300 ms). */
+export function prepararCallejero() {
+  buscarLocal("independencia 1000", 1);
+  buscarLocal("independencia con dorsal", 1);
+}
 import type { Reporte } from "./tipos";
 
 export const MESES_PLANILLA = ["ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO", "JULIO", "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"];

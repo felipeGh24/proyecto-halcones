@@ -10,6 +10,7 @@ type Biblioteca = {
   convertirHojaPlanilla: (hoja: string, valores: unknown[][]) => { registros: unknown[]; omitidas: number; pendientes: number; desde: string | null; hasta: string | null };
   sembrarUbicaciones: (conocidas: unknown[]) => void;
   limitarTiempoUbicacion: (ms: number | null) => void;
+  prepararCallejero?: () => void;
 };
 let biblioteca: Promise<Biblioteca> | null = null;
 function cargarBiblioteca(): Promise<Biblioteca> {
@@ -61,7 +62,8 @@ Deno.serve(async (req) => {
     console.log(`conocidas ${(conocidas as unknown[])?.length} · ${Math.round(performance.now() - t0)} ms`);
     lib.sembrarUbicaciones((conocidas as unknown[]) ?? []);
     // Tope para buscar direcciones nuevas: lo que no alcance queda en el centro de su UV y se completa en la próxima pasada.
-    lib.limitarTiempoUbicacion(600);
+    lib.prepararCallejero?.();
+    lib.limitarTiempoUbicacion(1100);
     r = lib.convertirHojaPlanilla(hoja, valores);
     lib.limitarTiempoUbicacion(null);
     console.log(`${hoja}: ${valores.length} filas → ${r.registros.length} registros (${r.pendientes} por ubicar) · ${Math.round(performance.now() - t0)} ms`);
@@ -70,8 +72,19 @@ Deno.serve(async (req) => {
   }
   if (!r.desde || !r.hasta) return json({ hoja, recibidas: r.registros.length, omitidas: r.omitidas, nota: "Hoja sin mes reconocible o sin filas con fecha: no se cambió nada." });
 
-  const { data, error } = await sb.rpc("sincronizar_planilla_mes", { p_desde: r.desde, p_hasta: r.hasta, p_filas: r.registros });
-  if (error) return json({ error: error.message }, 500);
+  // Se guarda en lotes de 1.000 (una sola consulta con 9.000 filas pasa el tiempo máximo de la base) y al final se quita
+  // lo que ya no está en la hoja.
+  let nuevas = 0;
+  let actualizadas = 0;
+  const regs = r.registros as { id: string }[];
+  for (let i = 0; i < regs.length; i += 1000) {
+    const { data, error } = await sb.rpc("guardar_planilla_lote", { p_filas: regs.slice(i, i + 1000) });
+    if (error) return json({ error: `Lote ${i / 1000 + 1}: ${error.message}`, nuevas, actualizadas }, 500);
+    nuevas += (data as { nuevas: number }).nuevas;
+    actualizadas += (data as { actualizadas: number }).actualizadas;
+  }
+  const { data: limpieza, error: e2 } = await sb.rpc("limpiar_planilla_mes", { p_desde: r.desde, p_hasta: r.hasta, p_ids: regs.map((x) => x.id) });
+  if (e2) return json({ error: e2.message, nuevas, actualizadas }, 500);
   // 202 = guardado, pero quedan direcciones por ubicar: el script no da la hoja por enviada y la reintenta en la próxima pasada.
-  return json({ hoja, omitidas: r.omitidas, pendientes: r.pendientes, ...(data as Record<string, unknown>) }, r.pendientes ? 202 : 200);
+  return json({ hoja, recibidas: regs.length, omitidas: r.omitidas, pendientes: r.pendientes, nuevas, actualizadas, ...(limpieza as Record<string, unknown>) }, r.pendientes ? 202 : 200);
 });
