@@ -125,3 +125,12 @@
 .mapa-icono i { background: #0f766e; color: #fff; right: -6px; top: -6px; }
 .filtros-mapa__icono--emoji { background: #fff !important; border: 1px solid #e0e4ea; font-size: 15px; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
 .lista-emoji { flex: none; width: 30px; height: 30px; display: inline-grid; place-items: center; border-radius: 50%; background: #fff; border: 1px solid #e0e4ea; font-size: 17px; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+
+/* Filtros del mapa de calor (planilla central) */
+.filtros-calor { display: grid; gap: 8px; }
+.filtros-calor label { display: grid; gap: 4px; min-width: 0; }
+.filtros-calor .ui-entrada { width: 100%; }
+.filtros-calor__check { display: flex !important; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+.filtros-calor__check input { accent-color: var(--primario); }
+.filtros-calor--compacto { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.filtros-calor--compacto .filtros-calor__check { grid-column: 1 / -1; }

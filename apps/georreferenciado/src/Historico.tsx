@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import {
   cargarPuntosPlanilla,
   filtrar,
+  filtrarCalor,
+  FILTRO_CALOR_INICIAL,
+  type FiltroCalor,
   MODO_SERVIDOR,
   numero,
   puntosPlanillaDe,
@@ -11,7 +14,7 @@ import {
   type PuntoPlanilla,
   type Semaforo as TipoSemaforo,
 } from "@plataforma/datos";
-import { Mapa } from "@plataforma/mapa";
+import { FiltrosCalor, Mapa } from "@plataforma/mapa";
 import { Segmentos, useUsuario } from "@plataforma/ui";
 import { MarcoGeo } from "./MarcoGeo";
 
@@ -29,7 +32,7 @@ export function Historico() {
   const [periodo, setPeriodo] = useState<Periodo>("30");
   const [semaforo, setSemaforo] = useState<TipoSemaforo | "todos">("todos");
   const [conPlanilla, setConPlanilla] = useState(true);
-  const [soloNovedad, setSoloNovedad] = useState(true);
+  const [filtroCalor, setFiltroCalor] = useState<FiltroCalor>(FILTRO_CALOR_INICIAL);
   const [delServidor, setDelServidor] = useState<PuntoPlanilla[] | null>(null);
   const [cargando, setCargando] = useState(false);
 
@@ -51,8 +54,8 @@ export function Historico() {
   const desde = hasta - Number(periodo) * 86400000;
   const lista = useMemo(() => filtrar(procedimientos, { desde, hasta: hasta + 1, semaforo }), [procedimientos, periodo, semaforo]); // eslint-disable-line react-hooks/exhaustive-deps
   const dePlanilla = useMemo(
-    () => (conPlanilla && semaforo === "todos" ? planilla.filter((p) => p.t >= desde && p.t <= hasta && (!soloNovedad || p.novedad)) : []),
-    [planilla, conPlanilla, soloNovedad, semaforo, periodo], // eslint-disable-line react-hooks/exhaustive-deps
+    () => (conPlanilla && semaforo === "todos" ? filtrarCalor(planilla, { ...filtroCalor, dias: Number(periodo) }, hasta) : []),
+    [planilla, conPlanilla, filtroCalor, semaforo, periodo], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const calor = useMemo(() => [...lista.map((p) => ({ ubicacion: p.ubicacion })), ...dePlanilla.map((p) => ({ ubicacion: p.ubicacion }))], [lista, dePlanilla]);
   const porUV = useMemo(() => [...lista.map((p) => ({ uv: p.unidadVecinal, barrio: p.barrio })), ...dePlanilla.map((p) => ({ uv: p.uv, barrio: p.barrio }))], [lista, dePlanilla]);
@@ -104,15 +107,7 @@ export function Historico() {
                   </span>
                 </span>
               </label>
-              {conPlanilla && (
-                <label className="historico__planilla">
-                  <input type="checkbox" checked={soloNovedad} onChange={(e) => setSoloNovedad(e.target.checked)} />
-                  <span>
-                    Solo hechos con novedad
-                    <span className="texto-3 pequeno"> · sin patrullajes ni puntos estáticos «sin novedad»</span>
-                  </span>
-                </label>
-              )}
+              {conPlanilla && <FiltrosCalor puntos={planilla} valor={filtroCalor} onCambio={setFiltroCalor} sinPeriodo />}
             </div>
           )}
           <div className="grupo">

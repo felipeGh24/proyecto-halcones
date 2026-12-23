@@ -11,6 +11,7 @@ import { Flota } from "./Flota";
 import { AvisoAFlota } from "./AlertasCentral";
 import { MarcoCentral } from "./MarcoCentral";
 import { NuevoProcedimiento } from "./NuevoProcedimiento";
+import { useCalorPlanilla } from "./CalorPlanilla";
 
 const DOCE_HORAS = 12 * 3600 * 1000;
 
@@ -38,6 +39,7 @@ export function Tablero() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ubicacionRuta.search]);
   const [simular, setSimular] = useState(false);
+  const calor = useCalorPlanilla();
   const { puntos, fijos } = useLugares();
   const [filtros, setFiltros] = useFiltros();
   const [resaltado, setResaltado] = useState<string | null>(null);
@@ -158,10 +160,13 @@ export function Tablero() {
         </dl>
 
         <section className="consola__mapa" aria-label="Mapa operativo">
+          {calor.control}
           <Mapa
             procedimientos={procedimientos}
             moviles={moviles}
             rastros={recorridos}
+            calor={calor.puntos}
+            capas={{ calor: calor.activo }}
             seleccion={seleccion}
             onSeleccionar={(s) => {
               setSeleccion(s);

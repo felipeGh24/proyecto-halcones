@@ -1,0 +1,38 @@
+// Recibe una hoja mensual de la Planilla central (desde el script de Google) y la deja en el archivo de Análisis.
+// - Autenticación: encabezado «x-clave-planilla» igual al secreto PLANILLA_CLAVE (lo define el administrador en Supabase).
+// - La conversión (fechas, tipos, ubicación por dirección) es la misma de la plataforma: dist/lib/planilla-v1.js.
+// - NOMBRE, RUN y TELÉFONO se descartan al convertir y otra vez en la base (sincronizar_planilla_mes).
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { convertirHojaPlanilla } from "https://proyecto-halcones.vercel.app/lib/planilla-v1.js";
+
+const json = (cuerpo: unknown, status = 200) => new Response(JSON.stringify(cuerpo), { status, headers: { "Content-Type": "application/json" } });
+
+function igual(a: string, b: string) {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
+Deno.serve(async (req) => {
+  if (req.method !== "POST") return json({ error: "Usa POST" }, 405);
+  const clave = Deno.env.get("PLANILLA_CLAVE") ?? "";
+  if (clave.length < 24 || !igual(req.headers.get("x-clave-planilla") ?? "", clave)) return json({ error: "Clave no válida" }, 401);
+
+  let cuerpo: { hoja?: string; valores?: unknown[][] };
+  try {
+    cuerpo = await req.json();
+  } catch {
+    return json({ error: "Cuerpo no válido" }, 400);
+  }
+  const { hoja, valores } = cuerpo;
+  if (typeof hoja !== "string" || !Array.isArray(valores) || valores.length > 30000) return json({ error: "Se espera { hoja, valores }" }, 400);
+
+  const r = convertirHojaPlanilla(hoja, valores);
+  if (!r.desde || !r.hasta) return json({ hoja, recibidas: r.registros.length, omitidas: r.omitidas, nota: "Hoja sin mes reconocible o sin filas con fecha: no se cambió nada." });
+
+  const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const { data, error } = await sb.rpc("sincronizar_planilla_mes", { p_desde: r.desde, p_hasta: r.hasta, p_filas: r.registros });
+  if (error) return json({ error: error.message }, 500);
+  return json({ hoja, omitidas: r.omitidas, ...(data as Record<string, unknown>) });
+});
