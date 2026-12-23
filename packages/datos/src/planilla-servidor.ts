@@ -4,8 +4,8 @@
  * que se arma en cada build con scripts/biblioteca-planilla.mjs. No depende del navegador ni de Supabase.
  */
 import { BARRIOS } from "./geo";
-import { leerFilasPlanilla, reporteDesdePlanilla, sembrarUbicaciones, type FilaLeida } from "./planilla-filas";
-export { sembrarUbicaciones };
+import { leerFilasPlanilla, limitarTiempoUbicacion, reporteDesdePlanilla, sembrarUbicaciones, type FilaLeida } from "./planilla-filas";
+export { limitarTiempoUbicacion, sembrarUbicaciones };
 import type { Reporte } from "./tipos";
 
 export const MESES_PLANILLA = ["ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO", "JULIO", "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"];
@@ -15,6 +15,8 @@ export interface HojaConvertida {
   /** Registros listos para el archivo (sin datos del vecino). */
   registros: Reporte[];
   omitidas: number;
+  /** Registros que quedaron en el centro de su UV porque no alcanzó el tiempo para buscar su dirección. */
+  pendientes: number;
   /** Mes calendario de la hoja, en hora de Chile, para reemplazar lo que había de ese mes. */
   desde: string | null;
   hasta: string | null;
@@ -40,7 +42,8 @@ export function convertirHojaPlanilla(hoja: string, valores: unknown[][]): HojaC
   });
   const { reportes, omitidas } = leerFilasPlanilla([{ hoja, filas }], BARRIOS, new Set());
   const registros = reportes.map((r) => reporteDesdePlanilla(r, "planilla-central"));
-  if (!mes || !registros.length) return { registros, omitidas: omitidas.length, desde: null, hasta: null };
+  const pendientes = registros.filter((r) => r.ubicacionPendiente).length;
+  if (!mes || !registros.length) return { registros, omitidas: omitidas.length, pendientes, desde: null, hasta: null };
   // Año: el que más se repite entre las filas de ese mes.
   const anios = new Map<number, number>();
   for (const r of registros) {
@@ -48,6 +51,6 @@ export function convertirHojaPlanilla(hoja: string, valores: unknown[][]): HojaC
     if (d.getUTCMonth() + 1 === mes) anios.set(d.getUTCFullYear(), (anios.get(d.getUTCFullYear()) ?? 0) + 1);
   }
   const anio = [...anios.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
-  if (!anio) return { registros, omitidas: omitidas.length, desde: null, hasta: null };
-  return { registros, omitidas: omitidas.length, desde: inicioMes(anio, mes), hasta: mes === 12 ? inicioMes(anio + 1, 1) : inicioMes(anio, mes + 1) };
+  if (!anio) return { registros, omitidas: omitidas.length, pendientes, desde: null, hasta: null };
+  return { registros, omitidas: omitidas.length, pendientes, desde: inicioMes(anio, mes), hasta: mes === 12 ? inicioMes(anio + 1, 1) : inicioMes(anio, mes + 1) };
 }

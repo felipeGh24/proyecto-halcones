@@ -35,3 +35,16 @@ describe("sincronización con la planilla central", () => {
     expect(filtrarCalor(ps, { ...FILTRO_CALOR_INICIAL, tipo: "HURTO" }, ahora)).toHaveLength(1);
   });
 });
+
+describe("tope de tiempo para ubicar direcciones", () => {
+  it("sin tiempo, deja el centro de la UV marcado como pendiente y no lo guarda", async () => {
+    const { limitarTiempoUbicacion } = await import("../src");
+    limitarTiempoUbicacion(-1);
+    const r = convertirHojaPlanilla("Diciembre", [CAB, fila("21/12/2026", "11:00", "HURTO").map((v, i) => (i === 9 ? "PASAJE INVENTADO 987" : v))]);
+    limitarTiempoUbicacion(null);
+    expect(r.pendientes).toBe(1);
+    expect(r.registros[0].ubicacionPendiente).toBe(true);
+    const otra = convertirHojaPlanilla("Diciembre", [CAB, fila("21/12/2026", "11:00", "HURTO").map((v, i) => (i === 9 ? "PASAJE INVENTADO 987" : v))]);
+    expect(otra.pendientes).toBe(0);
+  });
+});

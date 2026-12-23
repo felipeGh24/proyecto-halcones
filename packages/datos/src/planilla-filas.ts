@@ -342,6 +342,7 @@ export function reporteDesdePlanilla(r: ReporteImportado, usuarioId: string): Re
     direccion: r.direccion,
     ubicacion: lugar?.punto ?? null,
     ...(lugar?.aproximado ? { ubicacionAproximada: true } : {}),
+    ...(lugar && "pendiente" in lugar && lugar.pendiente ? { ubicacionPendiente: true } : {}),
     unidadVecinal: r.unidadVecinal,
     barrio: r.barrio,
     procedimientoId: null,
@@ -401,10 +402,20 @@ export function sembrarUbicaciones(conocidas: { direccion: string; uv: number | 
  * Exacto: número, esquina o lugar conocido dentro de la UV (o a menos de 700 m de su centro).
  * Aproximado: solo la calle, o el centro de la UV si no se encontró.
  */
-export function ubicarDireccionPlanilla(direccion: string, uv: number | null): { punto: import("./tipos").Punto; aproximado: boolean } | null {
+/** Hasta cuándo (ms de reloj) se puede seguir buscando direcciones; después se deja el centro de la UV, marcado pendiente. */
+let buscarHasta: number | null = null;
+
+/** Limita el tiempo total de búsqueda de direcciones (la función del servidor tiene un tope de CPU). */
+export function limitarTiempoUbicacion(ms: number | null) {
+  buscarHasta = ms == null ? null : Date.now() + ms;
+}
+
+export function ubicarDireccionPlanilla(direccion: string, uv: number | null): { punto: import("./tipos").Punto; aproximado: boolean; pendiente?: boolean } | null {
   const clave = `${uv ?? ""}|${direccion.trim().toUpperCase()}`;
   if (cacheUbicacion.has(clave)) return cacheUbicacion.get(clave)!;
   const centro = uv ? centroideUV(uv) : null;
+  // Sin tiempo: se deja el centro de la UV por ahora (sin guardarlo) y la próxima sincronización la vuelve a intentar.
+  if (buscarHasta != null && Date.now() > buscarHasta && direccion.trim()) return centro ? { punto: centro, aproximado: true, pendiente: true } : null;
   const calza = (p: import("./tipos").Punto) => !uv || unidadVecinalDe(p)?.uv === uv || (!!centro && distanciaMetros(centro, p) < 700);
   let calle: { punto: import("./tipos").Punto; aproximado: boolean } | null = null;
   let res: { punto: import("./tipos").Punto; aproximado: boolean } | null = null;
