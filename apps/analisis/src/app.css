@@ -250,3 +250,5 @@
 .mapa-planilla .ranking__barra i { display: block; height: 100%; background: var(--primario); border-radius: 4px; }
 .mapa-planilla .num { text-align: right; font-variant-numeric: tabular-nums; }
 @media (max-width: 900px) { .mapa-planilla { grid-template-columns: 1fr; } }
+.mapa-planilla__opciones { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--borde); border-radius: 10px; background: var(--superficie-2); margin-bottom: 6px; }
+.mapa-planilla__opciones .filtros-calor__check { display: flex; gap: 8px; align-items: center; font-size: 13px; cursor: pointer; }

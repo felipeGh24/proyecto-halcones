@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   cargarPuntosPlanilla,
+  etiquetaPunto,
+  obtenerClave,
   filtrar,
   filtrarCalor,
   FILTRO_CALOR_INICIAL,
@@ -57,7 +59,10 @@ export function Historico() {
     () => (conPlanilla && semaforo === "todos" ? filtrarCalor(planilla, { ...filtroCalor, dias: Number(periodo) }, hasta) : []),
     [planilla, conPlanilla, filtroCalor, semaforo, periodo], // eslint-disable-line react-hooks/exhaustive-deps
   );
-  const calor = useMemo(() => [...lista.map((p) => ({ ubicacion: p.ubicacion })), ...dePlanilla.map((p) => ({ ubicacion: p.ubicacion }))], [lista, dePlanilla]);
+  const calor = useMemo(
+    () => [...lista.map((p) => ({ ubicacion: p.ubicacion, etiqueta: `${p.folio} · ${obtenerClave(p.claveNumero)?.nombre ?? ""}` })), ...dePlanilla.map((p) => ({ ubicacion: p.ubicacion, etiqueta: etiquetaPunto(p) }))],
+    [lista, dePlanilla],
+  );
   const porUV = useMemo(() => [...lista.map((p) => ({ uv: p.unidadVecinal, barrio: p.barrio })), ...dePlanilla.map((p) => ({ uv: p.uv, barrio: p.barrio }))], [lista, dePlanilla]);
   const top = useMemo(() => ranking(porUV.filter((x) => x.uv != null), (x) => x.uv as number, 10), [porUV]);
   const max = top[0]?.n ?? 1;
@@ -128,7 +133,7 @@ export function Historico() {
           </div>
         </aside>
         <section className="geo__mapa ui-tarjeta">
-          <Mapa calor={calor} etiquetas={{ barrios: true }} capas={{ calor: true, procedimientos: false, moviles: false, recorridos: false }} />
+          <Mapa calor={calor} puntosCalor={filtroCalor.puntos} etiquetas={{ barrios: true }} capas={{ calor: true, procedimientos: false, moviles: false, recorridos: false }} />
         </section>
       </div>
     </MarcoGeo>

@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { RAMPA_CALOR } from "./Mapa";
 import { bonito, tiposEnPuntos, type FiltroCalor, type PuntoPlanilla } from "@plataforma/datos";
 
 /**
@@ -56,6 +57,24 @@ export function FiltrosCalor({ puntos, valor, onCambio, compacto, sinPeriodo }: 
         <input type="checkbox" checked={valor.soloNovedad} onChange={(e) => cambiar({ soloNovedad: e.target.checked })} />
         <span>Solo hechos con novedad</span>
       </label>
+      <label className="filtros-calor__check">
+        <input type="checkbox" checked={valor.puntos} onChange={(e) => cambiar({ puntos: e.target.checked })} />
+        <span>Ver cada registro como punto (al acercar)</span>
+      </label>
+      <LeyendaCalor />
+    </div>
+  );
+}
+
+/** Escala de las zonas de calor: de menos (azul) a más (rojo) registros. */
+export function LeyendaCalor() {
+  return (
+    <div className="leyenda-calor" aria-label="Zonas de calor: de azul (menos registros) a rojo (más registros)">
+      <span className="leyenda-calor__barra" style={{ background: `linear-gradient(90deg, ${RAMPA_CALOR.join(", ")})` }} aria-hidden />
+      <span className="leyenda-calor__textos pequeno texto-3">
+        <span>Menos</span>
+        <span>Más registros</span>
+      </span>
     </div>
   );
 }
