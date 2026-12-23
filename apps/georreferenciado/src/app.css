@@ -83,3 +83,5 @@ button.enlace:focus-visible { box-shadow: var(--foco); border-radius: 4px; }
 .geo__grupo[open] summary::after { transform: rotate(90deg); }
 .geo__grupo-cuenta:not(:empty) { padding: 0 7px; border-radius: 999px; background: var(--primario-suave); color: var(--primario); letter-spacing: 0; }
 .mapa-google-boton { min-height: 36px; font-size: 13px; }
+.historico__planilla { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; cursor: pointer; }
+.historico__planilla input { margin-top: 2px; accent-color: var(--primario); }
