@@ -64,7 +64,7 @@ export function analizarTerreno(reportes: Reporte[], procedimientos: Procedimien
     horas[dia][hora]++;
     const d = dias.get(FECHA.format(new Date(r.creadoEn)));
     if (d) d[r.tipo]++;
-    const quien = r.halcon ? `Halcón ${r.halcon}` : r.patrullero;
+    const quien = r.halcon ? `Halcón ${r.halcon}` : r.patrullero || "(sin halcón)";
     patrulleros.set(quien, (patrulleros.get(quien) ?? 0) + 1);
   }
 

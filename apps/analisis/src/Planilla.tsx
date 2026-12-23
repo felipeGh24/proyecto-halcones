@@ -24,7 +24,7 @@ import {
 import { COLORES_BARRIO } from "@plataforma/mapa";
 import { avisar, Boton, Indicador, Insignia, Modal, Tarjeta, useUsuario, Vacio } from "@plataforma/ui";
 import { BarrasAgrupadas, BarrasHorizontales, Dona } from "./graficos";
-import { BarraFiltros, textoRango, useFiltros } from "./filtros";
+import { SinDatosPeriodo, BarraFiltros, textoRango, useFiltros } from "./filtros";
 import { MapaPlanilla } from "./MapaPlanilla";
 import { MarcoAnalisis } from "./MarcoAnalisis";
 
@@ -281,7 +281,7 @@ export function Planilla() {
         {filas.length === 0 ? (
           <div className="ui-tarjeta">
             <Vacio icono="lista" titulo={delPeriodo.length ? "Sin registros con estos filtros" : "Aún no hay registros en este periodo"}>
-              {delPeriodo.length ? "Amplía el periodo o quita algún filtro." : "Aparecen al crear procedimientos, al llegar reportes de terreno o al importar una planilla."}
+              {delPeriodo.length ? "Amplía el periodo o quita algún filtro." : <SinDatosPeriodo />}
             </Vacio>
           </div>
         ) : (

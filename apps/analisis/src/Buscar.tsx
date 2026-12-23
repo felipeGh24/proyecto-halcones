@@ -10,6 +10,7 @@ import {
   infoDeClave,
   numero,
   obtenerClave,
+  etiquetaClave,
   obtenerCliente,
   puede,
   tiemposDe,
@@ -125,7 +126,7 @@ export function Buscar() {
                   <Semaforo claveNumero={p.claveNumero} />
                   <span className="buscar__fila-texto">
                     <b>
-                      {p.claveNumero} · {obtenerClave(p.claveNumero)?.nombre ?? "Clave"}
+                      {etiquetaClave(p.claveNumero)}
                     </b>
                     <span>
                       {p.folio} · {fechaHora(p.creadoEn)}
@@ -240,7 +241,7 @@ function FichaProcedimiento({ proc, chat, conDatos }: { proc: Procedimiento; cha
         : [];
   const meta = t.dentroDeMeta == null ? "Sin meta" : t.dentroDeMeta ? "Dentro de meta" : "Fuera de meta";
   const filas: [string, string][] = [
-    ["Clave", `${proc.claveNumero} · ${obtenerClave(proc.claveNumero)?.nombre ?? "—"}`],
+    [proc.origen === "planilla" ? "Tipo (planilla)" : "Clave", etiquetaClave(proc.claveNumero)],
     ["Prioridad", `${info.etiqueta} (${info.respuesta.toLowerCase()})`],
     ["Estado", ESTADOS[proc.estado].etiqueta],
     ["Recepción", fechaHora(proc.creadoEn)],
