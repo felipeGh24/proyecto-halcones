@@ -103,22 +103,27 @@ function sincronizar_(todo) {
         lib = new Function(codigo + "\nreturn PlanillaV1;")();
         lib.sembrarUbicaciones(enviar_(clave, { accion: "ubicaciones" }).ubicaciones || []);
       }
-      const r = lib.convertirHojaPlanilla(mes, valores);
-      if (!r.desde || !r.hasta) {
-        console.log(mes + ": sin filas con fecha, no se envió.");
+      // Un mes con error no detiene a los demás: se reintenta en la próxima pasada.
+      try {
+        const r = lib.convertirHojaPlanilla(mes, valores);
+        if (!r.desde || !r.hasta) {
+          console.log(mes + ": sin filas con fecha, no se envió.");
+          props.setProperty("h_" + mes, huella);
+          continue;
+        }
+        let nuevas = 0;
+        let actualizadas = 0;
+        for (let i = 0; i < r.registros.length; i += POR_ENVIO) {
+          const g = enviar_(clave, { accion: "guardar", registros: r.registros.slice(i, i + POR_ENVIO) });
+          nuevas += g.nuevas;
+          actualizadas += g.actualizadas;
+        }
+        const l = enviar_(clave, { accion: "limpiar", desde: r.desde, hasta: r.hasta, ids: r.registros.map((x) => x.id) });
         props.setProperty("h_" + mes, huella);
-        continue;
+        console.log(mes + ": " + r.registros.length + " registros · " + nuevas + " nuevos · " + actualizadas + " actualizados · " + l.borradas + " quitados" + (l.aviso ? " · AVISO: " + l.aviso : ""));
+      } catch (e) {
+        console.error(mes + ": " + (e && e.message ? e.message : e) + " (se reintenta en la próxima pasada)");
       }
-      let nuevas = 0;
-      let actualizadas = 0;
-      for (let i = 0; i < r.registros.length; i += POR_ENVIO) {
-        const g = enviar_(clave, { accion: "guardar", registros: r.registros.slice(i, i + POR_ENVIO) });
-        nuevas += g.nuevas;
-        actualizadas += g.actualizadas;
-      }
-      const l = enviar_(clave, { accion: "limpiar", desde: r.desde, hasta: r.hasta, ids: r.registros.map((x) => x.id) });
-      props.setProperty("h_" + mes, huella);
-      console.log(mes + ": " + r.registros.length + " registros · " + nuevas + " nuevos · " + actualizadas + " actualizados · " + l.borradas + " quitados" + (l.aviso ? " · AVISO: " + l.aviso : ""));
     }
   } catch (e) {
     console.error(e && e.message ? e.message : e);
