@@ -1,6 +1,8 @@
 import { distanciaMetros } from "./geo";
 import { MODO_SERVIDOR, exigirServidor } from "./servidor";
-import type { Punto, Reporte } from "./tipos";
+import { obtenerClave } from "./claves";
+import { claveRadialDeTipo } from "./planilla-filas";
+import type { Prioridad, Procedimiento, Punto, Reporte } from "./tipos";
 
 /** Un registro de la Planilla central reducido a lo que necesitan los mapas (sin textos ni nombres). */
 export interface PuntoPlanilla {
@@ -14,6 +16,8 @@ export interface PuntoPlanilla {
   novedad: boolean;
   /** MADRUGADA (0–6), MAÑANA (6–12), TARDE (12–20) o NOCHE (20–24), hora de Chile. */
   rango: RangoHorario;
+  /** Prioridad ya conocida (procedimientos de la operación); si falta, se deduce del tipo. */
+  prioridad?: Prioridad;
 }
 
 export type RangoHorario = "MADRUGADA" | "MAÑANA" | "TARDE" | "NOCHE";
@@ -32,8 +36,111 @@ export interface FiltroCalor {
   soloNovedad: boolean;
   /** Mostrar cada registro como un punto sobre las zonas de calor. */
   puntos: boolean;
+  /** Los hechos graves pesan más en las zonas de calor (crítico ×3, alto ×2, medio ×1,3, bajo ×1). */
+  gravedad: boolean;
+  /** Tamaño de las zonas: amplias (sectores), normal o detalle (cuadra a cuadra). */
+  radio: RadioCalor;
 }
-export const FILTRO_CALOR_INICIAL: FiltroCalor = { dias: 365, tipo: "todos", rango: "todos", estado: "todos", soloNovedad: true, puntos: true };
+export type RadioCalor = "amplio" | "normal" | "detalle";
+export const FILTRO_CALOR_INICIAL: FiltroCalor = { dias: 365, tipo: "todos", rango: "todos", estado: "todos", soloNovedad: true, puntos: true, gravedad: true, radio: "normal" };
+
+/** Un registro listo para el mapa de calor: dónde, qué decir al pasar el mouse, cuánto pesa y de qué color va su punto. */
+export interface PuntoCalor {
+  ubicacion: Punto;
+  etiqueta?: string;
+  peso?: number;
+  tono?: Prioridad | "sin";
+}
+
+const PESO: Record<Prioridad, number> = { critica: 3, alta: 2, media: 1.3, baja: 1 };
+
+/** Prioridad del tipo de hecho (por la clave radial más parecida). «SIN NOVEDAD» no tiene. */
+export function prioridadDeTipo(tipo: string | null | undefined): Prioridad | null {
+  if (!esNovedad(tipo)) return null;
+  return obtenerClave(claveRadialDeTipo(tipo ?? ""))?.prioridad ?? "media";
+}
+
+/** Registros de la planilla (o de la operación) para el componente Mapa, con peso por gravedad. */
+export function calorDe(puntos: PuntoPlanilla[], gravedad = true): PuntoCalor[] {
+  return puntos.map((p) => {
+    const pr = p.prioridad ?? prioridadDeTipo(p.tipo);
+    return { ubicacion: p.ubicacion, etiqueta: etiquetaPunto(p), peso: gravedad ? (pr ? PESO[pr] : 0.4) : 1, tono: pr ?? "sin" };
+  });
+}
+
+/** Procedimientos para el mapa de calor, con folio y tipo al pasar el mouse y peso por su prioridad. */
+export function calorDeProcedimientos(ps: Procedimiento[], gravedad = true): PuntoCalor[] {
+  return ps
+    .filter((p) => p.ubicacion)
+    .map((p) => {
+      const c = obtenerClave(p.claveNumero);
+      const pr = c?.prioridad ?? "media";
+      return { ubicacion: p.ubicacion, etiqueta: `${p.folio} · ${c?.nombre ?? ""}`, peso: gravedad ? PESO[pr] : 1, tono: pr };
+    });
+}
+
+/** Procedimientos de la operación (no los traídos de la planilla) como registros del mapa de calor. */
+export function puntosDeProcedimientos(ps: Procedimiento[]): PuntoPlanilla[] {
+  return ps
+    .filter((p) => p.origen !== "planilla" && p.ubicacion)
+    .map((p) => {
+      const t = Date.parse(p.creadoEn);
+      return {
+        t,
+        ubicacion: p.ubicacion,
+        uv: p.unidadVecinal,
+        barrio: p.barrio,
+        tipo: obtenerClave(p.claveNumero)?.nombre ?? null,
+        estado: p.clasificacion?.estado ?? null,
+        novedad: true,
+        rango: rangoDe(t),
+        prioridad: obtenerClave(p.claveNumero)?.prioridad ?? "media",
+      };
+    });
+}
+
+/** Un foco: la zona de ~200 m con más registros (ponderados por gravedad). */
+export interface FocoCalor {
+  punto: Punto;
+  n: number;
+  peso: number;
+  tipo: string | null;
+  uv: number | null;
+  barrio: string | null;
+}
+
+/**
+ * Los focos del mapa de calor: se agrupan los registros en celdas de ~`metros` y se toman las más cargadas,
+ * sin repetir celdas vecinas (cada foco queda a más de 1,5 celdas del anterior).
+ */
+export function focosCalor(puntos: PuntoPlanilla[], { metros = 200, max = 8, gravedad = true } = {}): FocoCalor[] {
+  const dLat = metros / 111000;
+  const dLng = metros / 93000;
+  const celdas = new Map<string, { lat: number; lng: number; n: number; peso: number; tipos: Map<string, number>; uvs: Map<number, number>; barrios: Map<string, number> }>();
+  for (const p of puntos) {
+    const k = `${Math.floor(p.ubicacion.lat / dLat)}:${Math.floor(p.ubicacion.lng / dLng)}`;
+    const c = celdas.get(k) ?? { lat: 0, lng: 0, n: 0, peso: 0, tipos: new Map(), uvs: new Map(), barrios: new Map() };
+    const pr = p.prioridad ?? prioridadDeTipo(p.tipo);
+    c.n++;
+    c.peso += gravedad ? (pr ? PESO[pr] : 0.4) : 1;
+    c.lat += p.ubicacion.lat;
+    c.lng += p.ubicacion.lng;
+    if (p.tipo && p.novedad) c.tipos.set(p.tipo.toUpperCase(), (c.tipos.get(p.tipo.toUpperCase()) ?? 0) + 1);
+    if (p.uv != null) c.uvs.set(p.uv, (c.uvs.get(p.uv) ?? 0) + 1);
+    if (p.barrio) c.barrios.set(p.barrio, (c.barrios.get(p.barrio) ?? 0) + 1);
+    celdas.set(k, c);
+  }
+  const top = <K,>(m: Map<K, number>): K | null => [...m.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  const orden = [...celdas.values()].sort((a, b) => b.peso - a.peso);
+  const out: FocoCalor[] = [];
+  for (const c of orden) {
+    if (out.length >= max || c.n < 3) break;
+    const punto = { lat: c.lat / c.n, lng: c.lng / c.n };
+    if (out.some((f) => distanciaMetros(f.punto, punto) < metros * 1.5)) continue;
+    out.push({ punto, n: c.n, peso: Math.round(c.peso * 10) / 10, tipo: top(c.tipos), uv: top(c.uvs), barrio: top(c.barrios) });
+  }
+  return out;
+}
 
 /** Texto del punto en el mapa: «Riña pública · 16 dic 2026 · madrugada». */
 export function etiquetaPunto(p: PuntoPlanilla): string {

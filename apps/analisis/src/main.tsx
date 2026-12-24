@@ -5,9 +5,10 @@ import { App } from "./App";
 import "./app.css";
 import "@plataforma/ui/src/tema.css";
 import "./tema-app.css";
-import { aplicarTema } from "@plataforma/ui";
+import { aplicarTema, vigilarVersion } from "@plataforma/ui";
 
 aplicarTema();
+vigilarVersion({ recargarSiOculta: true });
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

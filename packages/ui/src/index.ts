@@ -15,3 +15,4 @@ export * from "./ImportarKml";
 export * from "./IlustracionesModulos";
 export * from "./FotosModulos";
 export * from "./tema";
+export * from "./version";
