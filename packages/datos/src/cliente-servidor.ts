@@ -155,6 +155,15 @@ export function crearClienteServidor(): ClienteDatos {
     protected override get claveAlmacen() {
       return MODO_ANALISIS ? "plataforma.servidor.analisis.v1" : "plataforma.servidor.datos.v1";
     }
+    /** Análisis lee el archivo del servidor cada vez: no se copia al navegador (decenas de MB que no caben). */
+    protected override guardarEn(d: Parameters<ClienteDemo["guardarEn"]>[0]) {
+      if (!MODO_ANALISIS) return super.guardarEn(d);
+      try {
+        localStorage.removeItem(this.claveAlmacen);
+      } catch {
+        /* nada */
+      }
+    }
     protected override get nombreCanal() {
       return MODO_ANALISIS ? "plataforma-servidor-analisis" : "plataforma-servidor";
     }
@@ -340,6 +349,47 @@ export function crearClienteServidor(): ClienteDatos {
       this.ultimo.set(clave, f.borrado ? BORRADO : canonico(f.datos));
     }
 
+    /**
+     * Aplica muchas filas de una vez (el archivo de Análisis: decenas de miles). Uno por uno buscaba y copiaba la
+     * lista completa en cada fila, y con la Planilla central el navegador se quedaba pegado o cerraba la pestaña.
+     * Análisis solo lee, así que no guarda la copia de comparación (`ultimo`).
+     */
+    private aplicarLote(filas: Fila[]) {
+      const porColeccion = new Map<Coleccion, Fila[]>();
+      for (const f of filas) {
+        if (f.actualizado_en && f.actualizado_en > this.marca) this.marca = f.actualizado_en;
+        const l = porColeccion.get(f.coleccion) ?? [];
+        l.push(f);
+        porColeccion.set(f.coleccion, l);
+      }
+      const d = this.datos as unknown as Record<string, unknown>;
+      for (const [col, lista] of porColeccion) {
+        if (col === "recorridos") {
+          for (const f of lista) this.aplicarFila(f, true);
+          continue;
+        }
+        const arr = this.coleccion(col);
+        const indice = new Map(arr.map((x, i) => [x.id, i]));
+        const copia: ({ id: string } | null)[] = arr.slice();
+        const nuevos: ({ id: string } | null)[] = [];
+        const indiceNuevos = new Map<string, number>();
+        for (const f of lista) {
+          const i = indice.get(f.id);
+          const j = indiceNuevos.get(f.id);
+          const valor = f.borrado ? null : (f.datos as { id: string });
+          if (i !== undefined) copia[i] = valor;
+          else if (j !== undefined) nuevos[j] = valor;
+          else if (valor) {
+            indiceNuevos.set(f.id, nuevos.length);
+            nuevos.push(valor);
+          }
+          if (!MODO_ANALISIS) this.ultimo.set(`${col}/${f.id}`, f.borrado ? BORRADO : canonico(f.datos));
+        }
+        const fin = AL_FINAL.has(col) ? [...copia, ...nuevos] : [...nuevos.reverse(), ...copia];
+        d[col] = fin.filter((x): x is { id: string } => x !== null);
+      }
+    }
+
     private cambioLocalPendiente(c: Coleccion, id: string, clave: string): boolean {
       const conocido = this.ultimo.get(clave);
       const local = c === "recorridos" ? this.datos.recorridos?.[id] : this.coleccion(c).find((x) => x.id === id);
@@ -423,7 +473,7 @@ export function crearClienteServidor(): ClienteDatos {
       const filas: Fila[] = [];
       for (let i = 0; ; i += 1000) {
         const r = completo
-          ? await sb.from("archivo").select("coleccion, id, datos, actualizado_en").gt("actualizado_en", desde).order("actualizado_en").range(i, i + 999)
+          ? await sb.from("archivo").select("coleccion, id, datos, actualizado_en").gt("actualizado_en", desde).order("actualizado_en").order("coleccion").order("id").range(i, i + 999)
           : await sb.rpc("archivo_estadistico", { p_desde: desde }).range(i, i + 999);
         if (r.error) throw r.error;
         const lote = (r.data ?? []) as Fila[];
@@ -437,7 +487,7 @@ export function crearClienteServidor(): ClienteDatos {
         this.datos = { ...vacio, moviles: [], actualizadoEn: Date.now() };
         this.ultimo.clear();
       }
-      for (const f of [...((flota ?? []) as Fila[]), ...filas]) this.aplicarFila(f, true);
+      this.aplicarLote([...((flota ?? []) as Fila[]), ...filas]);
       this.listo = true;
       fijarEstado({ listo: true, conectado: true });
       this.publicar();

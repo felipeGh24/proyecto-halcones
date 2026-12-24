@@ -163,3 +163,53 @@ def test_cierre_de_turno_desplegable(pagina):
     p.wait_for_timeout(800)
     assert "/ingreso" in p.url
     pagina.sin_errores()
+
+
+def test_servicios_tabla_dinamica(pagina, tmp_path):
+    """La tabla dinámica de la planilla (servicios y puntos fijos) con registros importados."""
+    import datetime
+    import openpyxl
+
+    p = pagina.page
+    hoy = datetime.date.today()
+    mes = (hoy.replace(day=1) - datetime.timedelta(days=1)).replace(day=7)
+    f = mes.strftime("%d/%m/%Y")
+    cab = ["FECHA", "HORA", "RANGO HORARIO", "TURNO", "NOMBRE", "RUN", "TELEFONO", "HALCON", "OPERADOR (RA) CENTRAL", "DIRECCIÓN", "LUGAR", "BARRIO",
+           "UNIDAD VECINAL", "TIPO DE INGRESO", "TIPO REPORTE", "TIPO PROCEDIMIENTO", "ESTADO", "OBSERVACION", "HORA TERMINO"]
+    filas = [
+        ("08:00", "A", "METRO CONCHALÍ", "SERVICIOS_ESPECIALES", "PUNTO ESTÁTICO", "SIN NOVEDAD"),
+        ("09:30", "B", "METRO CONCHALÍ", "SERVICIOS_ESPECIALES", "PUNTO ESTÁTICO", "SIN NOVEDAD"),
+        ("15:00", "A", "LICEO ALBERTO BLEST GANA", "SERVICIOS_ESPECIALES", "PUNTO ESTÁTICO", "SIN NOVEDAD"),
+        ("10:00", "C", "INDEPENDENCIA 5363", "ACCIÓN_PREVENTIVA", "PATRULLAJE PREVENTIVO", "RIÑA PÚBLICA"),
+        ("23:00", "C", "DORSAL 1387", "ACCIÓN_PREVENTIVA", "PATRULLAJE PREVENTIVO", "SIN NOVEDAD"),
+    ]
+    libro = openpyxl.Workbook()
+    hoja = libro.active
+    hoja.title = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"][mes.month - 1]
+    hoja.append(cab)
+    for hora, halcon, dir_, ing, rep, proc in filas:
+        hoja.append([f, hora, "", "", "", "", "", halcon, "OP", dir_, "VÍA PÚBLICA", "SUR", "10", ing, rep, proc, "SOLUCIONADO", "obs", ""])
+    archivo = tmp_path / "planilla.xlsx"
+    libro.save(archivo)
+
+    pagina.entrar("admin@demo.cl")
+    pagina.ir("/analisis/planilla", 1500)
+    p.locator("input[type=file]").set_input_files(str(archivo))
+    p.wait_for_selector(".ui-modal", timeout=20000)
+    p.locator(".ui-modal button", has_text="Importar").click()
+    p.wait_for_timeout(1200)
+    pagina.ir("/analisis/servicios", 1500)
+    texto = pagina.texto()
+    assert "Servicios y reportes por tipo y turno" in texto and "Puntos fijos por turno" in texto, texto[:800]
+    # 5 reportes; Metro con dos halcones en el mismo turno = 1 servicio → 4 servicios.
+    kpis = p.locator(".kpis").inner_text()
+    assert "5" in kpis and "4" in kpis, kpis
+    assert "METRO CONCHALÍ" in texto and "LICEO ALBERTO BLEST GANA" in texto
+    p.locator(".servicios__grupo", has_text="Servicios especiales").first.click()
+    p.wait_for_timeout(200)
+    assert "Punto estático" in pagina.texto()
+    with p.expect_download() as d:
+        p.click("text=Descargar Excel")
+    assert d.value.suggested_filename.startswith("servicios-planilla-")
+    p.screenshot(path="/tmp/servicios.png", full_page=True)
+    pagina.sin_errores()
