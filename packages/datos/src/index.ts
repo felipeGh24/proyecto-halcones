@@ -8,6 +8,7 @@ export * from "./auth";
 export { MODO_SERVIDOR, supabase, mensajeDeError } from "./servidor";
 export * from "./personal";
 export * from "./cliente";
+export { estadoSincronizacion, suscribirEstadoSincronizacion, type EstadoSincronizacion } from "./cliente-servidor";
 export * from "./indicadores";
 export * from "./patrones";
 export * from "./puntos-interes";

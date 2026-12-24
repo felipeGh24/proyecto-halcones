@@ -296,3 +296,12 @@
 .servicios__mas { display: flex; justify-content: center; padding: 10px; }
 .servicios__nota { font-size: 13px; color: var(--texto-2, #667085); margin: 4px 2px 0; max-width: 900px; }
 @media (max-width: 720px) { .servicios__barra { grid-template-columns: 1fr 60px; } .servicios__barra .servicios__pista, .servicios__barra small { display: none; } .servicios__acciones { margin-left: 0; } }
+
+/* Aviso mientras baja el archivo de Análisis */
+.aviso-carga { display: grid; gap: 10px; padding: 14px 18px; margin-bottom: 16px; border-left: 4px solid var(--primario); }
+.aviso-carga__texto { display: grid; gap: 2px; }
+.aviso-carga__pista { height: 8px; border-radius: 4px; background: var(--superficie); overflow: hidden; }
+.aviso-carga__relleno { height: 100%; background: var(--primario); border-radius: 4px; transition: width 0.3s ease-out; }
+.aviso-carga__relleno--indef { width: 30%; animation: aviso-carga-va 1.2s ease-in-out infinite alternate; }
+@keyframes aviso-carga-va { from { margin-left: 0; } to { margin-left: 70%; } }
+@media (prefers-reduced-motion: reduce) { .aviso-carga__relleno--indef { animation: none; width: 100%; opacity: 0.4; } }
