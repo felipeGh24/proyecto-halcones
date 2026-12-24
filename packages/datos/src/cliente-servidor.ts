@@ -487,34 +487,49 @@ export function crearClienteServidor(): ClienteDatos {
         completo
           ? sb.from("archivo").select("coleccion, id, datos, actualizado_en").gt("actualizado_en", desde).order("actualizado_en").order("coleccion").order("id").range(i, i + 999)
           : sb.rpc("archivo_estadistico", { p_desde: desde }).range(i, i + 999);
-      // Cuántos hay, para bajar varias páginas a la vez y mostrar el avance (con 80 mil registros, de a una tardaba minutos).
-      const cuenta = completo
-        ? await sb.from("archivo").select("id", { count: "exact", head: true }).gt("actualizado_en", desde)
-        : await sb.rpc("archivo_estadistico", { p_desde: desde }, { count: "exact", head: true });
-      const total = cuenta.error ? null : (cuenta.count ?? null);
       const paginas: Fila[][] = [];
-      if (total != null) {
-        const n = Math.ceil(total / 1000);
+      // La primera carga (decenas de miles de registros) va por tramos de 1.000 que la base sirve por índice:
+      // se piden 6 a la vez y se muestra el avance. Con «offset», las páginas del final pasaban el tiempo máximo.
+      type Corte = { actualizado_en: string; coleccion: string; id: string };
+      const cortes = inicial ? await sb.rpc("archivo_cortes", { p_desde: desde, p_tam: 1000 }) : null;
+      if (cortes && !cortes.error) {
+        const lista = (cortes.data ?? []) as Corte[];
+        const tramos = Array.from({ length: lista.length + 1 }, (_, k) => ({ tras: lista[k - 1] ?? null, hasta: lista[k] ?? null }));
+        const total = lista.length * 1000 + 1000;
         let recibidos = 0;
-        if (inicial && n > 1) fijarEstado({ carga: { hechos: 0, total } });
+        if (tramos.length > 1) fijarEstado({ carga: { hechos: 0, total } });
         let siguiente = 0;
         const trabajador = async () => {
-          while (siguiente < n) {
+          while (siguiente < tramos.length) {
             const k = siguiente++;
-            const r = await pagina(k * 1000);
-            if (r.error) throw r.error;
+            const t = tramos[k];
+            let r = null as Awaited<ReturnType<typeof sb.rpc>> | null;
+            for (let intento = 0; intento < 3; intento++) {
+              r = await sb.rpc("archivo_tramo", {
+                p_desde: desde,
+                p_tras_t: t.tras?.actualizado_en ?? null,
+                p_tras_c: t.tras?.coleccion ?? null,
+                p_tras_id: t.tras?.id ?? null,
+                p_hasta_t: t.hasta?.actualizado_en ?? null,
+                p_hasta_c: t.hasta?.coleccion ?? null,
+                p_hasta_id: t.hasta?.id ?? null,
+              });
+              if (!r.error) break;
+              await new Promise((res) => setTimeout(res, 800 * (intento + 1)));
+            }
+            if (!r || r.error) throw r?.error ?? new Error("archivo_tramo");
             paginas[k] = ((r.data ?? []) as Fila[]).map((f) => ({ ...f, borrado: false }));
             recibidos += paginas[k].length;
-            if (inicial && n > 1) fijarEstado({ carga: { hechos: Math.min(recibidos, total), total } });
+            if (tramos.length > 1) fijarEstado({ carga: { hechos: Math.min(recibidos, total), total: Math.max(total, recibidos) } });
           }
         };
         try {
-          await Promise.all(Array.from({ length: Math.min(6, Math.max(1, n)) }, trabajador));
+          await Promise.all(Array.from({ length: Math.min(6, tramos.length) }, trabajador));
         } finally {
           fijarEstado({ carga: null });
         }
-        // Lo que llegó mientras se descargaba (la última página llena) se trae en la próxima pasada de cada minuto.
       } else {
+        // Cambios desde la última pasada (pocos), o un servidor sin los tramos: de a una página.
         for (let i = 0; ; i += 1000) {
           const r = await pagina(i);
           if (r.error) throw r.error;
