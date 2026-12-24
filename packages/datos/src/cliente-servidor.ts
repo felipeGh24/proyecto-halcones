@@ -121,9 +121,15 @@ export function canonico(v: unknown): string {
     .join(",")}}`;
 }
 
-export type EstadoSincronizacion = { conectado: boolean; pendientes: number; listo: boolean };
+export type EstadoSincronizacion = {
+  conectado: boolean;
+  pendientes: number;
+  listo: boolean;
+  /** Descarga del archivo de Análisis en curso: registros recibidos y total. */
+  carga: { hechos: number; total: number } | null;
+};
 const oyentesEstado = new Set<() => void>();
-let estadoActual: EstadoSincronizacion = { conectado: true, pendientes: 0, listo: false };
+let estadoActual: EstadoSincronizacion = { conectado: true, pendientes: 0, listo: false, carga: null };
 export function estadoSincronizacion(): EstadoSincronizacion {
   return estadoActual;
 }
@@ -133,7 +139,14 @@ export function suscribirEstadoSincronizacion(fn: () => void): () => void {
 }
 function fijarEstado(e: Partial<EstadoSincronizacion>) {
   const nuevo = { ...estadoActual, ...e };
-  if (nuevo.conectado === estadoActual.conectado && nuevo.pendientes === estadoActual.pendientes && nuevo.listo === estadoActual.listo) return;
+  if (
+    nuevo.conectado === estadoActual.conectado &&
+    nuevo.pendientes === estadoActual.pendientes &&
+    nuevo.listo === estadoActual.listo &&
+    nuevo.carga?.hechos === estadoActual.carga?.hechos &&
+    nuevo.carga?.total === estadoActual.carga?.total
+  )
+    return;
   estadoActual = nuevo;
   oyentesEstado.forEach((f) => f());
 }
@@ -470,16 +483,47 @@ export function crearClienteServidor(): ClienteDatos {
       const u = sesionActual()?.usuario;
       const completo = !!u && rolesDe(u).some((r) => r === "administrador" || r === "jefatura");
       const desde = inicial || !this.marca ? "1970-01-01T00:00:00Z" : new Date(new Date(this.marca).getTime() - 10_000).toISOString();
-      const filas: Fila[] = [];
-      for (let i = 0; ; i += 1000) {
-        const r = completo
-          ? await sb.from("archivo").select("coleccion, id, datos, actualizado_en").gt("actualizado_en", desde).order("actualizado_en").order("coleccion").order("id").range(i, i + 999)
-          : await sb.rpc("archivo_estadistico", { p_desde: desde }).range(i, i + 999);
-        if (r.error) throw r.error;
-        const lote = (r.data ?? []) as Fila[];
-        filas.push(...lote.map((f) => ({ ...f, borrado: false })));
-        if (lote.length < 1000) break;
+      const pagina = (i: number) =>
+        completo
+          ? sb.from("archivo").select("coleccion, id, datos, actualizado_en").gt("actualizado_en", desde).order("actualizado_en").order("coleccion").order("id").range(i, i + 999)
+          : sb.rpc("archivo_estadistico", { p_desde: desde }).range(i, i + 999);
+      // Cuántos hay, para bajar varias páginas a la vez y mostrar el avance (con 80 mil registros, de a una tardaba minutos).
+      const cuenta = completo
+        ? await sb.from("archivo").select("id", { count: "exact", head: true }).gt("actualizado_en", desde)
+        : await sb.rpc("archivo_estadistico", { p_desde: desde }, { count: "exact", head: true });
+      const total = cuenta.error ? null : (cuenta.count ?? null);
+      const paginas: Fila[][] = [];
+      if (total != null) {
+        const n = Math.ceil(total / 1000);
+        let recibidos = 0;
+        if (inicial && n > 1) fijarEstado({ carga: { hechos: 0, total } });
+        let siguiente = 0;
+        const trabajador = async () => {
+          while (siguiente < n) {
+            const k = siguiente++;
+            const r = await pagina(k * 1000);
+            if (r.error) throw r.error;
+            paginas[k] = ((r.data ?? []) as Fila[]).map((f) => ({ ...f, borrado: false }));
+            recibidos += paginas[k].length;
+            if (inicial && n > 1) fijarEstado({ carga: { hechos: Math.min(recibidos, total), total } });
+          }
+        };
+        try {
+          await Promise.all(Array.from({ length: Math.min(6, Math.max(1, n)) }, trabajador));
+        } finally {
+          fijarEstado({ carga: null });
+        }
+        // Lo que llegó mientras se descargaba (la última página llena) se trae en la próxima pasada de cada minuto.
+      } else {
+        for (let i = 0; ; i += 1000) {
+          const r = await pagina(i);
+          if (r.error) throw r.error;
+          const lote = ((r.data ?? []) as Fila[]).map((f) => ({ ...f, borrado: false }));
+          paginas.push(lote);
+          if (lote.length < 1000) break;
+        }
       }
+      const filas: Fila[] = paginas.flat();
       // La flota (nombres de los móviles) viene de la operación.
       const { data: flota } = await sb.from("entidades").select("coleccion, id, datos, borrado, actualizado_en").eq("coleccion", "moviles");
       if (inicial) {
