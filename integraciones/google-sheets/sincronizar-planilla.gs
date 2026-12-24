@@ -19,7 +19,7 @@ const URL_BIBLIOTECA = "https://proyecto-halcones.vercel.app/lib/planilla-v1.iif
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 const COLUMNAS = 19; // A–S
 const RESERVADAS = ["NOMBRE", "RUN", "TELEFONO", "TELÉFONO"];
-const POR_ENVIO = 1500;
+const POR_ENVIO = 500; // lotes chicos: cada uno debe caber en el tiempo máximo de la base
 const TOPE_MS = 4.5 * 60 * 1000; // deja margen antes de los 6 minutos de Google
 
 function instalar() {
