@@ -787,3 +787,11 @@ select.ui-entrada { padding-right: 32px; appearance: none; background-image: url
   .ui-velo, .ui-modal, .ui-aviso { animation: none; }
   .ui-boton:not(:disabled):active { transform: none; }
 }
+
+/* Aviso de versión nueva (pestaña abierta con una versión anterior) */
+.aviso-version { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 9999; display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; border-radius: 12px; background: #101828; color: #fff; font: 500 14px var(--fuente, system-ui); box-shadow: 0 10px 30px rgba(16, 24, 40, 0.35); animation: aviso-version-entra 0.25s ease-out; max-width: calc(100vw - 24px); }
+.aviso-version button { font: inherit; border: 0; border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+.aviso-version__si { background: #2e90fa; color: #fff; font-weight: 600 !important; }
+.aviso-version__no { background: transparent; color: #d0d5dd; }
+@keyframes aviso-version-entra { from { opacity: 0; transform: translate(-50%, 10px); } }
+@media (prefers-reduced-motion: reduce) { .aviso-version { animation: none; } }

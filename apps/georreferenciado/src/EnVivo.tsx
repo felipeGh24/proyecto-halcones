@@ -1,6 +1,6 @@
 import { useLocation } from "react-router-dom";
 import { useMemo, useState, useEffect } from "react";
-import { buscarLocal, cargarPuntosPlanilla, etiquetaPunto, filtrarCalor, FILTRO_CALOR_INICIAL, numero, type FiltroCalor, describirSenal, MODO_SERVIDOR, puntosPlanillaDe, type PuntoPlanilla, analizarPatrones, esActivo, leerPuntosInteres, ubicarPunto, normalizar, obtenerClave, TIPOS_REPORTE, useDatos, type PuntoInteres, type Punto } from "@plataforma/datos";
+import { buscarLocal, calorDe, calorDeProcedimientos, cargarPuntosPlanilla, filtrarCalor, FILTRO_CALOR_INICIAL, numero, type FiltroCalor, describirSenal, MODO_SERVIDOR, puntosPlanillaDe, type PuntoPlanilla, analizarPatrones, esActivo, leerPuntosInteres, ubicarPunto, normalizar, obtenerClave, TIPOS_REPORTE, useDatos, type PuntoInteres, type Punto } from "@plataforma/datos";
 import { CAPAS_INICIALES, FiltrosCalor, MAPA_GOOGLE_URL, EscalaCoropleta, LeyendaBarrios, LeyendaMapa, Mapa, type Capas, type MarcaMapa, type Seleccion } from "@plataforma/mapa";
 import { avisar, Icono, Insignia, Semaforo, useUsuario } from "@plataforma/ui";
 import { MarcoGeo } from "./MarcoGeo";
@@ -85,9 +85,9 @@ export function EnVivo() {
   const planilla = useMemo(() => filtrarCalor(todosPlanilla, filtroCalor), [todosPlanilla, filtroCalor]);
   const calor = useMemo(() => {
     const desde = Date.now() - 30 * 86400000;
-    const propios = capas.calor ? procedimientos.filter((p) => new Date(p.creadoEn).getTime() >= desde).map((p) => ({ ubicacion: p.ubicacion, etiqueta: `${p.folio} · ${obtenerClave(p.claveNumero)?.nombre ?? ""}` })) : [];
-    return [...propios, ...planilla.map((p) => ({ ubicacion: p.ubicacion, etiqueta: etiquetaPunto(p) }))];
-  }, [procedimientos, capas.calor, planilla]);
+    const propios = capas.calor ? calorDeProcedimientos(procedimientos.filter((p) => new Date(p.creadoEn).getTime() >= desde), filtroCalor.gravedad) : [];
+    return [...propios, ...calorDe(planilla, filtroCalor.gravedad)];
+  }, [procedimientos, capas.calor, planilla, filtroCalor.gravedad]);
 
   const resultados = useMemo(() => {
     const q = normalizar(texto.trim());
@@ -224,6 +224,7 @@ export function EnVivo() {
             moviles={moviles}
             rastros={recorridos}
             calor={calor}
+            radioCalor={filtroCalor.radio}
             puntosCalor={filtroCalor.puntos}
             capas={extras.planilla ? { ...capas, calor: true } : capas}
             seleccion={seleccion}

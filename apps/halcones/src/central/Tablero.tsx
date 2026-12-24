@@ -167,6 +167,7 @@ export function Tablero() {
             rastros={recorridos}
             calor={calor.puntos}
             puntosCalor={calor.verPuntos}
+            radioCalor={calor.radio}
             capas={{ calor: calor.activo }}
             seleccion={seleccion}
             onSeleccionar={(s) => {

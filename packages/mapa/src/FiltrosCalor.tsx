@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { RAMPA_CALOR } from "./Mapa";
+import { COLOR_TONO_CALOR, RAMPA_CALOR } from "./Mapa";
 import { bonito, tiposEnPuntos, type FiltroCalor, type PuntoPlanilla } from "@plataforma/datos";
 
 /**
@@ -53,6 +53,18 @@ export function FiltrosCalor({ puntos, valor, onCambio, compacto, sinPeriodo }: 
           <option value="TRANSFERIDO">Transferido</option>
         </select>
       </label>
+      <label>
+        <span className="ui-campo__etiqueta">Tamaño de las zonas</span>
+        <select className="ui-entrada" value={valor.radio ?? "normal"} onChange={(e) => cambiar({ radio: e.target.value as FiltroCalor["radio"] })}>
+          <option value="amplio">Amplias (sectores)</option>
+          <option value="normal">Normal</option>
+          <option value="detalle">Detalle (cuadra a cuadra)</option>
+        </select>
+      </label>
+      <label className="filtros-calor__check">
+        <input type="checkbox" checked={valor.gravedad ?? true} onChange={(e) => cambiar({ gravedad: e.target.checked })} />
+        <span>Los hechos graves pesan más</span>
+      </label>
       <label className="filtros-calor__check">
         <input type="checkbox" checked={valor.soloNovedad} onChange={(e) => cambiar({ soloNovedad: e.target.checked })} />
         <span>Solo hechos con novedad</span>
@@ -61,19 +73,27 @@ export function FiltrosCalor({ puntos, valor, onCambio, compacto, sinPeriodo }: 
         <input type="checkbox" checked={valor.puntos} onChange={(e) => cambiar({ puntos: e.target.checked })} />
         <span>Ver cada registro como punto (al acercar)</span>
       </label>
-      <LeyendaCalor />
+      <LeyendaCalor gravedad={valor.gravedad ?? true} />
     </div>
   );
 }
 
 /** Escala de las zonas de calor: de menos (azul) a más (rojo) registros. */
-export function LeyendaCalor() {
+export function LeyendaCalor({ gravedad = false }: { gravedad?: boolean }) {
   return (
     <div className="leyenda-calor" aria-label="Zonas de calor: de azul (menos registros) a rojo (más registros)">
       <span className="leyenda-calor__barra" style={{ background: `linear-gradient(90deg, ${RAMPA_CALOR.join(", ")})` }} aria-hidden />
       <span className="leyenda-calor__textos pequeno texto-3">
         <span>Menos</span>
-        <span>Más registros</span>
+        <span>{gravedad ? "Más registros y más graves" : "Más registros"}</span>
+      </span>
+      <span className="leyenda-calor__tonos pequeno texto-3" aria-label="Color de cada punto según gravedad">
+        {(["critica", "alta", "media", "baja", "sin"] as const).map((t) => (
+          <span key={t}>
+            <i style={{ background: COLOR_TONO_CALOR[t] }} aria-hidden />
+            {{ critica: "Crítico", alta: "Alto", media: "Medio", baja: "Bajo", sin: "Sin novedad" }[t]}
+          </span>
+        ))}
       </span>
     </div>
   );

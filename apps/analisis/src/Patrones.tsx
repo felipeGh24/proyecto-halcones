@@ -2,6 +2,14 @@ import workerMapa from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { useMemo, useState } from "react";
 import {
   analizarPatrones,
+  bonito,
+  calorDe,
+  filtrarCalor,
+  FILTRO_CALOR_INICIAL,
+  focosCalor,
+  puntosDeProcedimientos,
+  puntosPlanillaDe,
+  type FiltroCalor,
   NIVELES,
   numero,
   obtenerClave,
@@ -14,7 +22,7 @@ import {
   type Punto,
   type Recomendacion,
 } from "@plataforma/datos";
-import { configurarWorkerMapa, EscalaCoropleta, Mapa, type MarcaMapa } from "@plataforma/mapa";
+import { configurarWorkerMapa, EscalaCoropleta, FiltrosCalor, Mapa, type MarcaMapa } from "@plataforma/mapa";
 import { Icono, Insignia, Segmentos, Tarjeta } from "@plataforma/ui";
 import { BarrasIndice, Sparkline } from "./graficos";
 import { MarcoAnalisis } from "./MarcoAnalisis";
@@ -29,7 +37,7 @@ const TONO: Record<Recomendacion["tipo"], "ok" | "info" | "alerta" | "neutro"> =
   respuesta: "neutro",
 };
 
-type Vista = "indice" | "alza";
+type Vista = "indice" | "alza" | "ninguna";
 
 /** Patrones e inteligencia heurística: dónde hace falta patrullaje, punto fijo o refuerzo, y por qué. */
 export function Patrones() {
@@ -38,9 +46,19 @@ export function Patrones() {
   const [enfoque, setEnfoque] = useState<Punto | null>(null);
   const [abierta, setAbierta] = useState<string | null>(a.recomendaciones[0]?.id ?? null);
   const [vista, setVista] = useState<Vista>("indice");
+  // Capas de calor: hechos de la Planilla central y de la operación, con sus filtros y focos.
+  const [verCalor, setVerCalor] = useState(true);
+  const [verFocos, setVerFocos] = useState(true);
+  const [verRecs, setVerRecs] = useState(true);
+  const [filtroCalor, setFiltroCalor] = useState<FiltroCalor>({ ...FILTRO_CALOR_INICIAL, dias: 90 });
+  const todosCalor = useMemo(() => [...puntosPlanillaDe(reportes), ...puntosDeProcedimientos(procedimientos)], [reportes, procedimientos]);
+  const enCalor = useMemo(() => (verCalor ? filtrarCalor(todosCalor, filtroCalor) : []), [verCalor, todosCalor, filtroCalor]);
+  const calor = useMemo(() => calorDe(enCalor, filtroCalor.gravedad), [enCalor, filtroCalor.gravedad]);
+  const focos = useMemo(() => (verCalor ? focosCalor(enCalor, { gravedad: filtroCalor.gravedad, metros: filtroCalor.radio === "amplio" ? 350 : filtroCalor.radio === "detalle" ? 120 : 200 }) : []), [verCalor, enCalor, filtroCalor.gravedad, filtroCalor.radio]);
 
   const coropleta = useMemo(() => {
     const out: Record<number, number> = {};
+    if (vista === "ninguna") return out;
     if (vista === "indice") {
       const max = Math.max(...a.uvs.map((u) => u.indice), 1);
       a.uvs.forEach((u) => (out[Number(u.clave)] = u.indice / max));
@@ -50,9 +68,20 @@ export function Patrones() {
     return out;
   }, [a, vista]);
 
-  const marcas: MarcaMapa[] = a.recomendaciones
-    .filter((r) => r.punto)
-    .map((r) => ({ id: r.id, punto: r.punto!, tipo: r.tipo, texto: r.tipo === "punto_fijo" ? "Punto fijo" : "Patrullaje", titulo: r.titulo }));
+  const marcas: MarcaMapa[] = [
+    ...(verRecs
+      ? a.recomendaciones.filter((r) => r.punto).map((r) => ({ id: r.id, punto: r.punto!, tipo: r.tipo, texto: r.tipo === "punto_fijo" ? "Punto fijo" : "Patrullaje", titulo: r.titulo }))
+      : []),
+    ...(verFocos
+      ? focos.map((f, i) => ({
+          id: `foco-${i}`,
+          punto: f.punto,
+          tipo: "foco" as const,
+          texto: `Foco ${i + 1} · ${numero(f.n)}`,
+          titulo: `${numero(f.n)} hechos${f.tipo ? ` · más frecuente: ${bonito(f.tipo)}` : ""}${f.uv ? ` · UV ${f.uv}` : ""}`,
+        }))
+      : []),
+  ];
 
   return (
     <MarcoAnalisis titulo="Patrones e inteligencia" subtitulo={`Motor heurístico · ${numero(a.analizados)} procedimientos de las últimas ${a.ventanaDias / 7} semanas`}>
@@ -127,17 +156,75 @@ export function Patrones() {
                 valor={vista}
                 onCambio={setVista}
                 opciones={[
-                  { valor: "indice", texto: "Índice de conflicto" },
+                  { valor: "indice", texto: "Índice por UV" },
                   { valor: "alza", texto: "Alza en 14 días" },
+                  { valor: "ninguna", texto: "Sin zonas" },
                 ]}
               />
+              <div className="patrones__capas" role="group" aria-label="Capas del mapa">
+                <label className="filtros-calor__check">
+                  <input type="checkbox" checked={verCalor} onChange={(e) => setVerCalor(e.target.checked)} />
+                  <span>Calor de hechos</span>
+                </label>
+                <label className="filtros-calor__check">
+                  <input type="checkbox" checked={verFocos} disabled={!verCalor} onChange={(e) => setVerFocos(e.target.checked)} />
+                  <span>Focos</span>
+                </label>
+                <label className="filtros-calor__check">
+                  <input type="checkbox" checked={verRecs} onChange={(e) => setVerRecs(e.target.checked)} />
+                  <span>Recomendaciones</span>
+                </label>
+              </div>
             </div>
             <div className="patrones__lienzo">
-              <Mapa coropleta={coropleta} etiquetas={{ barrios: true }} marcas={marcas} onMarca={(id) => setAbierta(id)} enfocar={enfoque} capas={{ procedimientos: false, moviles: false, recorridos: false }} />
+              <Mapa
+                coropleta={vista === "ninguna" ? null : coropleta}
+                etiquetas={{ barrios: true }}
+                marcas={marcas}
+                onMarca={(id) => (id.startsWith("foco-") ? setEnfoque({ ...focos[Number(id.slice(5))].punto }) : setAbierta(id))}
+                enfocar={enfoque}
+                calor={calor}
+                puntosCalor={filtroCalor.puntos}
+                radioCalor={filtroCalor.radio}
+                capas={{ calor: verCalor, procedimientos: false, moviles: false, recorridos: false }}
+              />
             </div>
-            <div className="patrones__escala">
-              <EscalaCoropleta titulo={vista === "indice" ? "Índice de conflicto por UV" : "Fuerza del alza reciente por UV"} min={vista === "indice" ? "menor" : "sin alza"} max={vista === "indice" ? "mayor" : "alza fuerte"} />
-            </div>
+            {vista !== "ninguna" && (
+              <div className="patrones__escala">
+                <EscalaCoropleta titulo={vista === "indice" ? "Índice de conflicto por UV" : "Fuerza del alza reciente por UV"} min={vista === "indice" ? "menor" : "sin alza"} max={vista === "indice" ? "mayor" : "alza fuerte"} />
+              </div>
+            )}
+            {verCalor && (
+              <div className="patrones__calor">
+                <div>
+                  <span className="ui-campo__etiqueta">Calor de hechos · {numero(enCalor.length)} en el mapa</span>
+                  <FiltrosCalor puntos={todosCalor} valor={filtroCalor} onCambio={setFiltroCalor} compacto />
+                </div>
+                <div>
+                  <span className="ui-campo__etiqueta">Focos de calor</span>
+                  {focos.length === 0 ? (
+                    <p className="pequeno texto-3">Sin focos con estos filtros (se necesita al menos 3 hechos en la misma zona).</p>
+                  ) : (
+                    <ol className="patrones__focos">
+                      {focos.map((f, i) => (
+                        <li key={i}>
+                          <button type="button" onClick={() => setEnfoque({ ...f.punto })} title="Ver en el mapa">
+                            <b>Foco {i + 1}</b>
+                            <span>
+                              {numero(f.n)} hechos{f.tipo ? ` · ${bonito(f.tipo)}` : ""}
+                            </span>
+                            <span className="texto-3">
+                              {f.barrio ? f.barrio.replace(/^Barrio /, "") : ""}
+                              {f.uv ? ` · UV ${f.uv}` : ""}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </div>
+              </div>
+            )}
           </section>
         </div>
 

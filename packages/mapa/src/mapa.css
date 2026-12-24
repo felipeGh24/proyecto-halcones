@@ -16,6 +16,7 @@
 .mapa-marca--patrullaje { background: #1D4ED8; }
 .mapa-marca--alza { background: #DC6803; }
 .mapa-marca--respuesta { background: #475467; }
+.mapa-marca--foco { background: #b42318; box-shadow: 0 0 0 4px rgba(215, 25, 28, 0.25), 0 2px 6px rgba(16, 24, 40, 0.3); }
 .mapa-escala { display: grid; gap: 4px; font-size: 11px; color: var(--texto-2); }
 .mapa-escala__barra { height: 10px; border-radius: 5px; background: linear-gradient(90deg, rgb(239, 244, 255), rgb(23, 37, 84)); }
 .mapa-escala__extremos { display: flex; justify-content: space-between; }
@@ -137,3 +138,6 @@
 .leyenda-calor { display: grid; gap: 3px; grid-column: 1 / -1; }
 .leyenda-calor__barra { display: block; height: 10px; border-radius: 5px; }
 .leyenda-calor__textos { display: flex; justify-content: space-between; }
+.leyenda-calor__tonos { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 2px; }
+.leyenda-calor__tonos span { display: inline-flex; align-items: center; gap: 4px; }
+.leyenda-calor__tonos i { width: 9px; height: 9px; border-radius: 50%; border: 1px solid #fff; box-shadow: 0 0 0 1px rgba(16, 24, 40, 0.2); }
