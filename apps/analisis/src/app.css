@@ -252,3 +252,39 @@
 @media (max-width: 900px) { .mapa-planilla { grid-template-columns: 1fr; } }
 .mapa-planilla__opciones { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--borde); border-radius: 10px; background: var(--superficie-2); margin-bottom: 6px; }
 .mapa-planilla__opciones .filtros-calor__check { display: flex; gap: 8px; align-items: center; font-size: 13px; cursor: pointer; }
+
+/* Servicios y puntos fijos (tabla dinámica de la Planilla central) */
+.servicios__filtros .filtros__grupo select { min-width: 180px; }
+.servicios__check { display: flex; align-items: center; gap: 8px; font-size: 14px; padding-bottom: 10px; cursor: pointer; }
+.servicios__acciones { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+.servicios__turnos { display: grid; gap: 10px; padding: 14px 18px; }
+.servicios__barra { display: grid; grid-template-columns: 210px 1fr 70px 52px; align-items: center; gap: 12px; font-size: 14px; }
+.servicios__barra b { text-align: right; font-variant-numeric: tabular-nums; }
+.servicios__barra small { color: var(--texto-2, #667085); font-variant-numeric: tabular-nums; }
+.servicios__pista { height: 12px; border-radius: 6px; background: var(--superficie); overflow: hidden; }
+.servicios__relleno { height: 100%; border-radius: 6px; transition: width 0.3s ease-out; }
+.servicios__relleno--primer { background: #f2b01e; }
+.servicios__relleno--segundo { background: #2e90fa; }
+.servicios__relleno--tercer { background: #3e3a8c; }
+.servicios__tabla { font-variant-numeric: tabular-nums; }
+.servicios__tabla th { white-space: nowrap; }
+.servicios__tabla td.num, .servicios__tabla th.num { text-align: right; }
+.servicios__turno { text-align: center !important; border-left: 1px solid var(--borde); }
+.servicios__s { border-left: 1px solid var(--borde); }
+.servicios__total { background: var(--superficie); }
+.servicios__fuerte { font-weight: 700; }
+.servicios__cero { color: var(--borde-fuerte); }
+.servicios__grupo { cursor: pointer; }
+.servicios__grupo:hover td { background: var(--primario-suave); }
+.servicios__grupo td:first-child { font-weight: 600; }
+.servicios__abrir { all: unset; cursor: pointer; display: inline-flex; gap: 6px; align-items: baseline; }
+.servicios__abrir:focus-visible { outline: 2px solid var(--primario); outline-offset: 2px; border-radius: 4px; }
+.servicios__abrir small { font-weight: 400; color: var(--texto-2, #667085); }
+.servicios__hijo td:first-child { padding-left: 34px; }
+.servicios__suma td { font-weight: 700; border-top: 2px solid var(--borde-fuerte); background: var(--superficie); }
+.servicios__tipos { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 18px; }
+.servicios__busca { max-width: 280px; }
+.servicios__punto { font-weight: 600; min-width: 220px; }
+.servicios__mas { display: flex; justify-content: center; padding: 10px; }
+.servicios__nota { font-size: 13px; color: var(--texto-2, #667085); margin: 4px 2px 0; max-width: 900px; }
+@media (max-width: 720px) { .servicios__barra { grid-template-columns: 1fr 60px; } .servicios__barra .servicios__pista, .servicios__barra small { display: none; } .servicios__acciones { margin-left: 0; } }
