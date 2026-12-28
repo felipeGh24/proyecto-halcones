@@ -1196,7 +1196,9 @@ kbd { display: inline-grid; place-items: center; min-width: 28px; height: 26px; 
 .antecedentes__planilla li > span { display: grid; }
 
 /* Calor de hechos (planilla central) sobre el mapa de la Central */
-.calor-central { position: absolute; top: 10px; left: 10px; z-index: 5; display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; max-width: min(420px, calc(100% - 20px)); }
+/* Abajo a la izquierda: arriba a la izquierda están los filtros del mapa (tapaba su botón). El panel se abre hacia arriba. */
+.calor-central { position: absolute; bottom: 34px; left: 10px; z-index: 5; display: flex; flex-wrap: wrap-reverse; gap: 6px; align-items: flex-end; max-width: min(420px, calc(100% - 20px)); max-height: calc(100% - 70px); }
+.calor-central .calor-central__panel { overflow: auto; max-height: calc(100% - 50px); }
 .calor-central__boton { font: inherit; font-size: 13px; font-weight: 600; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--borde); background: var(--superficie); color: var(--texto); box-shadow: var(--sombra); cursor: pointer; }
 .calor-central__boton--activo { background: var(--primario); border-color: var(--primario); color: #fff; }
 .calor-central__panel { flex-basis: 100%; display: grid; gap: 8px; padding: 12px; border-radius: 12px; border: 1px solid var(--borde); background: var(--superficie); box-shadow: var(--sombra); }
