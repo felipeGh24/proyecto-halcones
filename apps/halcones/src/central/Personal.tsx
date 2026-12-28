@@ -614,7 +614,7 @@ function AgregarPersona({ alCambiar, irAPersonal }: { alCambiar: () => void; irA
                 icono="check"
                 onClick={() =>
                   void navigator.clipboard
-                    ?.writeText(`Plataforma Halcones\nhttps://proyecto-halcones.vercel.app\nIngresa con: ${ingreso}\nContraseña temporal: ${creada.clave}\nAl entrar, cámbiala en «Mi cuenta».`)
+                    ?.writeText(`Plataforma Halcones\nhttps://sistema-halcones.vercel.app\nIngresa con: ${ingreso}\nContraseña temporal: ${creada.clave}\nAl entrar, cámbiala en «Mi cuenta».`)
                     .then(() => avisar("Datos copiados."), () => avisar("No se pudo copiar; anótalos."))
                 }
               >

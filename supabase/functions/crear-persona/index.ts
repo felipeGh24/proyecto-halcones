@@ -6,7 +6,8 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const URL_BASE = Deno.env.get("SUPABASE_URL")!;
 const db = createClient(URL_BASE, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
-const ORIGENES = [/^https:\/\/proyecto-halcones(-[a-z0-9-]+)?\.vercel\.app$/, /^http:\/\/localhost(:\d+)?$/];
+// Direcciones de la plataforma: la principal (sistema-halcones), las anteriores y las versiones de prueba de Vercel.
+const ORIGENES = [/^https:\/\/(sistema-halcones|halcones-cl|halcones-conchali|proyecto-halcones(-[a-z0-9-]+)?)\.vercel\.app$/, /^http:\/\/localhost(:\d+)?$/];
 const ROLES = ["patrullero", "operador", "supervisor", "jefatura", "analista", "administrador"];
 // Cuentas sin correo: dirección interna que nunca recibe mensajes (.invalid está reservado para eso).
 const DOMINIO_SIN_CORREO = "sin-correo.halcones.invalid";
@@ -14,7 +15,7 @@ const DOMINIO_SIN_CORREO = "sin-correo.halcones.invalid";
 function cabeceras(origen: string | null): HeadersInit {
   const ok = origen && ORIGENES.some((r) => r.test(origen));
   return {
-    "Access-Control-Allow-Origin": ok ? origen! : "https://proyecto-halcones.vercel.app",
+    "Access-Control-Allow-Origin": ok ? origen! : "https://sistema-halcones.vercel.app",
     "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     Vary: "Origin",

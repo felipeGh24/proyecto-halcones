@@ -406,3 +406,9 @@ Revisión de Halcones con las reglas del plugin UI/UX Pro Max (accesibilidad, ta
 - **Conectados:** cada sistema (Central, app del patrullero, Mapa en vivo, Análisis) avisa al servidor cada minuto mientras la sesión está abierta y visible. El administrador ve cuántos hay en línea por sistema, desde qué hora y, para quien no está, cuándo se conectó por última vez. Al cerrar sesión deja de aparecer de inmediato; si cierra la app sin salir, a los 3 minutos. Tabla `conexiones` aparte para no llenar la auditoría (migración `0030_conectados.sql`). La ven administración, supervisión y jefatura.
 - **Agregar persona:** el administrador crea la cuenta con nombre, correo y/o nombre de usuario, rol y móvil habitual. Queda aprobada al tiro con una contraseña temporal que se muestra una sola vez, con botón para copiar los datos de ingreso. Sin correo, ingresa con el nombre de usuario. Función de Supabase `crear-persona` (verifica que quien llama sea administrador activo; queda en el registro como «Creó la cuenta»).
 - Pruebas: `conectados.test.ts` (en línea, salida, hace cuánto).
+
+## 37 · Dirección nueva: sistema-halcones.vercel.app (28-12-2026)
+
+- La plataforma ahora responde en **https://sistema-halcones.vercel.app** (principal). Las direcciones anteriores siguen funcionando (`proyecto-halcones.vercel.app`, y también `halcones-cl` y `halcones-conchali`).
+- Supabase: Site URL `https://sistema-halcones.vercel.app/halcones/` y direcciones de retorno permitidas para `sistema-halcones` y `proyecto-halcones` (antes estaba en `localhost:3000`, y los enlaces del correo de confirmación no funcionaban).
+- Funciones `ingresar-usuario` y `crear-persona`: aceptan las direcciones nuevas. Los datos de ingreso que copia el administrador traen la dirección nueva.
