@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
-  actualizarPersona, aprobarSolicitud, cargarPersonal, escucharSolicitudes, fechaHora, invitarCorreo, MODO_SERVIDOR, quitarInvitacion, restablecerContrasena, fijarRolesAdicionales, fijarNombreUsuario,
-  rechazarSolicitud, ROLES, useDatos, type DatosPersonal, type PersonaConAcceso, type Rol, type SolicitudAcceso,
+  actualizarPersona, aprobarSolicitud, cargarConexiones, cargarPersonal, crearPersona, escucharSolicitudes, estaEnLinea, fechaHora, haceCuanto, invitarCorreo, MODO_SERVIDOR, NOMBRE_SISTEMA, quitarInvitacion, restablecerContrasena, fijarRolesAdicionales, fijarNombreUsuario,
+  rechazarSolicitud, ROLES, useDatos, type Conexion, type DatosPersonal, type PersonaConAcceso, type PersonaCreada, type Rol, type SistemaConexion, type SolicitudAcceso,
 } from "@plataforma/datos";
 import { avisar, Boton, Campo, Insignia, Modal, Segmentos, Tarjeta, useUsuario, Vacio } from "@plataforma/ui";
 import { MarcoCentral } from "./MarcoCentral";
@@ -19,17 +19,33 @@ const ACCIONES: Record<string, string> = {
   restablecer_contrasena: "Restableció la contraseña",
   cambiar_roles: "Cambió los roles adicionales",
   cambiar_usuario: "Cambió el nombre de usuario",
+  crear_persona: "Creó la cuenta",
 };
 
 /**
- * Personal y accesos (solo administrador, con datos reales): aprobar solicitudes, asignar y cambiar roles,
- * asignar móvil al patrullero, desactivar o reactivar cuentas y pre-autorizar correos. Todo queda registrado.
+ * Módulo administrador (solo administrador, con datos reales): quién está conectado y en qué sistema, agregar
+ * personas con su rol, aprobar solicitudes, cambiar roles, asignar móvil, desactivar o reactivar cuentas y
+ * pre-autorizar correos. Todo queda registrado.
  */
 export function Personal() {
   const usuario = useUsuario();
   const [datos, setDatos] = useState<DatosPersonal | null>(null);
   const [error, setError] = useState("");
-  const [vista, setVista] = useState<"solicitudes" | "personal" | "invitar" | "registro">("solicitudes");
+  const [vista, setVista] = useState<"conectados" | "agregar" | "solicitudes" | "personal" | "invitar" | "registro">("conectados");
+  const [conexiones, setConexiones] = useState<Conexion[]>([]);
+
+  // Conectados: se actualiza cada 30 segundos mientras la pantalla está abierta.
+  useEffect(() => {
+    if (!MODO_SERVIDOR) return;
+    let vivo = true;
+    const leer = () => cargarConexiones().then((c) => vivo && setConexiones(c)).catch(() => {});
+    void leer();
+    const t = setInterval(leer, 30_000);
+    return () => {
+      vivo = false;
+      clearInterval(t);
+    };
+  }, []);
 
   const recargar = useCallback(() => {
     cargarPersonal()
@@ -48,7 +64,7 @@ export function Personal() {
 
   if (!MODO_SERVIDOR) {
     return (
-      <MarcoCentral titulo="Personal y accesos" sinTurno>
+      <MarcoCentral titulo="Administrador" sinTurno>
         <div className="pagina">
           <Vacio icono="personas" titulo="Disponible con datos reales">
             En modo demostración las cuentas son ficticias. Con el servidor conectado, aquí se aprueban las solicitudes y se asignan los roles.
@@ -59,9 +75,10 @@ export function Personal() {
   }
 
   const pendientes = datos?.solicitudes.filter((s) => s.estado === "pendiente") ?? [];
+  const enLinea = conexiones.filter((c) => estaEnLinea(c)).length;
 
   return (
-    <MarcoCentral titulo="Personal y accesos" subtitulo="Quién entra a la plataforma y con qué rol" sinTurno>
+    <MarcoCentral titulo="Administrador" subtitulo="Quién está conectado, quién entra a la plataforma y con qué rol" sinTurno>
       <div className="pagina">
         {error && <div className="ui-alerta ui-alerta--error" role="alert">{error}</div>}
         <div className="barra-filtros">
@@ -70,6 +87,8 @@ export function Personal() {
             valor={vista}
             onCambio={setVista}
             opciones={[
+              { valor: "conectados", texto: `Conectados ${enLinea}` },
+              { valor: "agregar", texto: "Agregar persona" },
               { valor: "solicitudes", texto: `Solicitudes ${pendientes.length}` },
               { valor: "personal", texto: `Personal ${datos?.personas.length ?? 0}` },
               { valor: "invitar", texto: "Pre-autorizar correo" },
@@ -79,6 +98,10 @@ export function Personal() {
         </div>
         {!datos ? (
           <p className="texto-2">Cargando…</p>
+        ) : vista === "conectados" ? (
+          <Conectados personas={datos.personas} conexiones={conexiones} miId={usuario.id} />
+        ) : vista === "agregar" ? (
+          <AgregarPersona alCambiar={recargar} irAPersonal={() => setVista("personal")} />
         ) : vista === "solicitudes" ? (
           <Solicitudes lista={pendientes} resueltas={datos.solicitudes.filter((s) => s.estado !== "pendiente").slice(0, 20)} alCambiar={recargar} />
         ) : vista === "personal" ? (
@@ -125,7 +148,7 @@ function Solicitudes({ lista, resueltas, alCambiar }: { lista: SolicitudAcceso[]
     <div style={{ display: "grid", gap: 16 }}>
       {lista.length === 0 ? (
         <Vacio icono="personas" titulo="No hay solicitudes pendientes">
-          Cuando alguien se registre en la app, aparecerá aquí para que le asignes un rol.
+          Cuando alguien se registre en la app, aparecerá aquí para que le asignes un rol. También puedes crearle la cuenta tú en «Agregar persona».
         </Vacio>
       ) : (
         lista.map((s) => <TarjetaSolicitud key={s.id} s={s} alCambiar={alCambiar} />)
@@ -481,6 +504,155 @@ function Invitar({ datos, alCambiar }: { datos: DatosPersonal; alCambiar: () => 
           </div>
         </Tarjeta>
       )}
+    </div>
+  );
+}
+
+const ORDEN_SISTEMAS: SistemaConexion[] = ["central", "patrulla", "georreferenciado", "analisis"];
+const nombreSistema = (s: string) => NOMBRE_SISTEMA[s as SistemaConexion] ?? (s || "—");
+
+/** Quién está conectado ahora y en qué sistema; y cuándo se conectó por última vez quien no lo está. */
+function Conectados({ personas, conexiones, miId }: { personas: PersonaConAcceso[]; conexiones: Conexion[]; miId: string }) {
+  const [ahora, setAhora] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setAhora(Date.now()), 30_000);
+    return () => clearInterval(t);
+  }, [conexiones]);
+  const porId = useMemo(() => new Map(conexiones.map((c) => [c.usuarioId, c])), [conexiones]);
+  const filas = personas
+    .filter((p) => p.activo)
+    .map((p) => {
+      const c = porId.get(p.id);
+      return { p, c, linea: c ? estaEnLinea(c, ahora) : false };
+    })
+    .sort((a, b) => Number(b.linea) - Number(a.linea) || (b.c?.ultimaEn ?? "").localeCompare(a.c?.ultimaEn ?? "") || a.p.nombre.localeCompare(b.p.nombre, "es"));
+  const enLinea = filas.filter((f) => f.linea);
+  return (
+    <div style={{ display: "grid", gap: 16 }}>
+      <div className="conectados-resumen">
+        <div className="conectados-resumen__total">
+          <strong>{enLinea.length}</strong>
+          <span>{enLinea.length === 1 ? "persona conectada" : "personas conectadas"}</span>
+        </div>
+        {ORDEN_SISTEMAS.map((s) => (
+          <div key={s} className="conectados-resumen__sistema">
+            <strong>{enLinea.filter((f) => f.c?.sistema === s).length}</strong>
+            <span>{NOMBRE_SISTEMA[s]}</span>
+          </div>
+        ))}
+      </div>
+      <div className="ui-tarjeta tabla-contenedor">
+        <table className="ui-tabla">
+          <thead>
+            <tr><th>Persona</th><th>Rol</th><th>Estado</th><th>Sistema</th><th>Conexión</th></tr>
+          </thead>
+          <tbody>
+            {filas.map(({ p, c, linea }) => (
+              <tr key={p.id}>
+                <td>{p.nombre}{p.id === miId ? " (tú)" : ""}<div className="pequeno texto-2">{p.nombreUsuario ? `usuario: ${p.nombreUsuario}` : p.correo}</div></td>
+                <td>{[p.rol, ...p.rolesExtra].map((r) => ROLES[r].etiqueta).join(" + ")}</td>
+                <td>{linea ? <Insignia tono="ok" punto>En línea</Insignia> : <Insignia>Desconectado</Insignia>}</td>
+                <td>{c ? nombreSistema(c.sistema) : "—"}</td>
+                <td className="pequeno">
+                  {!c ? "Aún no se ha conectado" : linea ? `Desde ${fechaHora(c.desde)}` : `Última vez ${haceCuanto(c.salioEn && c.salioEn > c.ultimaEn ? c.salioEn : c.ultimaEn, ahora)} · ${fechaHora(c.ultimaEn)}`}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="pequeno texto-2">Se actualiza solo cada 30 segundos. Cada sistema avisa cada minuto mientras está abierto; si alguien cierra la app sin salir, aparece desconectado a los 3 minutos.</p>
+    </div>
+  );
+}
+
+/** El administrador crea la cuenta y da el rol, sin que la persona tenga que registrarse. */
+function AgregarPersona({ alCambiar, irAPersonal }: { alCambiar: () => void; irAPersonal: () => void }) {
+  const [nombre, setNombre] = useState("");
+  const [correo, setCorreo] = useState("");
+  const [nombreUsuario, setNombreUsuario] = useState("");
+  const [rol, setRol] = useState<Rol>("patrullero");
+  const [movil, setMovil] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState("");
+  const [creada, setCreada] = useState<(PersonaCreada & { nombre: string; rol: Rol }) | null>(null);
+
+  async function crear(e: FormEvent) {
+    e.preventDefault();
+    setError("");
+    setOcupado(true);
+    try {
+      const r = await crearPersona({ nombre, correo, usuario: nombreUsuario, rol, movilId: movil });
+      setCreada({ ...r, nombre: nombre.trim(), rol });
+      setNombre("");
+      setCorreo("");
+      setNombreUsuario("");
+      setMovil(null);
+      alCambiar();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  const ingreso = creada ? creada.usuario ?? creada.correo ?? "" : "";
+  return (
+    <div style={{ display: "grid", gap: 16 }}>
+      {creada && (
+        <Tarjeta titulo={`Cuenta creada: ${creada.nombre}`} subtitulo={`Rol: ${ROLES[creada.rol].etiqueta}`}>
+          <div className="caja-clave" style={{ borderTop: 0, paddingTop: 0 }}>
+            <p className="pequeno">Entrégale estos datos en persona o por un medio seguro. La contraseña no se volverá a mostrar.</p>
+            <dl className="datos-cuenta">
+              <dt>Ingresa con</dt>
+              <dd><code>{ingreso}</code></dd>
+              <dt>Contraseña temporal</dt>
+              <dd className="clave-temporal"><code>{creada.clave}</code></dd>
+            </dl>
+            <div className="fila-botones">
+              <Boton
+                icono="check"
+                onClick={() =>
+                  void navigator.clipboard
+                    ?.writeText(`Plataforma Halcones\nhttps://proyecto-halcones.vercel.app\nIngresa con: ${ingreso}\nContraseña temporal: ${creada.clave}\nAl entrar, cámbiala en «Mi cuenta».`)
+                    .then(() => avisar("Datos copiados."), () => avisar("No se pudo copiar; anótalos."))
+                }
+              >
+                Copiar datos de ingreso
+              </Boton>
+              <Boton onClick={irAPersonal}>Ver en Personal</Boton>
+              <Boton onClick={() => setCreada(null)}>Agregar otra persona</Boton>
+            </div>
+            <p className="pequeno texto-2">Al entrar puede cambiar la contraseña en «Mi cuenta». Desde «Personal» le puedes cambiar el rol, darle un rol adicional o desactivar la cuenta.</p>
+          </div>
+        </Tarjeta>
+      )}
+      <Tarjeta titulo="Agregar persona" subtitulo="Creas su cuenta y le das su rol. Queda aprobada al tiro, con una contraseña temporal que le entregas tú.">
+        {error && <div className="ui-alerta ui-alerta--error" role="alert" style={{ marginBottom: 12 }}>{error}</div>}
+        <form style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", alignItems: "end" }} onSubmit={crear}>
+          <Campo etiqueta="Nombre completo" htmlFor="ag-nombre">
+            <input id="ag-nombre" className="ui-entrada" value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Juan Pérez Soto" required minLength={3} />
+          </Campo>
+          <Campo etiqueta="Correo (opcional)" htmlFor="ag-correo">
+            <input id="ag-correo" className="ui-entrada" type="email" autoCapitalize="none" value={correo} onChange={(e) => setCorreo(e.target.value)} placeholder="nombre@correo.cl" />
+          </Campo>
+          <Campo etiqueta="Nombre de usuario (opcional)" htmlFor="ag-usuario">
+            <input id="ag-usuario" className="ui-entrada" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={30} value={nombreUsuario} onChange={(e) => setNombreUsuario(e.target.value.toLowerCase().replace(/\s/g, ""))} placeholder="jperez" />
+          </Campo>
+          <Campo etiqueta="Rol" htmlFor="ag-rol">
+            <SelectorRol id="ag-rol" valor={rol} onCambio={setRol} />
+          </Campo>
+          {rol === "patrullero" && (
+            <Campo etiqueta="Móvil habitual (opcional)" htmlFor="ag-movil">
+              <SelectorMovil id="ag-movil" valor={movil} onCambio={setMovil} />
+            </Campo>
+          )}
+          <Boton type="submit" variante="primario" icono="check" disabled={ocupado || nombre.trim().length < 3 || (!correo.trim() && !nombreUsuario.trim())}>
+            {ocupado ? "Creando…" : "Crear cuenta"}
+          </Boton>
+        </form>
+        <p className="pequeno texto-2" style={{ marginTop: 10 }}>{ROLES[rol].descripcion}. Escribe un correo, un nombre de usuario o ambos: con eso ingresará. Sin correo, usa el nombre de usuario (por ejemplo, para patrulleros sin correo).</p>
+      </Tarjeta>
     </div>
   );
 }

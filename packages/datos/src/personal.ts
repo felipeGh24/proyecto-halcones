@@ -1,4 +1,4 @@
-import { exigirServidor, mensajeDeError, supabase } from "./servidor";
+import { CLAVE_PUBLICA, exigirServidor, mensajeDeError, supabase, URL_SERVIDOR } from "./servidor";
 import type { Rol } from "./tipos";
 
 /**
@@ -131,4 +131,98 @@ export async function cambiarMiContrasena(nueva: string): Promise<void> {
   if (nueva.length < 8) throw new Error("La contraseña debe tener al menos 8 caracteres.");
   const { error } = await exigirServidor().auth.updateUser({ password: nueva });
   if (error) throw new Error(mensajeDeError(error));
+}
+
+/** Persona creada directamente por el administrador, con su contraseña temporal (se muestra una sola vez). */
+export interface PersonaCreada {
+  id: string;
+  correo: string | null;
+  usuario: string | null;
+  clave: string;
+}
+
+/**
+ * El administrador crea la cuenta de alguien y le da su rol, sin que tenga que registrarse.
+ * Debe tener correo, nombre de usuario o ambos. La cuenta queda aprobada y con una contraseña temporal.
+ */
+export async function crearPersona(d: { nombre: string; correo: string; usuario: string; rol: Rol; movilId: string | null }): Promise<PersonaCreada> {
+  const sb = exigirServidor();
+  const { data: s } = await sb.auth.getSession();
+  const token = s.session?.access_token;
+  if (!token) throw new Error("Tu sesión caducó. Vuelve a ingresar.");
+  const r = await fetch(`${URL_SERVIDOR}/functions/v1/crear-persona`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", apikey: CLAVE_PUBLICA, Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ nombre: d.nombre, correo: d.correo, usuario: d.usuario, rol: d.rol, movil: d.rol === "patrullero" ? d.movilId : null }),
+  }).catch(() => null);
+  if (!r) throw new Error("No hay conexión con el servidor. Intenta de nuevo.");
+  const j = (await r.json().catch(() => ({}))) as Partial<PersonaCreada> & { error?: string };
+  if (!r.ok || !j.id || !j.clave) throw new Error(j.error ?? "No se pudo crear la cuenta.");
+  return { id: j.id, correo: j.correo ?? null, usuario: j.usuario ?? null, clave: j.clave };
+}
+
+// ---------- Conectados ----------
+
+/** Sistema en que está la persona: Central, app del patrullero, mapa en vivo o análisis. */
+export type SistemaConexion = "central" | "patrulla" | "georreferenciado" | "analisis";
+
+export const NOMBRE_SISTEMA: Record<SistemaConexion, string> = {
+  central: "Central",
+  patrulla: "App del patrullero",
+  georreferenciado: "Mapa en vivo",
+  analisis: "Análisis",
+};
+
+export interface Conexion {
+  usuarioId: string;
+  sistema: SistemaConexion | string;
+  desde: string;
+  ultimaEn: string;
+  salioEn: string | null;
+}
+
+/** Se considera en línea si avisó hace menos de 3 minutos y no cerró sesión después. */
+export const EN_LINEA_MS = 3 * 60_000;
+
+export function estaEnLinea(c: Pick<Conexion, "ultimaEn" | "salioEn">, ahora = Date.now()): boolean {
+  const ultima = Date.parse(c.ultimaEn);
+  if (!Number.isFinite(ultima) || ahora - ultima > EN_LINEA_MS) return false;
+  return !c.salioEn || Date.parse(c.salioEn) < ultima;
+}
+
+/** «hace 5 min», «hace 2 h», «hace 3 días». */
+export function haceCuanto(iso: string, ahora = Date.now()): string {
+  const min = Math.max(0, Math.round((ahora - Date.parse(iso)) / 60_000));
+  if (min < 1) return "recién";
+  if (min < 60) return `hace ${min} min`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `hace ${h} h`;
+  const d = Math.round(h / 24);
+  return `hace ${d} ${d === 1 ? "día" : "días"}`;
+}
+
+export async function cargarConexiones(): Promise<Conexion[]> {
+  const { data, error } = await exigirServidor().from("conexiones").select("usuario_id, sistema, desde, ultima_en, salio_en");
+  if (error) throw new Error(mensajeDeError(error));
+  return (data ?? []).map((x) => ({ usuarioId: x.usuario_id, sistema: x.sistema, desde: x.desde, ultimaEn: x.ultima_en, salioEn: x.salio_en }));
+}
+
+/** Avisa al servidor que esta sesión sigue abierta (lo llama cada app cada minuto). Nunca lanza error. */
+export async function marcarConexion(sistema: SistemaConexion): Promise<void> {
+  if (!supabase) return;
+  try {
+    await supabase.rpc("marcar_conexion", { p_sistema: sistema });
+  } catch {
+    /* sin conexión: se reintenta en el próximo aviso */
+  }
+}
+
+/** Al cerrar sesión, deja de aparecer en línea de inmediato. Nunca lanza error. */
+export async function marcarDesconexion(): Promise<void> {
+  if (!supabase) return;
+  try {
+    await supabase.rpc("marcar_desconexion");
+  } catch {
+    /* nada */
+  }
 }

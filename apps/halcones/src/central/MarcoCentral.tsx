@@ -39,7 +39,7 @@ export function MarcoCentral({ titulo, subtitulo, acciones, children, sinTurno }
         { a: "/central/turnos", texto: "Turnos de la Central", icono: "personas", seccion: "Gestión" },
         { a: "/central/lugares", texto: "Lugares y puntos fijos", icono: "pin" },
         { a: "/central/claves", texto: "Claves", icono: "filtro" },
-        ...(usuario.rol === "administrador" ? [{ a: "/central/personal", texto: "Personal y accesos", icono: "personas" as const }] : []),
+        ...(usuario.rol === "administrador" ? [{ a: "/central/personal", texto: "Administrador", icono: "personas" as const }] : []),
         ...(MODO_SERVIDOR ? [{ a: "/central/mi-cuenta", texto: "Mi cuenta", icono: "candado" as const }] : []),
         ...(puede(usuario.rol, "configurar") && !MODO_SERVIDOR ? [{ a: "/central/ajustes", texto: "Ajustes (demo)", icono: "ajustes" as const }] : []),
         // Vuelve a «¿Cómo deseas iniciar?» para entrar como patrullero (si el rol lo permite).
