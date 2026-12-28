@@ -27,6 +27,12 @@ import {
   cambioPuntos,
   cargaDeTrabajo,
   tiemposPorGrupo,
+  conteoPorHora,
+  franjaPico,
+  horaEnRango,
+  horasConDatos,
+  textoHorario,
+  type RangoHoras,
 } from "@plataforma/datos";
 import { LogoHalcones } from "@plataforma/ui";
 import { nombreMes, nombrePeriodo, useFiltros, type Periodo } from "./filtros";
@@ -46,14 +52,17 @@ function tituloPeriodo(periodo: Periodo, desde: number, hasta: number, mes: stri
 /** Junta todo lo que lleva el informe para el periodo y filtros elegidos en Análisis. */
 export function useInforme() {
   const { procedimientos, reportes, historialTurnos, moviles } = useDatos();
-  const { actual, anterior, estado, filtros } = useFiltros();
+  const { actual, anterior, estado, filtros, enHorario } = useFiltros();
   return useMemo(() => {
     const desde = filtros.desde ?? Date.now() - estado.periodo * DIA;
     const hasta = filtros.hasta ?? Date.now();
     const repPeriodo = reportes.filter((r) => {
       const t = Date.parse(r.creadoEn);
-      return t >= desde && t < hasta;
+      return t >= desde && t < hasta && enHorario(r.creadoEn);
     });
+    // Horario de los hechos: procedimientos y reportes de terreno del periodo (y del rango horario, si hay).
+    const porHora = conteoPorHora([...actual.filter((p) => p.estado !== "cancelado").map((p) => p.creadoEn), ...repPeriodo.map((r) => r.creadoEn)]);
+    const horario = { porHora, pico: franjaPico(porHora, 4), extremos: horasConDatos(porHora), rango: estado.horas };
     const zonas = zonasDeCalor(actual, anterior, repPeriodo);
     const claves = clavesConCambio(actual, anterior, 10);
     const validos = actual.filter((p) => p.estado !== "cancelado");
@@ -63,12 +72,14 @@ export function useInforme() {
       titulo: tituloPeriodo(estado.periodo, desde, hasta, estado.mes),
       filtrosActivos: [
         estado.semaforo !== "todos" ? `semáforo ${estado.semaforo}` : null,
+        estado.horas ? `de ${textoHorario(estado.horas)}` : null,
         estado.turno !== "todos" ? `turno ${TURNOS[estado.turno].etiqueta}` : null,
         estado.uv !== "todas" ? `UV ${String(estado.uv).padStart(2, "0")}` : null,
         estado.clave !== "todas" ? etiquetaClave(estado.clave) : null,
         estado.movil !== "todos" ? estado.movil : null,
         estado.origen !== "todos" ? (estado.origen === "terreno" ? "iniciados en terreno" : estado.origen === "planilla" ? "de la Planilla central" : "creados por la Central") : null,
       ].filter(Boolean) as string[],
+      horario,
       actual,
       r: resumen(actual),
       ra: resumen(anterior),
@@ -84,10 +95,39 @@ export function useInforme() {
       carga: cargaDeTrabajo(historialTurnos, actual, reportes, moviles, desde, hasta),
       recomendaciones: analizarPatrones(procedimientos, hasta, Math.max(28, Math.min(estado.periodo, 84)), reportes).recomendaciones.slice(0, 5),
     };
-  }, [procedimientos, reportes, historialTurnos, moviles, actual, anterior, estado, filtros.desde, filtros.hasta]);
+  }, [procedimientos, reportes, historialTurnos, moviles, actual, anterior, estado, filtros.desde, filtros.hasta, enHorario]);
 }
 
 export type DatosInforme = ReturnType<typeof useInforme>;
+
+/* ---------- Hechos por hora del día (SVG propio, se imprime sin internet) ---------- */
+
+function BarrasPorHora({ porHora, rango, pico }: { porHora: number[]; rango: RangoHoras | null; pico: RangoHoras | null }) {
+  const max = Math.max(1, ...porHora);
+  const W = 720, H = 150, base = 120, ancho = W / 24;
+  return (
+    <figure className="informe-doc__horas">
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Procedimientos y reportes por hora del día">
+        {porHora.map((n, h) => {
+          const alto = (n / max) * (base - 14);
+          const enPico = pico ? horaEnRango(h, pico) : false;
+          const fuera = rango ? !horaEnRango(h, rango) : false;
+          return (
+            <g key={h}>
+              <rect x={h * ancho + 3} y={base - alto} width={ancho - 6} height={Math.max(alto, n ? 1 : 0)} rx="2" fill={fuera ? "#D0D5DD" : enPico ? "#B42318" : "#2E5AAC"}>
+                <title>{`${String(h).padStart(2, "0")}:00 – ${String(h).padStart(2, "0")}:59: ${n}`}</title>
+              </rect>
+              {n > 0 && <text x={h * ancho + ancho / 2} y={base - alto - 3} textAnchor="middle" fontSize="9" fill="#475467">{n}</text>}
+              <text x={h * ancho + ancho / 2} y={base + 14} textAnchor="middle" fontSize="10" fill="#475467">{String(h).padStart(2, "0")}</text>
+            </g>
+          );
+        })}
+        <line x1="0" x2={W} y1={base} y2={base} stroke="#D0D5DD" />
+      </svg>
+      <figcaption className="informe-doc__nota">Hechos por hora del día (hora de Chile). En rojo, la franja de 4 horas con más hechos.{rango ? " En gris, las horas fuera del rango elegido." : ""}</figcaption>
+    </figure>
+  );
+}
 
 /* ---------- Mapa de zonas de calor (SVG propio, se imprime sin depender de internet) ---------- */
 
@@ -185,6 +225,7 @@ export function DocumentoInforme({ d, autor, demo, conDatos }: { d: DatosInforme
             <p className="informe-doc__antetitulo">Municipalidad de Conchalí · Dirección de Seguridad Pública</p>
             <h1>{d.mes ? "Informe mensual de gestión" : "Informe de gestión"}</h1>
             <p className="informe-doc__periodo">{d.titulo}</p>
+            <p className="informe-doc__periodo">Rango horario: {d.horario.rango ? `de ${textoHorario(d.horario.rango)}` : "las 24 horas"}</p>
             <p className="informe-doc__meta">
               Generado el {fechaHora(new Date().toISOString())} por {autor}
               {d.filtrosActivos.length > 0 ? ` · Filtros: ${d.filtrosActivos.join(", ")}` : ""}
@@ -313,6 +354,23 @@ export function DocumentoInforme({ d, autor, demo, conDatos }: { d: DatosInforme
 
       {/* Cuándo y con qué rapidez */}
       <section className="informe-doc__pagina">
+        <h2>Rango horario de los hechos</h2>
+        <p>
+          {d.horario.rango ? <>Este informe considera solo lo ocurrido <b>de {textoHorario(d.horario.rango)}</b>. </> : <>Este informe considera las 24 horas. </>}
+          {d.horario.extremos ? (
+            <>
+              Los procedimientos y reportes del periodo van de las <b>{String(d.horario.extremos.primera).padStart(2, "0")}:00</b> a las <b>{String(d.horario.extremos.ultima).padStart(2, "0")}:59</b>
+              {d.horario.pico ? (
+                <>
+                  ; la franja de 4 horas con más hechos es <b>de {textoHorario(d.horario.pico.rango)}</b>, con {numero(d.horario.pico.n)} ({porcentaje(d.horario.pico.parte)} del total).
+                </>
+              ) : "."}
+            </>
+          ) : (
+            "No hay hechos en el periodo."
+          )}
+        </p>
+        <BarrasPorHora porHora={d.horario.porHora} rango={d.horario.rango} pico={d.horario.pico?.rango ?? null} />
         <h2>Día y hora</h2>
         <p className="informe-doc__nota">Más oscuro = más procedimientos.</p>
         <MapaCalorHoras matriz={d.matriz} />

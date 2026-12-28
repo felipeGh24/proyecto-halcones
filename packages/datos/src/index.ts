@@ -10,6 +10,7 @@ export * from "./personal";
 export * from "./cliente";
 export { estadoSincronizacion, suscribirEstadoSincronizacion, type EstadoSincronizacion } from "./cliente-servidor";
 export * from "./indicadores";
+export * from "./rango-horario";
 export * from "./patrones";
 export * from "./puntos-interes";
 export * from "./puntos-fijos";

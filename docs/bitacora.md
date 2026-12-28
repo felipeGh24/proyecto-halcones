@@ -412,3 +412,10 @@ Revisión de Halcones con las reglas del plugin UI/UX Pro Max (accesibilidad, ta
 - La plataforma ahora responde en **https://sistema-halcones.vercel.app** (principal). Las direcciones anteriores siguen funcionando (`proyecto-halcones.vercel.app`, y también `halcones-cl` y `halcones-conchali`).
 - Supabase: Site URL `https://sistema-halcones.vercel.app/halcones/` y direcciones de retorno permitidas para `sistema-halcones` y `proyecto-halcones` (antes estaba en `localhost:3000`, y los enlaces del correo de confirmación no funcionaban).
 - Funciones `ingresar-usuario` y `crear-persona`: aceptan las direcciones nuevas. Los datos de ingreso que copia el administrador traen la dirección nueva.
+
+## 39 · La Central no veía al patrullero · íconos del mapa encimados (28-12-2026)
+
+- **Causa:** en la tabla de la operación (`entidades`) quedaron 73.362 reportes de la Planilla central de todo el año (subidos desde una copia local de un equipo de Administración). La carga inicial de cada app pedía todo por páginas con «offset»; las del final pasaban el tiempo máximo (errores 500/521), la app nunca terminaba de conectarse y el turno del patrullero no llegaba a la Central.
+- **Arreglo:** la operación no carga ni sube reportes de la planilla (viven en el archivo de Análisis, donde están todos). La carga inicial pide solo lo vigente y sin planilla: ~100 registros en 0,25 s. La copia local de cada equipo también los quita. No se borró nada del servidor.
+- **Mapa de la Central:** los íconos de lugares y puntos fijos que caen casi en el mismo punto se abren en abanico según el zoom, en vez de quedar uno encima del otro (`packages/mapa/src/separar.ts`).
+- Pruebas: `separar.test.ts`; e2e de Central, patrulla, mapa punto a punto y rango horario.

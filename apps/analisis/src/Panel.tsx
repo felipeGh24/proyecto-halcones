@@ -62,7 +62,7 @@ function Barrita({ valor, color = "#1D4ED8" }: { valor: number | null; color?: s
 }
 
 export function Panel() {
-  const { actual, anterior, filtros, estado } = useFiltros();
+  const { actual, anterior, filtros, estado, enHorario } = useFiltros();
   const r = useMemo(() => resumen(actual), [actual]);
   const ra = useMemo(() => resumen(anterior), [anterior]);
   const cumplimiento = useMemo(() => cumplimientoPorSemaforo(actual), [actual]);
@@ -128,8 +128,8 @@ export function Panel() {
   const carga = useMemo(() => cargaDeTrabajo(historialTurnos, actual, reportes, moviles, filtros.desde, filtros.hasta), [historialTurnos, actual, reportes, moviles, filtros.desde, filtros.hasta]);
   // Sin turnos cerrados (por ejemplo, lo traído de la planilla central): se cuenta la presencia por sus reportes.
   const presencia = useMemo(
-    () => reportes.filter((x) => (x.tipo === "patrullaje_preventivo" || x.tipo === "punto_estatico") && Date.parse(x.creadoEn) >= filtros.desde && Date.parse(x.creadoEn) < filtros.hasta).length,
-    [reportes, filtros.desde, filtros.hasta],
+    () => reportes.filter((x) => (x.tipo === "patrullaje_preventivo" || x.tipo === "punto_estatico") && Date.parse(x.creadoEn) >= filtros.desde && Date.parse(x.creadoEn) < filtros.hasta && enHorario(x.creadoEn)).length,
+    [reportes, filtros.desde, filtros.hasta, enHorario],
   );
   const [agrupar, setAgrupar] = useState<"turno" | "barrio" | "movil">("turno");
   const [verCarga, setVerCarga] = useState<"movil" | "patrullero">("movil");
@@ -159,7 +159,7 @@ export function Panel() {
     const m = new Map<string, { nombre: string; reportes: number; novedad: number; patrullaje: number; punto: number }>();
     for (const x of reportes) {
       const t = Date.parse(x.creadoEn);
-      if (t < filtros.desde || t >= filtros.hasta) continue;
+      if (t < filtros.desde || t >= filtros.hasta || !enHorario(x.creadoEn)) continue;
       const nombre = (x.patrullero || x.halcon || "").trim() || "(sin halcón)";
       const f = m.get(nombre) ?? { nombre, reportes: 0, novedad: 0, patrullaje: 0, punto: 0 };
       f.reportes++;
@@ -170,7 +170,7 @@ export function Panel() {
       m.set(nombre, f);
     }
     return [...m.values()].sort((a, b) => b.reportes - a.reportes);
-  }, [reportes, filtros.desde, filtros.hasta]);
+  }, [reportes, filtros.desde, filtros.hasta, enHorario]);
 
   return (
     <MarcoAnalisis titulo="Panel de jefatura" subtitulo={`${textoRango(estado)} · ${numero(r.total)} procedimientos`}>
