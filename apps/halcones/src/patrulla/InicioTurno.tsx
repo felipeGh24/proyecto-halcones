@@ -309,7 +309,7 @@ export function InicioTurno() {
           {gps?.estado === "no_disponible" && (
             <div className="gps-paso__estado" aria-live="polite">
               <Insignia tono="neutro">GPS no disponible</Insignia>
-              <p className="pequeno texto-2">Revisa que la ubicación del celular esté encendida. En esta vista de demostración puede que el navegador no la permita.</p>
+              <p className="pequeno texto-2">Revisa que la ubicación del celular esté encendida y que el navegador tenga permiso para usarla.</p>
               <Boton onClick={() => void permitirUbicacion()}>Volver a intentar</Boton>
             </div>
           )}
