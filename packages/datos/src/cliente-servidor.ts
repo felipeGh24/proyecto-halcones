@@ -2,7 +2,9 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { ClienteDemo, type ClienteDatos } from "./cliente";
 import { datosVacios, type DatosDemo } from "./demo/semilla";
 import { exigirServidor } from "./servidor";
-import { rolesDe, sesionActual } from "./auth";
+import { ACCESO, rolesDe, sesionActual } from "./auth";
+import { guardarArchivoLocal, juntarFilas, leerArchivoLocal, marcaDe, VIGENCIA_COPIA_MS } from "./archivo-local";
+import { senalDebil } from "./adjuntos";
 import type { Procedimiento, SuscripcionPush, Usuario } from "./tipos";
 import { reporteDesdePlanilla, type ReporteImportado } from "./planilla-filas";
 
@@ -98,6 +100,126 @@ const BORRADO = "\u0000borrado";
  * ya quitó por antigüedad). El analista lo recibe sin datos personales. Es de solo lectura.
  */
 const MODO_ANALISIS = typeof location !== "undefined" && location.pathname.startsWith("/analisis");
+
+const EPOCA = "1970-01-01T00:00:00Z";
+/** Unos segundos antes de la última marca, por si dos cambios llegaron en el mismo instante. */
+const desdeMarca = (marca: string) => new Date(new Date(marca).getTime() - 10_000).toISOString();
+
+/** Administración y jefatura ven el archivo completo; analistas, la versión estadística. */
+function alcanceCompleto(): boolean {
+  const u = sesionActual()?.usuario;
+  return !!u && rolesDe(u).some((r) => r === "administrador" || r === "jefatura");
+}
+
+/** Una sola descarga del archivo a la vez en el equipo (entre pestañas): la otra espera y usa la copia. */
+async function conCerrojo<T>(fn: () => Promise<T>): Promise<T> {
+  const locks = (globalThis.navigator as Navigator | undefined)?.locks;
+  if (!locks) return fn();
+  return locks.request("plataforma-archivo", fn) as Promise<T>;
+}
+
+async function leerMarcaLocal(dueno: string): Promise<number | null> {
+  const c = await leerArchivoLocal(dueno);
+  return c ? c.guardadoEn : null;
+}
+
+/**
+ * Baja el archivo de Análisis desde `desde`. La primera carga (decenas de miles de registros) va por tramos de
+ * 1.000 que la base sirve por índice, 6 a la vez; los cambios posteriores (pocos), de a una página.
+ */
+async function descargarArchivo(desde: string, completo: boolean, porTramos: boolean, alAvanzar?: (hechos: number, total: number) => void): Promise<Fila[]> {
+  const sb = exigirServidor();
+  type Corte = { actualizado_en: string; coleccion: string; id: string };
+  const cortes = porTramos ? await sb.rpc("archivo_cortes", { p_desde: desde, p_tam: 1000 }) : null;
+  const paginas: Fila[][] = [];
+  if (cortes && !cortes.error) {
+    const lista = (cortes.data ?? []) as Corte[];
+    const tramos = Array.from({ length: lista.length + 1 }, (_, k) => ({ tras: lista[k - 1] ?? null, hasta: lista[k] ?? null }));
+    const total = lista.length * 1000 + 1000;
+    let recibidos = 0;
+    if (tramos.length > 1) alAvanzar?.(0, total);
+    let siguiente = 0;
+    const trabajador = async () => {
+      while (siguiente < tramos.length) {
+        const k = siguiente++;
+        const t = tramos[k];
+        let r = null as Awaited<ReturnType<typeof sb.rpc>> | null;
+        for (let intento = 0; intento < 3; intento++) {
+          r = await sb.rpc("archivo_tramo", {
+            p_desde: desde,
+            p_tras_t: t.tras?.actualizado_en ?? null,
+            p_tras_c: t.tras?.coleccion ?? null,
+            p_tras_id: t.tras?.id ?? null,
+            p_hasta_t: t.hasta?.actualizado_en ?? null,
+            p_hasta_c: t.hasta?.coleccion ?? null,
+            p_hasta_id: t.hasta?.id ?? null,
+          });
+          if (!r.error) break;
+          await new Promise((res) => setTimeout(res, 800 * (intento + 1)));
+        }
+        if (!r || r.error) throw r?.error ?? new Error("archivo_tramo");
+        paginas[k] = ((r.data ?? []) as Fila[]).map((f) => ({ ...f, borrado: false }));
+        recibidos += paginas[k].length;
+        if (tramos.length > 1) alAvanzar?.(Math.min(recibidos, total), Math.max(total, recibidos));
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(6, tramos.length) }, trabajador));
+  } else {
+    const pagina = (i: number) =>
+      completo
+        ? sb.from("archivo").select("coleccion, id, datos, actualizado_en").gt("actualizado_en", desde).order("actualizado_en").order("coleccion").order("id").range(i, i + 999)
+        : sb.rpc("archivo_estadistico", { p_desde: desde }).range(i, i + 999);
+    for (let i = 0; ; i += 1000) {
+      const r = await pagina(i);
+      if (r.error) throw r.error;
+      const lote = ((r.data ?? []) as Fila[]).map((f) => ({ ...f, borrado: false }));
+      paginas.push(lote);
+      if (lote.length < 1000) break;
+    }
+  }
+  return paginas.flat();
+}
+
+let precargando = false;
+
+/**
+ * Baja el archivo de Análisis en segundo plano mientras se trabaja en la Central o el Mapa en vivo, para que al
+ * abrir Análisis aparezca todo al instante. Solo para quienes tienen Análisis, en computador y con buena señal
+ * (nunca en el celular del patrullero). Después, cada 15 minutos, trae solo lo nuevo.
+ */
+export function precargarArchivo(): void {
+  if (precargando || MODO_ANALISIS || typeof window === "undefined" || typeof indexedDB === "undefined") return;
+  const u = sesionActual()?.usuario;
+  if (!u || !rolesDe(u).some((r) => ACCESO.analisis.includes(r))) return;
+  if (location.pathname.includes("/patrulla") || senalDebil()) return;
+  if (window.matchMedia?.("(pointer: coarse)").matches && window.innerWidth < 900) return;
+  precargando = true;
+  const pasada = async () => {
+    const { data } = await exigirServidor().auth.getSession();
+    const uid = data.session?.user?.id;
+    if (!uid) return;
+    const completo = alcanceCompleto();
+    const dueno = `${uid}:${completo ? "completo" : "estadistico"}`;
+    // Si Análisis está abierto en otra pestaña bajándolo, no se repite.
+    const locks = (globalThis.navigator as Navigator | undefined)?.locks;
+    const hacer = async () => {
+      const copia = await leerArchivoLocal(dueno);
+      if (copia && Date.now() - copia.guardadoEn < VIGENCIA_COPIA_MS) {
+        const nuevas = await descargarArchivo(desdeMarca(copia.marca), completo, false);
+        if (nuevas.length) await guardarArchivoLocal({ dueno, marca: marcaDe(nuevas, copia.marca), guardadoEn: copia.guardadoEn, filas: juntarFilas(copia.filas, nuevas) });
+        return;
+      }
+      const todas = await descargarArchivo(EPOCA, completo, true);
+      await guardarArchivoLocal({ dueno, marca: marcaDe(todas), guardadoEn: Date.now(), filas: todas });
+    };
+    if (locks) await locks.request("plataforma-archivo", { ifAvailable: true }, async (l) => (l ? hacer() : undefined));
+    else await hacer();
+  };
+  const correr = () => void pasada().catch(() => undefined);
+  // Se espera a que la operación termine de cargar, para no competir con ella.
+  setTimeout(correr, 15_000);
+  setInterval(correr, 15 * 60_000);
+}
 const CLAVE_ULTIMA_SYNC = "plataforma.servidor.ultimaSync";
 const AL_FINAL = new Set<Coleccion>(["procedimientos", "mensajes", "personal"]);
 
@@ -498,83 +620,66 @@ export function crearClienteServidor(): ClienteDatos {
       return nuevas;
     }
 
+    /** Todo el archivo en memoria (para guardar la copia local junto con los cambios nuevos). */
+    private filasArchivo: Fila[] = [];
+
     private async cargarArchivo(inicial: boolean) {
-      const sb = exigirServidor();
-      const u = sesionActual()?.usuario;
-      const completo = !!u && rolesDe(u).some((r) => r === "administrador" || r === "jefatura");
-      const desde = inicial || !this.marca ? "1970-01-01T00:00:00Z" : new Date(new Date(this.marca).getTime() - 10_000).toISOString();
-      const pagina = (i: number) =>
-        completo
-          ? sb.from("archivo").select("coleccion, id, datos, actualizado_en").gt("actualizado_en", desde).order("actualizado_en").order("coleccion").order("id").range(i, i + 999)
-          : sb.rpc("archivo_estadistico", { p_desde: desde }).range(i, i + 999);
-      const paginas: Fila[][] = [];
-      // La primera carga (decenas de miles de registros) va por tramos de 1.000 que la base sirve por índice:
-      // se piden 6 a la vez y se muestra el avance. Con «offset», las páginas del final pasaban el tiempo máximo.
-      type Corte = { actualizado_en: string; coleccion: string; id: string };
-      const cortes = inicial ? await sb.rpc("archivo_cortes", { p_desde: desde, p_tam: 1000 }) : null;
-      if (cortes && !cortes.error) {
-        const lista = (cortes.data ?? []) as Corte[];
-        const tramos = Array.from({ length: lista.length + 1 }, (_, k) => ({ tras: lista[k - 1] ?? null, hasta: lista[k] ?? null }));
-        const total = lista.length * 1000 + 1000;
-        let recibidos = 0;
-        if (tramos.length > 1) fijarEstado({ carga: { hechos: 0, total } });
-        let siguiente = 0;
-        const trabajador = async () => {
-          while (siguiente < tramos.length) {
-            const k = siguiente++;
-            const t = tramos[k];
-            let r = null as Awaited<ReturnType<typeof sb.rpc>> | null;
-            for (let intento = 0; intento < 3; intento++) {
-              r = await sb.rpc("archivo_tramo", {
-                p_desde: desde,
-                p_tras_t: t.tras?.actualizado_en ?? null,
-                p_tras_c: t.tras?.coleccion ?? null,
-                p_tras_id: t.tras?.id ?? null,
-                p_hasta_t: t.hasta?.actualizado_en ?? null,
-                p_hasta_c: t.hasta?.coleccion ?? null,
-                p_hasta_id: t.hasta?.id ?? null,
-              });
-              if (!r.error) break;
-              await new Promise((res) => setTimeout(res, 800 * (intento + 1)));
+      const completo = alcanceCompleto();
+      const dueno = `${this.uid}:${completo ? "completo" : "estadistico"}`;
+      // Si la Central o el Mapa en vivo lo están bajando en segundo plano, se espera y se usa esa copia.
+      await conCerrojo(async () => {
+        if (inicial) {
+          const copia = await leerArchivoLocal(dueno);
+          if (copia && copia.filas.length) {
+            // Se muestra al instante lo guardado en el equipo; después se pide solo lo nuevo.
+            await this.mostrarArchivo(copia.filas as Fila[], true);
+            const vencida = Date.now() - copia.guardadoEn > VIGENCIA_COPIA_MS;
+            if (vencida) {
+              // Copia de hace horas: se vuelve a bajar entera sin barra (lo quitado en la planilla también se quita).
+              const todas = await descargarArchivo(EPOCA, completo, true);
+              await this.mostrarArchivo(todas, true);
+              await guardarArchivoLocal({ dueno, marca: marcaDe(todas), guardadoEn: Date.now(), filas: todas });
+            } else {
+              const nuevas = await descargarArchivo(desdeMarca(copia.marca), completo, false);
+              await this.mostrarArchivo(nuevas, false);
+              if (nuevas.length) await guardarArchivoLocal({ dueno, marca: marcaDe(nuevas, copia.marca), guardadoEn: copia.guardadoEn, filas: this.filasArchivo });
             }
-            if (!r || r.error) throw r?.error ?? new Error("archivo_tramo");
-            paginas[k] = ((r.data ?? []) as Fila[]).map((f) => ({ ...f, borrado: false }));
-            recibidos += paginas[k].length;
-            if (tramos.length > 1) fijarEstado({ carga: { hechos: Math.min(recibidos, total), total: Math.max(total, recibidos) } });
+            return;
           }
-        };
-        try {
-          await Promise.all(Array.from({ length: Math.min(6, tramos.length) }, trabajador));
-        } finally {
-          fijarEstado({ carga: null });
         }
-      } else {
-        // Cambios desde la última pasada (pocos), o un servidor sin los tramos: de a una página.
-        for (let i = 0; ; i += 1000) {
-          const r = await pagina(i);
-          if (r.error) throw r.error;
-          const lote = ((r.data ?? []) as Fila[]).map((f) => ({ ...f, borrado: false }));
-          paginas.push(lote);
-          if (lote.length < 1000) break;
+        const desde = inicial || !this.marca ? EPOCA : desdeMarca(this.marca);
+        const filas = await descargarArchivo(desde, completo, inicial, inicial ? (hechos, total) => fijarEstado({ carga: { hechos, total } }) : undefined);
+        if (inicial) fijarEstado({ carga: null });
+        await this.mostrarArchivo(filas, inicial);
+        if (inicial || filas.length) {
+          const previa = await leerMarcaLocal(dueno);
+          await guardarArchivoLocal({ dueno, marca: marcaDe(this.filasArchivo), guardadoEn: inicial ? Date.now() : (previa ?? Date.now()), filas: this.filasArchivo });
         }
-      }
-      const filas: Fila[] = paginas.flat();
-      // La flota (nombres de los móviles) viene de la operación.
-      const { data: flota } = await sb.from("entidades").select("coleccion, id, datos, borrado, actualizado_en").eq("coleccion", "moviles");
-      if (inicial) {
-        const vacio = datosVacios();
-        this.datos = { ...vacio, moviles: [], actualizadoEn: Date.now() };
-        this.ultimo.clear();
-      }
-      this.aplicarLote([...((flota ?? []) as Fila[]), ...filas]);
-      this.listo = true;
-      fijarEstado({ listo: true, conectado: true });
-      this.publicar();
+      });
       if (inicial) {
         setInterval(() => {
           if (this.uid) void this.cargarArchivo(false).catch(() => fijarEstado({ conectado: false }));
         }, 60_000);
       }
+    }
+
+    /** Pone en pantalla el archivo (entero si `reemplazar`, o solo los cambios) junto con la flota de la operación. */
+    private async mostrarArchivo(filas: Fila[], reemplazar: boolean) {
+      const sb = exigirServidor();
+      // La flota (nombres de los móviles) viene de la operación.
+      const { data: flota } = await sb.from("entidades").select("coleccion, id, datos, borrado, actualizado_en").eq("coleccion", "moviles");
+      if (reemplazar) {
+        const vacio = datosVacios();
+        this.datos = { ...vacio, moviles: [], actualizadoEn: Date.now() };
+        this.ultimo.clear();
+        this.filasArchivo = filas;
+      } else {
+        this.filasArchivo = juntarFilas(this.filasArchivo, filas) as Fila[];
+      }
+      this.aplicarLote([...((flota ?? []) as Fila[]), ...filas]);
+      this.listo = true;
+      fijarEstado({ listo: true, conectado: true });
+      this.publicar();
     }
 
     private programarEnvio() {
