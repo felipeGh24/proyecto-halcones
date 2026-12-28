@@ -185,7 +185,7 @@ let precargando = false;
 /**
  * Baja el archivo de Análisis en segundo plano mientras se trabaja en la Central o el Mapa en vivo, para que al
  * abrir Análisis aparezca todo al instante. Solo para quienes tienen Análisis, en computador y con buena señal
- * (nunca en el celular del patrullero). Después, cada 15 minutos, trae solo lo nuevo.
+ * (nunca en el celular del patrullero). Parte al iniciar sesión y después, cada 15 minutos, trae solo lo nuevo.
  */
 export function precargarArchivo(): void {
   if (precargando || MODO_ANALISIS || typeof window === "undefined" || typeof indexedDB === "undefined") return;
@@ -216,8 +216,8 @@ export function precargarArchivo(): void {
     else await hacer();
   };
   const correr = () => void pasada().catch(() => undefined);
-  // Se espera a que la operación termine de cargar, para no competir con ella.
-  setTimeout(correr, 15_000);
+  // Se llama cuando la operación ya cargó (es liviana): parte de inmediato.
+  setTimeout(correr, 0);
   setInterval(correr, 15 * 60_000);
 }
 const CLAVE_ULTIMA_SYNC = "plataforma.servidor.ultimaSync";
@@ -356,6 +356,8 @@ export function crearClienteServidor(): ClienteDatos {
         }
         await this.cargarTodo();
         this.escucharCambios();
+        // Apenas se inicia sesión, el archivo de Análisis empieza a bajarse en segundo plano.
+        precargarArchivo();
       } catch {
         fijarEstado({ conectado: false });
         this.reintento = setTimeout(() => {
