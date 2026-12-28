@@ -20,7 +20,7 @@ async function cargarSecretos() {
 
 type Json = Record<string, any>;
 interface Aviso {
-  tipo: "despacho" | "apoyo" | "mensaje" | "reporte" | "prueba";
+  tipo: "despacho" | "apoyo" | "apoyo_en_camino" | "mensaje" | "reporte" | "prueba";
   /** Pantalla que abre la notificación. */
   destino: "patrulla" | "central";
   procedimientoId?: string;
@@ -146,6 +146,19 @@ Deno.serve(async (req) => {
           titulo: `${u.aCargo ? "Te despacharon" : "Te enviaron de apoyo"}: ${clave}`,
           cuerpo: `${p.direccion}${p.descripcion ? ` — ${recortar(p.descripcion, 90)}` : ""}`,
         });
+      }
+      // Quien pidió apoyo se entera de qué unidades van (despachadas por la Central o que respondieron «Voy en apoyo»).
+      if (p.apoyoDe && anterior) {
+        const antesApoyo = new Set(((anterior.unidades ?? []) as Json[]).filter(activa).map((u) => u.id));
+        const van = ((p.unidades ?? []) as Json[]).filter((u) => activa(u) && u.id !== p.apoyoDe.unidadId);
+        if (van.some((u) => !antesApoyo.has(u.id))) {
+          const pidio = await usuariosDeUnidades(org, [p.apoyoDe.unidadId]);
+          enviados += await enviar(pidio, {
+            ...base, tipo: "apoyo_en_camino", destino: "patrulla", unidadId: p.apoyoDe.unidadId,
+            titulo: `🚓 Apoyo en camino: ${van.length === 1 ? "va 1 unidad" : `van ${van.length} unidades`} a tu 76`,
+            cuerpo: van.map((u) => `${u.nombre} (${u.patrullero})`).join(" · "),
+          });
+        }
       }
     }
   } else if (coleccion === "mensajes" && !anterior) {
