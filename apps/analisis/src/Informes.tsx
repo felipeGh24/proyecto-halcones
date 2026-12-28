@@ -1,4 +1,4 @@
-import { ESTADOS, fechaHora, infoDeClave, numero, obtenerClave, puede, tiemposDe, TURNOS, turnoDe, type Procedimiento } from "@plataforma/datos";
+import { ESTADOS, fechaHora, infoDeClave, numero, obtenerClave, puede, textoHorario, tiemposDe, TURNOS, turnoDe, type Procedimiento } from "@plataforma/datos";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Boton, Tarjeta, useSesion, useUsuario } from "@plataforma/ui";
@@ -90,7 +90,7 @@ export function Informes() {
         )}
         <div className="informes">
           <Tarjeta
-            titulo={estado.mes ? `Informe mensual · ${textoRango(estado)}` : `Informe de gestión · ${PERIODOS.find((p) => p.valor === estado.periodo)?.texto ?? ""}`}
+            titulo={estado.mes ? `Informe mensual · ${textoRango(estado)}` : `Informe de gestión · ${PERIODOS.find((p) => p.valor === estado.periodo)?.texto ?? ""}${estado.horas ? ` · de ${textoHorario(estado.horas)}` : ""}`}
             subtitulo={`${d.titulo} · ${numero(actual.length)} procedimientos. Elige arriba un mes completo o un periodo: diario, semanal, mensual, trimestral, semestral o anual.`}
             acciones={
               <div className="informes__acciones">

@@ -81,7 +81,7 @@ function exportarCsv(filas: ReporteTipificado[]) {
  */
 export function Reportes() {
   const { reportes, procedimientos } = useDatos();
-  const { filtros, estado } = useFiltros();
+  const { filtros, estado, enHorario } = useFiltros();
   const usuario = useUsuario();
   const puedeEditar = usuario.rol === "administrador" || usuario.rol === "jefatura" || usuario.rol === "analista";
   const [version, setVersion] = useState(0); // cambia al editar palabras clave
@@ -102,7 +102,7 @@ export function Reportes() {
     return reportes
       .filter((r) => {
         const t = new Date(r.creadoEn).getTime();
-        return t >= filtros.desde && t < filtros.hasta;
+        return t >= filtros.desde && t < filtros.hasta && enHorario(r.creadoEn);
       })
       .map((r) => {
         const texto = textoCompleto(r);
@@ -118,7 +118,7 @@ export function Reportes() {
         return { ...r, texto, clave, tip } as ReporteTipificado;
       })
       .sort((a, b) => b.creadoEn.localeCompare(a.creadoEn));
-  }, [reportes, procedimientos, filtros.desde, filtros.hasta, version]);
+  }, [reportes, procedimientos, filtros.desde, filtros.hasta, enHorario, version]);
 
   const halcones = useMemo(() => [...new Set(delPeriodo.map((r) => r.halcon ? `${r.halcon} · ${r.patrullero}` : r.patrullero))].sort((a, b) => a.localeCompare(b, "es", { numeric: true })), [delPeriodo]);
 

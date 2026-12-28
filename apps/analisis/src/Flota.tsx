@@ -49,7 +49,7 @@ export function Flota() {
   const conDatos = puede(usuario.rol, "ver_datos_personales");
 
   return (
-    <MarcoAnalisis titulo="Flota" subtitulo={`${textoRango(estado)} · checklist y uso de cada móvil, desde la app del patrullero`}>
+    <MarcoAnalisis titulo="Flota" subtitulo={`${textoRango(estado, true)} · checklist y uso de cada móvil, desde la app del patrullero${estado.horas ? " (el rango horario no se aplica: se miran turnos completos)" : ""}`}>
       <div className="analisis">
         <BarraFiltros />
         {f.turnos === 0 ? (

@@ -122,7 +122,7 @@ async function leerXlsx(archivo: File): Promise<{ hoja: string; filas: FilaLeida
  */
 export function Planilla() {
   const { procedimientos, reportes } = useDatos();
-  const { filtros: periodo, estado } = useFiltros();
+  const { filtros: periodo, estado, enHorario } = useFiltros();
   const usuario = useUsuario();
   const conDatos = puede(usuario.rol, "ver_datos_personales");
   const puedeExportar = puede(usuario.rol, "exportar");
@@ -137,7 +137,7 @@ export function Planilla() {
   };
 
   const todas = useMemo(() => filasPlanilla(procedimientos, reportes), [procedimientos, reportes]);
-  const delPeriodo = useMemo(() => todas.filter((x) => x.t >= periodo.desde && x.t < periodo.hasta), [todas, periodo.desde, periodo.hasta]);
+  const delPeriodo = useMemo(() => todas.filter((x) => x.t >= periodo.desde && x.t < periodo.hasta && enHorario(x.t)), [todas, periodo.desde, periodo.hasta, enHorario]);
   const halcones = useMemo(() => [...new Set(delPeriodo.map((x) => x.halcon).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es", { numeric: true })), [delPeriodo]);
   const filas = useMemo(() => {
     const q = f.texto.trim().toLowerCase();

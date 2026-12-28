@@ -101,6 +101,17 @@ const MODO_ANALISIS = typeof location !== "undefined" && location.pathname.start
 const CLAVE_ULTIMA_SYNC = "plataforma.servidor.ultimaSync";
 const AL_FINAL = new Set<Coleccion>(["procedimientos", "mensajes", "personal"]);
 
+/**
+ * Los reportes de la Planilla central viven en el archivo de Análisis, no en la operación. Si llegan a la
+ * operación (por ejemplo, desde una copia vieja de un equipo), la carga inicial de todos los equipos se hace
+ * enorme y no termina: la Central deja de ver a los patrulleros. Por eso la operación nunca los carga ni los sube.
+ */
+function esDePlanilla(coleccion: string, datos: unknown): boolean {
+  return coleccion === "reportes" && (datos as { origen?: string } | null)?.origen === "planilla";
+}
+/** Filtro del servidor para lo mismo: todo menos los reportes que vienen de la planilla. */
+const SIN_PLANILLA = "coleccion.neq.reportes,datos->>origen.is.null,datos->>origen.neq.planilla";
+
 interface Fila {
   coleccion: Coleccion;
   id: string;
@@ -256,15 +267,22 @@ export function crearClienteServidor(): ClienteDatos {
       const filas: Fila[] = [];
       for (let desde = 0; ; desde += 1000) {
         // La operación solo guarda el último mes (lo anterior está en el archivo de Análisis).
+        // Solo lo vigente (lo borrado no hace falta al empezar) y sin los reportes de la planilla.
         const { data, error } = await sb
           .from("entidades")
           .select("coleccion, id, datos, borrado, actualizado_en")
+          .eq("borrado", false)
+          .or(SIN_PLANILLA)
           .order("actualizado_en", { ascending: true })
+          .order("coleccion", { ascending: true })
+          .order("id", { ascending: true })
           .range(desde, desde + 999);
         if (error) throw error;
         filas.push(...((data ?? []) as Fila[]));
         if (!data || data.length < 1000) break;
       }
+      // La copia de este equipo tampoco guarda reportes de la planilla (se quitan sin borrarlos del servidor).
+      this.datos.reportes = (this.datos.reportes ?? []).filter((x) => !esDePlanilla("reportes", x));
       // Primera vez en el servidor: se sube la flota base para que todos partan de lo mismo.
       const hayFlota = filas.some((f) => f.coleccion === "moviles" && !f.borrado);
       if (!hayFlota && this.datos.moviles.length === 0) this.datos.moviles = datosVacios().moviles;
@@ -304,6 +322,7 @@ export function crearClienteServidor(): ClienteDatos {
         .from("entidades")
         .select("coleccion, id, datos, borrado, actualizado_en")
         .gt("actualizado_en", desde)
+        .or(SIN_PLANILLA)
         .order("actualizado_en", { ascending: true })
         .limit(2000);
       if (error) {
@@ -321,6 +340,7 @@ export function crearClienteServidor(): ClienteDatos {
     }
 
     private aplicarFila(f: Fila, inicial = false) {
+      if (!MODO_ANALISIS && !f.borrado && esDePlanilla(f.coleccion, f.datos)) return;
       const clave = `${f.coleccion}/${f.id}`;
       if (f.actualizado_en && f.actualizado_en > this.marca) this.marca = f.actualizado_en;
       // Si aquí hay un cambio sin enviar sobre el mismo registro, gana el de este equipo (se enviará).
@@ -567,6 +587,7 @@ export function crearClienteServidor(): ClienteDatos {
       const vistos = new Set<string>();
       for (const c of ARREGLOS) {
         for (const x of this.coleccion(c)) {
+          if (esDePlanilla(c, x)) continue;
           const clave = `${c}/${x.id}`;
           vistos.add(clave);
           const j = canonico(x);
