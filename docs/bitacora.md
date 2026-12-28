@@ -399,3 +399,10 @@ Revisión de Halcones con las reglas del plugin UI/UX Pro Max (accesibilidad, ta
 - **Pedir apoyo:** ahora suena la sirena en el celular de **todos los patrulleros en turno** (no solo en la Central), con pantalla roja, distancia, mapa, Waze y Google Maps. Cada uno responde «Voy en apoyo» (queda enviado y la Central lo ve; si estaba en colación u otra actividad, la deja) o «No puedo ir». Con la app en segundo plano llega como notificación del sistema. Vigencia: 20 minutos.
 - **Ventanas en el celular:** usan la altura visible de la pantalla (dvh). Con 100vh la barra del navegador tapaba el pie de la ventana y no se alcanzaba «Cerrar turno y salir»; ahora el pie queda fijo abajo.
 - **Sirena:** nuevo sonido de sirena de emergencia (barrido 600–1.450 Hz, Web Audio, sin archivos) para despachos, apoyo y la Central. El audio se habilita con el primer toque en la app (requisito de los celulares). En «Mi turno», botón **Escuchar sirena** además de la prueba con pantalla bloqueada.
+
+## 36 · Módulo Administrador: conectados y agregar personas (28-12-2026)
+
+- **«Personal y accesos» pasa a llamarse «Administrador»** en el menú de la Central (solo administrador).
+- **Conectados:** cada sistema (Central, app del patrullero, Mapa en vivo, Análisis) avisa al servidor cada minuto mientras la sesión está abierta y visible. El administrador ve cuántos hay en línea por sistema, desde qué hora y, para quien no está, cuándo se conectó por última vez. Al cerrar sesión deja de aparecer de inmediato; si cierra la app sin salir, a los 3 minutos. Tabla `conexiones` aparte para no llenar la auditoría (migración `0030_conectados.sql`). La ven administración, supervisión y jefatura.
+- **Agregar persona:** el administrador crea la cuenta con nombre, correo y/o nombre de usuario, rol y móvil habitual. Queda aprobada al tiro con una contraseña temporal que se muestra una sola vez, con botón para copiar los datos de ingreso. Sin correo, ingresa con el nombre de usuario. Función de Supabase `crear-persona` (verifica que quien llama sea administrador activo; queda en el registro como «Creó la cuenta»).
+- Pruebas: `conectados.test.ts` (en línea, salida, hace cuánto).

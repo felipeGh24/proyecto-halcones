@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
-import { AVISO_INACTIVIDAD_MS, cerrarSesion, permiteRoles, registrarActividad, rolesDe, rolParaModo, restanteSesion, sesionActual, tieneAlgunAcceso, tieneAcceso, type Rol, type Sesion, type Sistema } from "@plataforma/datos";
+import { AVISO_INACTIVIDAD_MS, cerrarSesion, marcarConexion, permiteRoles, registrarActividad, rolesDe, rolParaModo, restanteSesion, sesionActual, tieneAlgunAcceso, tieneAcceso, type Rol, type Sesion, type Sistema } from "@plataforma/datos";
 
 interface ContextoSesion {
   sesion: Sesion | null;
@@ -34,6 +34,26 @@ export function ProveedorSesion({ sistema, children }: { sistema: Sistema; child
       clearInterval(t);
     };
   }, [sesion]);
+
+  // «Conectados ahora»: mientras la sesión está abierta y la pantalla visible, avisa al servidor cada minuto
+  // en qué sistema está la persona (Central, app del patrullero, mapa en vivo o análisis).
+  const conServidor = sesion?.modo === "supabase";
+  const idUsuario = sesion?.usuario.id;
+  useEffect(() => {
+    if (!conServidor || !idUsuario) return;
+    const avisar = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      const enPatrulla = typeof location !== "undefined" && /\/patrulla(\/|$)/.test(location.pathname + location.hash);
+      void marcarConexion(sistema === "halcones" ? (enPatrulla ? "patrulla" : "central") : sistema);
+    };
+    avisar();
+    const t = setInterval(avisar, 60_000);
+    document.addEventListener("visibilitychange", avisar);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", avisar);
+    };
+  }, [conServidor, idUsuario, sistema]);
 
   const entrar = useCallback((s: Sesion) => setSesion(s), []);
   const salir = useCallback(() => {

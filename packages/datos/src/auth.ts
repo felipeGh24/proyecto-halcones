@@ -1,3 +1,4 @@
+import { marcarDesconexion } from "./personal";
 import type { Rol, Sesion, Sistema, Usuario } from "./tipos";
 import { CLAVE_PUBLICA, MODO_SERVIDOR, URL_SERVIDOR, mensajeDeError, supabase } from "./servidor";
 
@@ -378,7 +379,9 @@ export function cerrarSesion() {
     } catch {
       /* nada */
     }
-    void supabase.auth.signOut();
+    // Primero deja de aparecer «en línea» (con la sesión todavía válida) y después cierra la sesión.
+    const sb = supabase;
+    void marcarDesconexion().finally(() => void sb.auth.signOut());
   }
 }
 
