@@ -1,4 +1,5 @@
 import { colorCapa } from "./FiltrosMapa";
+import { desplazamientos } from "./separar";
 import { useEffect, useRef, useState } from "react";
 import {
   Map as MapaGL,
@@ -738,6 +739,24 @@ export function Mapa({
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listo, firmaFijos, resaltado]);
+
+  // Íconos de lugares y puntos fijos que quedan uno encima del otro: se abren en abanico según el zoom.
+  useEffect(() => {
+    const m = mapa.current;
+    if (!m || !listo) return;
+    const separar = () => {
+      const marcas = [...puntosHtml.current, ...fijosHtml.current];
+      const d = desplazamientos(marcas.map((x) => m.project(x.getLngLat())));
+      marcas.forEach((x, i) => x.setOffset(d[i]));
+    };
+    separar();
+    m.on("zoomend", separar);
+    m.on("resize", separar);
+    return () => {
+      m.off("zoomend", separar);
+      m.off("resize", separar);
+    };
+  }, [listo, firmaPuntos, firmaFijos, resaltado]);
 
   // Marcador arrastrable para la ubicación exacta.
   useEffect(() => {
