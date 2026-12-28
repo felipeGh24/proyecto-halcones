@@ -3,6 +3,8 @@ import {
   cargarPuntosPlanilla,
   calorDe,
   calorDeProcedimientos,
+  cargarFicha,
+  puntosDeProcedimientos,
   filtrar,
   filtrarCalor,
   FILTRO_CALOR_INICIAL,
@@ -16,7 +18,7 @@ import {
   type PuntoPlanilla,
   type Semaforo as TipoSemaforo,
 } from "@plataforma/datos";
-import { FiltrosCalor, Mapa } from "@plataforma/mapa";
+import { FiltrosCalor, Mapa, useFichaPunto, useReproduccion } from "@plataforma/mapa";
 import { Segmentos, useUsuario } from "@plataforma/ui";
 import { MarcoGeo } from "./MarcoGeo";
 
@@ -59,9 +61,13 @@ export function Historico() {
     () => (conPlanilla && semaforo === "todos" ? filtrarCalor(planilla, { ...filtroCalor, dias: Number(periodo) }, hasta) : []),
     [planilla, conPlanilla, filtroCalor, semaforo, periodo], // eslint-disable-line react-hooks/exhaustive-deps
   );
+  // Avance en el tiempo sobre todo lo del periodo (procedimientos + planilla).
+  const todos = useMemo(() => [...puntosDeProcedimientos(lista), ...dePlanilla], [lista, dePlanilla]);
+  const repro = useReproduccion(todos);
+  const ficha = useFichaPunto((id) => cargarFicha(id, reportes, procedimientos));
   const calor = useMemo(
-    () => [...calorDeProcedimientos(lista, filtroCalor.gravedad), ...calorDe(dePlanilla, filtroCalor.gravedad)],
-    [lista, dePlanilla, filtroCalor.gravedad],
+    () => (repro.activo ? calorDe(repro.visibles, filtroCalor.gravedad) : [...calorDeProcedimientos(lista, filtroCalor.gravedad), ...calorDe(dePlanilla, filtroCalor.gravedad)]),
+    [repro.activo, repro.visibles, lista, dePlanilla, filtroCalor.gravedad],
   );
   const porUV = useMemo(() => [...lista.map((p) => ({ uv: p.unidadVecinal, barrio: p.barrio })), ...dePlanilla.map((p) => ({ uv: p.uv, barrio: p.barrio }))], [lista, dePlanilla]);
   const top = useMemo(() => ranking(porUV.filter((x) => x.uv != null), (x) => x.uv as number, 10), [porUV]);
@@ -133,7 +139,17 @@ export function Historico() {
           </div>
         </aside>
         <section className="geo__mapa ui-tarjeta">
-          <Mapa calor={calor} radioCalor={filtroCalor.radio} puntosCalor={filtroCalor.puntos} etiquetas={{ barrios: true }} capas={{ calor: true, procedimientos: false, moviles: false, recorridos: false }} />
+          <Mapa
+            calor={calor}
+            radioCalor={filtroCalor.radio}
+            puntosCalor={filtroCalor.puntos}
+            onPuntoCalor={ficha.abrir}
+            puntoCalorSeleccionado={ficha.id}
+            etiquetas={{ barrios: true }}
+            capas={{ calor: true, procedimientos: false, moviles: false, recorridos: false }}
+          />
+          {ficha.panel}
+          <div className="historico__tiempo">{repro.control}</div>
         </section>
       </div>
     </MarcoGeo>

@@ -791,10 +791,11 @@ export class ClienteDemo implements ClienteDatos {
   enviarMensaje(m: { procedimientoId: string | null; texto: string; urgente?: boolean; unidadId?: string }, por: Usuario, deCentral: boolean): Mensaje {
     const texto = m.texto.trim().slice(0, 500);
     if (!texto) throw new Error("Escribe el mensaje");
-    if (!m.procedimientoId && !deCentral) throw new Error("Solo la Central envía avisos a toda la flota");
+    // Sin procedimiento, el patrullero solo escribe a la Central desde su unidad (por ejemplo, el resultado de la prueba de terreno).
+    if (!m.procedimientoId && !deCentral && !m.unidadId) throw new Error("Solo la Central envía avisos a toda la flota");
     const msg: Mensaje = { id: `msg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, procedimientoId: m.procedimientoId, deCentral, deUsuarioId: por.id, deNombre: por.nombre, unidadId: m.unidadId, texto, en: new Date().toISOString(), ...(m.urgente ? { urgente: true } : {}) };
     this.datos.mensajes = [...(this.datos.mensajes ?? []), msg].slice(-500);
-    if (!m.procedimientoId) this.anotar(por, "aviso_flota", `Aviso a la flota: ${texto.slice(0, 80)}`);
+    if (!m.procedimientoId && deCentral && !m.unidadId) this.anotar(por, "aviso_flota", `Aviso a la flota: ${texto.slice(0, 80)}`);
     this.confirmar();
     return msg;
   }

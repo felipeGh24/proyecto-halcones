@@ -1,7 +1,7 @@
 import { useLocation } from "react-router-dom";
 import { useMemo, useState, useEffect } from "react";
-import { buscarLocal, calorDe, calorDeProcedimientos, cargarPuntosPlanilla, filtrarCalor, FILTRO_CALOR_INICIAL, numero, type FiltroCalor, describirSenal, MODO_SERVIDOR, puntosPlanillaDe, type PuntoPlanilla, analizarPatrones, esActivo, leerPuntosInteres, ubicarPunto, normalizar, obtenerClave, TIPOS_REPORTE, useDatos, type PuntoInteres, type Punto } from "@plataforma/datos";
-import { CAPAS_INICIALES, FiltrosCalor, MAPA_GOOGLE_URL, EscalaCoropleta, LeyendaBarrios, LeyendaMapa, Mapa, type Capas, type MarcaMapa, type Seleccion } from "@plataforma/mapa";
+import { buscarLocal, calorDe, calorDeProcedimientos, cargarFicha, cargarPuntosPlanilla, filtrarCalor, FILTRO_CALOR_INICIAL, numero, type FiltroCalor, describirSenal, MODO_SERVIDOR, puntosPlanillaDe, type PuntoPlanilla, analizarPatrones, esActivo, leerPuntosInteres, ubicarPunto, normalizar, obtenerClave, TIPOS_REPORTE, useDatos, type PuntoInteres, type Punto } from "@plataforma/datos";
+import { CAPAS_INICIALES, FiltrosCalor, useFichaPunto, MAPA_GOOGLE_URL, EscalaCoropleta, LeyendaBarrios, LeyendaMapa, Mapa, type Capas, type MarcaMapa, type Seleccion } from "@plataforma/mapa";
 import { avisar, Icono, Insignia, Semaforo, useUsuario } from "@plataforma/ui";
 import { MarcoGeo } from "./MarcoGeo";
 import { PuntosPropios } from "./PuntosPropios";
@@ -81,6 +81,7 @@ export function EnVivo() {
       });
   }, [extras.planilla, delServidor]);
   const [filtroCalor, setFiltroCalor] = useState<FiltroCalor>(FILTRO_CALOR_INICIAL);
+  const ficha = useFichaPunto((id) => cargarFicha(id, reportes, procedimientos));
   const todosPlanilla = useMemo(() => (extras.planilla ? (MODO_SERVIDOR ? (delServidor ?? []) : puntosPlanillaDe(reportes)) : []), [extras.planilla, delServidor, reportes]);
   const planilla = useMemo(() => filtrarCalor(todosPlanilla, filtroCalor), [todosPlanilla, filtroCalor]);
   const calor = useMemo(() => {
@@ -226,6 +227,8 @@ export function EnVivo() {
             calor={calor}
             radioCalor={filtroCalor.radio}
             puntosCalor={filtroCalor.puntos}
+            onPuntoCalor={ficha.abrir}
+            puntoCalorSeleccionado={ficha.id}
             capas={extras.planilla ? { ...capas, calor: true } : capas}
             seleccion={seleccion}
             onSeleccionar={setSeleccion}
@@ -262,6 +265,7 @@ export function EnVivo() {
                 : undefined
             }
           />
+          {ficha.panel}
         </section>
 
         {seleccion && (

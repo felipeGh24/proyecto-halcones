@@ -6,6 +6,8 @@ import type { Prioridad, Procedimiento, Punto, Reporte } from "./tipos";
 
 /** Un registro de la Planilla central reducido a lo que necesitan los mapas (sin textos ni nombres). */
 export interface PuntoPlanilla {
+  /** Id del registro (planilla) o «proc:<id>» (procedimiento de la operación): abre su ficha al tocar el punto. */
+  id?: string;
   t: number;
   ubicacion: Punto;
   uv: number | null;
@@ -18,6 +20,8 @@ export interface PuntoPlanilla {
   rango: RangoHorario;
   /** Prioridad ya conocida (procedimientos de la operación); si falta, se deduce del tipo. */
   prioridad?: Prioridad;
+  /** Tipo de reporte de la planilla (patrullaje, punto estático, requerimiento 1425…). */
+  tipoReporte?: string | null;
 }
 
 export type RangoHorario = "MADRUGADA" | "MAÑANA" | "TARDE" | "NOCHE";
@@ -40,12 +44,19 @@ export interface FiltroCalor {
   gravedad: boolean;
   /** Tamaño de las zonas: amplias (sectores), normal o detalle (cuadra a cuadra). */
   radio: RadioCalor;
+  /** Solo un barrio («todos» o vacío = todos). */
+  barrio?: string;
+  /** Solo una unidad vecinal (null = todas). */
+  uv?: number | null;
+  /** Solo un tipo de reporte de la planilla («todos» o vacío = todos). */
+  tipoReporte?: string;
 }
 export type RadioCalor = "amplio" | "normal" | "detalle";
 export const FILTRO_CALOR_INICIAL: FiltroCalor = { dias: 365, tipo: "todos", rango: "todos", estado: "todos", soloNovedad: true, puntos: true, gravedad: true, radio: "normal" };
 
 /** Un registro listo para el mapa de calor: dónde, qué decir al pasar el mouse, cuánto pesa y de qué color va su punto. */
 export interface PuntoCalor {
+  id?: string;
   ubicacion: Punto;
   etiqueta?: string;
   peso?: number;
@@ -64,7 +75,7 @@ export function prioridadDeTipo(tipo: string | null | undefined): Prioridad | nu
 export function calorDe(puntos: PuntoPlanilla[], gravedad = true): PuntoCalor[] {
   return puntos.map((p) => {
     const pr = p.prioridad ?? prioridadDeTipo(p.tipo);
-    return { ubicacion: p.ubicacion, etiqueta: etiquetaPunto(p), peso: gravedad ? (pr ? PESO[pr] : 0.4) : 1, tono: pr ?? "sin" };
+    return { id: p.id, ubicacion: p.ubicacion, etiqueta: etiquetaPunto(p), peso: gravedad ? (pr ? PESO[pr] : 0.4) : 1, tono: pr ?? "sin" };
   });
 }
 
@@ -75,7 +86,7 @@ export function calorDeProcedimientos(ps: Procedimiento[], gravedad = true): Pun
     .map((p) => {
       const c = obtenerClave(p.claveNumero);
       const pr = c?.prioridad ?? "media";
-      return { ubicacion: p.ubicacion, etiqueta: `${p.folio} · ${c?.nombre ?? ""}`, peso: gravedad ? PESO[pr] : 1, tono: pr };
+      return { id: `proc:${p.id}`, ubicacion: p.ubicacion, etiqueta: `${p.folio} · ${c?.nombre ?? ""}`, peso: gravedad ? PESO[pr] : 1, tono: pr };
     });
 }
 
@@ -86,6 +97,7 @@ export function puntosDeProcedimientos(ps: Procedimiento[]): PuntoPlanilla[] {
     .map((p) => {
       const t = Date.parse(p.creadoEn);
       return {
+        id: `proc:${p.id}`,
         t,
         ubicacion: p.ubicacion,
         uv: p.unidadVecinal,
@@ -159,7 +171,10 @@ export function filtrarCalor(puntos: PuntoPlanilla[], f: FiltroCalor, ahora = Da
       (!f.soloNovedad || p.novedad) &&
       (f.tipo === "todos" || (p.tipo ?? "").toUpperCase() === tipo) &&
       (f.rango === "todos" || p.rango === f.rango) &&
-      (f.estado === "todos" || (p.estado ?? "").toUpperCase() === f.estado.toUpperCase()),
+      (f.estado === "todos" || (p.estado ?? "").toUpperCase() === f.estado.toUpperCase()) &&
+      (!f.barrio || f.barrio === "todos" || p.barrio === f.barrio) &&
+      (f.uv == null || p.uv === f.uv) &&
+      (!f.tipoReporte || f.tipoReporte === "todos" || (p.tipoReporte ?? "").toUpperCase() === f.tipoReporte.toUpperCase()),
   );
 }
 
@@ -177,6 +192,7 @@ export function puntosPlanillaDe(reportes: Reporte[]): PuntoPlanilla[] {
   return reportes
     .filter((r) => r.origen === "planilla" && r.ubicacion)
     .map((r) => ({
+      id: r.id,
       t: Date.parse(r.creadoEn),
       ubicacion: r.ubicacion!,
       uv: r.unidadVecinal,
@@ -185,6 +201,7 @@ export function puntosPlanillaDe(reportes: Reporte[]): PuntoPlanilla[] {
       estado: r.clasificacion?.estado ?? null,
       novedad: esNovedad(r.clasificacion?.tipoProcedimiento),
       rango: rangoDe(Date.parse(r.creadoEn)),
+      tipoReporte: r.clasificacion?.tipoReporte ?? null,
     }));
 }
 
@@ -196,15 +213,24 @@ export async function cargarPuntosPlanilla(): Promise<PuntoPlanilla[]> {
   if (cache && Date.now() - cache.en < 10 * 60_000) return cache.datos;
   const sb = exigirServidor();
   const out: PuntoPlanilla[] = [];
-  for (let i = 0; ; i += 1000) {
-    const { data, error } = await sb.rpc("puntos_planilla").order("t").range(i, i + 999);
-    if (error) throw error;
-    const filas = (data ?? []) as { t: string; lat: number; lng: number; uv: number | null; barrio: string | null; tipo: string | null; estado: string | null; novedad: boolean }[];
-    for (const f of filas) {
-      const t = Date.parse(f.t);
-      out.push({ t, ubicacion: { lat: f.lat, lng: f.lng }, uv: f.uv, barrio: f.barrio, tipo: f.tipo, estado: f.estado, novedad: f.novedad, rango: rangoDe(t) });
+  // Todo el año en una sola respuesta compacta (desde el resumen de la planilla, migración 0031).
+  const lote = await sb.rpc("puntos_planilla_lote");
+  if (!lote.error && Array.isArray(lote.data)) {
+    for (const f of lote.data as [string, string, number, number, number | null, string | null, string | null, string | null, string | null][]) {
+      const t = Date.parse(f[1]);
+      out.push({ id: f[0], t, ubicacion: { lat: f[2], lng: f[3] }, uv: f[4], barrio: f[5], tipo: f[6], estado: f[7], novedad: esNovedad(f[6]), rango: rangoDe(t), tipoReporte: f[8] });
     }
-    if (filas.length < 1000) break;
+  } else {
+    for (let i = 0; ; i += 1000) {
+      const { data, error } = await sb.rpc("puntos_planilla").order("t").range(i, i + 999);
+      if (error) throw error;
+      const filas = (data ?? []) as { t: string; lat: number; lng: number; uv: number | null; barrio: string | null; tipo: string | null; estado: string | null; novedad: boolean }[];
+      for (const f of filas) {
+        const t = Date.parse(f.t);
+        out.push({ t, ubicacion: { lat: f.lat, lng: f.lng }, uv: f.uv, barrio: f.barrio, tipo: f.tipo, estado: f.estado, novedad: f.novedad, rango: rangoDe(t) });
+      }
+      if (filas.length < 1000) break;
+    }
   }
   cache = { en: Date.now(), datos: out };
   return out;

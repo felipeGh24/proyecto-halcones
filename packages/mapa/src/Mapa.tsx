@@ -139,6 +139,12 @@ interface PropsMapa {
   etiquetas?: { barrios?: boolean; uvs?: boolean };
   marcas?: MarcaMapa[];
   onMarca?: (id: string) => void;
+  /** Al tocar un punto del mapa de calor (registro de la planilla o procedimiento): su id, para abrir la ficha. */
+  onPuntoCalor?: (id: string) => void;
+  /** Id del punto de calor seleccionado (se marca con un anillo). */
+  puntoCalorSeleccionado?: string | null;
+  /** Ruta sugerida (línea punteada en el orden dado). */
+  ruta?: Punto[];
   /** Pinta cada barrio con su color claro (por defecto sí, salvo que haya mapa coroplético). */
   colorBarrios?: boolean;
   /** Puntos de interés propios del municipio (edificios municipales, sedes, etc.). */
@@ -232,6 +238,7 @@ function fcRecorridos(procs: Procedimiento[], moviles: Movil[]) {
 }
 
 export interface PuntoCalorMapa {
+  id?: string;
   ubicacion: Punto;
   etiqueta?: string;
   peso?: number;
@@ -246,7 +253,7 @@ function fcCalor(procs: PuntoCalorMapa[]) {
     type: "FeatureCollection" as const,
     features: procs.map((p) => ({
       type: "Feature" as const,
-      properties: { titulo: p.etiqueta ?? "", peso: p.peso ?? 1, color: COLOR_TONO_CALOR[p.tono ?? "sin"] ?? "#101828" },
+      properties: { id: p.id ?? "", titulo: p.etiqueta ?? "", peso: p.peso ?? 1, color: COLOR_TONO_CALOR[p.tono ?? "sin"] ?? "#101828" },
       geometry: { type: "Point" as const, coordinates: [p.ubicacion.lng, p.ubicacion.lat] },
     })),
   };
@@ -267,6 +274,9 @@ export function Mapa({
   calor = [],
   puntosCalor = true,
   radioCalor = "normal",
+  onPuntoCalor,
+  puntoCalorSeleccionado = null,
+  ruta,
   moviles = [],
   capas: capasParciales,
   seleccion = null,
@@ -303,8 +313,8 @@ export function Mapa({
   const capas = { ...CAPAS_INICIALES, ...capasParciales };
 
   // Callbacks siempre actuales sin recrear el mapa.
-  const cb = useRef({ onSeleccionar, onClicMapa, onMoverMarcador, onMarca, onCalle });
-  cb.current = { onSeleccionar, onClicMapa, onMoverMarcador, onMarca, onCalle };
+  const cb = useRef({ onSeleccionar, onClicMapa, onMoverMarcador, onMarca, onCalle, onPuntoCalor });
+  cb.current = { onSeleccionar, onClicMapa, onMoverMarcador, onMarca, onCalle, onPuntoCalor };
   const puntosHtml = useRef<Marker[]>([]);
   const marcadoresHtml = useRef<Marker[]>([]);
   const etiquetasHtml = useRef<Marker[]>([]);
@@ -340,6 +350,8 @@ export function Mapa({
     }
     const mm = m as MapaGL;
     mapa.current = mm;
+    // Para las pruebas automáticas (ubicar un punto en pantalla y tocarlo).
+    (contenedor.current as HTMLDivElement & { __mapa?: MapaGL }).__mapa = mm;
     setConBase(base);
     mm.addControl(new NavigationControl({ showCompass: false }), "bottom-right");
     const actualizarCerca = () => setCerca(mm.getZoom() >= ZOOM_CERCA);
@@ -382,32 +394,54 @@ export function Mapa({
           ],
         },
       });
-      // Cada registro como un punto oscuro sobre las zonas de calor.
+      // Cada registro como un punto sobre las zonas de calor, con el color de su gravedad. Se tocan para ver su ficha.
       m.addLayer({
         id: "calor-puntos",
         type: "circle",
         source: "calor",
         layout: { visibility: "none" },
-        minzoom: 12.5,
+        minzoom: 11.5,
         paint: {
-          "circle-radius": ["interpolate", ["linear"], ["zoom"], 12.5, 1.8, 15, 3.2, 17, 5],
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 11.5, 2, 13, 3.4, 15, 5, 17, 7.5],
           "circle-color": ["coalesce", ["get", "color"], "#101828"],
-          "circle-opacity": 0.9,
+          "circle-opacity": ["interpolate", ["linear"], ["zoom"], 11.5, 0.75, 14, 0.95],
           "circle-stroke-color": "#ffffff",
-          "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 12.5, 0.4, 16, 1],
+          "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 11.5, 0.5, 15, 1.4],
+        },
+      });
+      // El punto elegido: anillo alrededor.
+      m.addLayer({
+        id: "calor-sel",
+        type: "circle",
+        source: "calor",
+        filter: ["==", ["get", "id"], "__ninguno__"],
+        paint: {
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 9, 15, 13, 17, 16],
+          "circle-color": "rgba(0,0,0,0)",
+          "circle-stroke-color": "#1d4ed8",
+          "circle-stroke-width": 3,
         },
       });
       m.on("mouseenter", "calor-puntos", (e: MapLayerMouseEvent) => {
         const f = e.features?.[0];
         const t = f ? String(f.properties.titulo ?? "") : "";
-        if (!t) return;
         m.getCanvas().style.cursor = "pointer";
-        popup.setLngLat(e.lngLat).setText(t).addTo(m);
+        if (t) popup.setLngLat(e.lngLat).setText(cb.current.onPuntoCalor ? `${t} · tocar para ver la ficha` : t).addTo(m);
       });
       m.on("mouseleave", "calor-puntos", () => {
         m.getCanvas().style.cursor = "";
         popup.remove();
       });
+      m.on("click", "calor-puntos", (e: MapLayerMouseEvent) => {
+        const id = String(e.features?.[0]?.properties.id ?? "");
+        if (id && cb.current.onPuntoCalor) {
+          popup.remove();
+          cb.current.onPuntoCalor(id);
+        }
+      });
+
+      m.addSource("ruta", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+      m.addLayer({ id: "ruta", type: "line", source: "ruta", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#1d4ed8", "line-width": 4, "line-opacity": 0.85, "line-dasharray": [1.5, 1.5] } });
 
       m.addSource("rastros", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
       m.addLayer({ id: "rastros", type: "line", source: "rastros", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#0e7490", "line-width": 3, "line-opacity": 0.55 } });
@@ -617,6 +651,7 @@ export function Mapa({
     m.setLayoutProperty("moviles", "visibility", vis(capas.moviles));
     m.setLayoutProperty("calor", "visibility", vis(capas.calor));
     m.setLayoutProperty("calor-puntos", "visibility", vis(capas.calor && puntosCalor));
+    m.setLayoutProperty("calor-sel", "visibility", vis(capas.calor));
     m.setLayoutProperty("recorridos", "visibility", vis(capas.recorridos));
     m.setLayoutProperty("rastros", "visibility", vis(capas.moviles));
     if (m.getLayer("avenidas")) m.setLayoutProperty("avenidas", "visibility", vis(capas.avenidas));
@@ -626,6 +661,22 @@ export function Mapa({
       m.setLayoutProperty(`lugar-${t}-texto`, "visibility", vis(capas[t]));
     }
   }, [listo, capas.unidadesVecinales, capas.procedimientos, capas.moviles, capas.calor, puntosCalor, capas.recorridos, capas.avenidas, capas.salud, capas.bomberos, capas.policia, capas.municipal]);
+
+  useEffect(() => {
+    const m = mapa.current;
+    if (!m || !listo) return;
+    m.setFilter("calor-sel", ["==", ["get", "id"], puntoCalorSeleccionado || "__ninguno__"]);
+  }, [listo, puntoCalorSeleccionado]);
+
+  useEffect(() => {
+    const m = mapa.current;
+    if (!m || !listo) return;
+    const coords = (ruta ?? []).map((p) => [p.lng, p.lat]);
+    (m.getSource("ruta") as GeoJSONSource | undefined)?.setData({
+      type: "FeatureCollection",
+      features: coords.length > 1 ? [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: coords } }] : [],
+    });
+  }, [listo, ruta]);
 
   useEffect(() => {
     const m = mapa.current;

@@ -35,3 +35,5 @@ export * from "./reincidencia";
 export * from "./puntos-planilla";
 export * from "./planilla-servidor";
 export * from "./servicios-planilla";
+export * from "./ficha-registro";
+export * from "./inteligencia";

@@ -99,3 +99,28 @@ def test_modo_noche_y_aviso_a_la_flota(pagina):
     assert p.locator(".aviso-flota").count() == 0
     assert "Avisos de la Central" in pagina.texto()
     pagina.sin_errores()
+
+
+def test_prueba_de_terreno(pagina):
+    """Prueba de terreno: pasos que se registran solos y el resultado llega a la Central como mensaje."""
+    p = pagina.page
+    _turno(pagina, "MOVIL-16", "16")
+    p.click(".patrulla__pestanas >> text=Mi turno")
+    p.click(".prueba-terreno >> text=Empezar")
+    p.click(".prueba-terreno >> text=Revisar")
+    p.wait_for_timeout(500)
+    assert "notificaciones" in p.locator(".prueba-terreno").inner_text()
+    # Sin señal: la conexión cae y vuelve.
+    p.context.set_offline(True)
+    p.evaluate("window.dispatchEvent(new Event('offline'))")
+    p.wait_for_timeout(200)
+    p.context.set_offline(False)
+    p.evaluate("window.dispatchEvent(new Event('online'))")
+    p.wait_for_timeout(300)
+    assert "Se cortó y volvió la conexión" in p.locator(".prueba-terreno").inner_text()
+    p.locator(".prueba-terreno__paso", has_text="Sonido").locator("button", has_text="Sí").click()
+    assert p.locator(".prueba-terreno__paso--ok").count() >= 2
+    p.locator(".prueba-terreno__pie button", has_text="Enviar el resultado").click()
+    p.wait_for_timeout(500)
+    p.wait_for_selector("text=Resultado enviado a la Central", timeout=8000)
+    pagina.sin_errores()

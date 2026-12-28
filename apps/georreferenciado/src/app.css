@@ -86,3 +86,7 @@ button.enlace:focus-visible { box-shadow: var(--foco); border-radius: 4px; }
 .historico__planilla { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; cursor: pointer; }
 .historico__planilla input { margin-top: 2px; accent-color: var(--primario); }
 .envivo__calor { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--borde); border-radius: 10px; background: var(--superficie-2); }
+
+/* Avance en el tiempo, sobre el mapa del histórico */
+.historico__tiempo { position: absolute; left: 10px; bottom: 30px; z-index: 5; max-width: calc(100% - 70px); background: var(--superficie); border: 1px solid var(--borde); border-radius: 12px; padding: 6px; box-shadow: var(--sombra); }
+.historico__tiempo:has(.reproductor--activo) { right: 60px; padding: 8px 10px; }

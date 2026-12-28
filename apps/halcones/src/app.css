@@ -1212,3 +1212,18 @@ kbd { display: inline-grid; place-items: center; min-width: 28px; height: 26px; 
 .calor-central__boton { font: inherit; font-size: 13px; font-weight: 600; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--borde); background: var(--superficie); color: var(--texto); box-shadow: var(--sombra); cursor: pointer; }
 .calor-central__boton--activo { background: var(--primario); border-color: var(--primario); color: #fff; }
 .calor-central__panel { flex-basis: 100%; display: grid; gap: 8px; padding: 12px; border-radius: 12px; border: 1px solid var(--borde); background: var(--superficie); box-shadow: var(--sombra); }
+
+/* Prueba de terreno (app del patrullero) */
+.prueba-terreno { display: grid; gap: 12px; }
+.prueba-terreno__cabeza { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.prueba-terreno__cabeza h3 { margin: 0 0 4px; }
+.prueba-terreno__pasos { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.prueba-terreno__paso { display: grid; grid-template-columns: 28px 1fr; gap: 10px; padding: 12px; border-radius: 12px; border: 1px solid var(--borde); }
+.prueba-terreno__paso p { margin: 4px 0 8px; }
+.prueba-terreno__paso--ok { border-color: #75e0a7; background: rgba(6, 118, 71, 0.06); }
+.prueba-terreno__paso--falla { border-color: #fda29b; background: rgba(180, 35, 24, 0.06); }
+.prueba-terreno__icono { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: var(--superficie); border: 1px solid var(--borde); }
+.prueba-terreno__paso--ok .prueba-terreno__icono { background: #067647; color: #fff; border-color: #067647; }
+.prueba-terreno__paso--falla .prueba-terreno__icono { background: #b42318; color: #fff; border-color: #b42318; }
+.prueba-terreno__botones { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.prueba-terreno__pie { display: flex; flex-wrap: wrap; gap: 8px; }

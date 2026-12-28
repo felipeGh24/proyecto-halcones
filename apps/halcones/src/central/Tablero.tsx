@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { analizarPatrones, duracion, esActivo, infoDeClave, obtenerCliente, puede, respuestaEnVivo, resumen, TIPOS_RECOMENDACION, useDatos } from "@plataforma/datos";
-import { FiltrosMapa, Mapa, puntosVisibles, useFiltros, useLugares, type Seleccion } from "@plataforma/mapa";
+import { analizarPatrones, cargarFicha, duracion, esActivo, infoDeClave, obtenerCliente, puede, respuestaEnVivo, resumen, TIPOS_RECOMENDACION, useDatos } from "@plataforma/datos";
+import { FiltrosMapa, Mapa, puntosVisibles, useFichaPunto, useFiltros, useLugares, type Seleccion } from "@plataforma/mapa";
 import { useLocation, useNavigate } from "react-router-dom";
 import type { Punto } from "@plataforma/datos";
 import { Boton, useAhora, useUsuario, Modal } from "@plataforma/ui";
@@ -40,6 +40,7 @@ export function Tablero() {
   }, [ubicacionRuta.search]);
   const [simular, setSimular] = useState(false);
   const calor = useCalorPlanilla();
+  const fichaCalor = useFichaPunto((id) => cargarFicha(id, reportes, procedimientos));
   const { puntos, fijos } = useLugares();
   const [filtros, setFiltros] = useFiltros();
   const [resaltado, setResaltado] = useState<string | null>(null);
@@ -168,6 +169,8 @@ export function Tablero() {
             calor={calor.puntos}
             puntosCalor={calor.verPuntos}
             radioCalor={calor.radio}
+            onPuntoCalor={fichaCalor.abrir}
+            puntoCalorSeleccionado={fichaCalor.id}
             capas={{ calor: calor.activo }}
             seleccion={seleccion}
             onSeleccionar={(s) => {
@@ -180,6 +183,7 @@ export function Tablero() {
             resaltado={resaltado}
             marcas={personal.map((p) => ({ id: p.id, punto: p.ubicacion, tipo: "personal" as const, texto: p.modalidad === "punto_fijo" ? "PE" : "OS", titulo: `${p.patrullero} · ${p.lugar}` }))}
           />
+          {fichaCalor.panel}
           <FiltrosMapa
             puntos={puntos}
             fijos={fijos}

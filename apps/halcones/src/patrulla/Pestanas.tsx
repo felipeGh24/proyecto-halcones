@@ -1,3 +1,4 @@
+import { PruebaTerreno } from "./PruebaTerreno";
 import { NombreUsuario } from "../comun/NombreUsuario";
 import { CambiarClave } from "../comun/CambiarClave";
 import { useMemo, useState } from "react";
@@ -322,6 +323,7 @@ export function PestanaTurno({
         </section>
       )}
       <InstalarApp />
+      <PruebaTerreno unidadId={turno.unidadId} />
       <Apariencia noche={noche} />
       <NombreUsuario />
       <CambiarClave />
