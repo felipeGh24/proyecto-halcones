@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { MODO_SERVIDOR } from "@plataforma/datos";
 import { CAJA_COMPLETA, TRAZO_ALA, TRAZO_AVE, TRAZO_TEXTO } from "./Logo";
 
 const CLAVE = "plataforma.entrada.v1";
@@ -83,7 +84,8 @@ export function EntradaAnimada({ onFin }: { onFin: () => void }) {
           </svg>
         </div>
         <p className="entrada__sub">Plataforma de Seguridad Pública · Municipalidad de Conchalí</p>
-        <span className="entrada__demo">Demo</span>
+        {/* Con datos reales no se muestra nada de demostración. */}
+        {!MODO_SERVIDOR && <span className="entrada__demo">Demo</span>}
       </div>
       <button type="button" className="entrada__saltar" onClick={saltar}>
         Saltar

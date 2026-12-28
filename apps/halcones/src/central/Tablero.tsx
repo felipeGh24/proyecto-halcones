@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { analizarPatrones, cargarFicha, duracion, esActivo, infoDeClave, obtenerCliente, puede, respuestaEnVivo, resumen, TIPOS_RECOMENDACION, useDatos } from "@plataforma/datos";
+import { analizarPatrones, cargarFicha, MODO_SERVIDOR, duracion, esActivo, infoDeClave, obtenerCliente, puede, respuestaEnVivo, resumen, TIPOS_RECOMENDACION, useDatos } from "@plataforma/datos";
 import { FiltrosMapa, Mapa, puntosVisibles, useFichaPunto, useFiltros, useLugares, type Seleccion } from "@plataforma/mapa";
 import { useLocation, useNavigate } from "react-router-dom";
 import type { Punto } from "@plataforma/datos";
@@ -100,9 +100,12 @@ export function Tablero() {
       subtitulo="Central de Operaciones"
       acciones={
         <>
-          <button type="button" className={`chip-simular${simular ? " chip-simular--activo" : ""}`} aria-pressed={simular} onClick={() => setSimular((s) => !s)} title="Solo demo: mueve los móviles y avanza procedimientos">
-            {simular ? "Simulando…" : "Simular"}
-          </button>
+          {/* «Simular» mueve móviles ficticios: solo existe en la demostración, nunca con datos reales. */}
+          {!MODO_SERVIDOR && (
+            <button type="button" className={`chip-simular${simular ? " chip-simular--activo" : ""}`} aria-pressed={simular} onClick={() => setSimular((s) => !s)} title="Mueve los móviles y avanza procedimientos de prueba">
+              {simular ? "Simulando…" : "Simular"}
+            </button>
+          )}
           <Boton variante="fantasma" soloIcono icono="teclado" className="solo-escritorio" onClick={() => setVerAtajos(true)} title="Atajos de teclado (?)">
             Atajos de teclado
           </Boton>
