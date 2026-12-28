@@ -305,3 +305,19 @@
 .aviso-carga__relleno--indef { width: 30%; animation: aviso-carga-va 1.2s ease-in-out infinite alternate; }
 @keyframes aviso-carga-va { from { margin-left: 0; } to { margin-left: 70%; } }
 @media (prefers-reduced-motion: reduce) { .aviso-carga__relleno--indef { animation: none; width: 100%; opacity: 0.4; } }
+
+/* Patrones: avance en el tiempo, focos y ruta */
+.patrones__tiempo { grid-column: 1 / -1; }
+.patrones__focos-cabeza { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; }
+.patrones__ruta { display: inline-flex; gap: 10px; align-items: center; font-size: 13px; }
+.patrones__ruta-boton { font: inherit; font-size: 13px; font-weight: 600; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--borde); background: var(--superficie); color: var(--texto); cursor: pointer; }
+.patrones__ruta-boton--activo { background: var(--primario); border-color: var(--primario); color: #fff; }
+.patrones__lienzo .mapa-con-ficha { height: 100%; }
+.mapa-planilla__tiempo { grid-column: 1 / -1; order: 3; }
+.mapa-planilla__mapa .mapa-con-ficha { height: 100%; }
+.patrones__precision { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: var(--primario-suave); font-size: 14px; line-height: 1.45; }
+.patrones__prob { display: inline-block; width: 70px; height: 8px; border-radius: 4px; background: var(--superficie); vertical-align: middle; overflow: hidden; border: 1px solid var(--borde); }
+.patrones__prob i { display: block; height: 100%; background: #d7191c; }
+.patrones__mejor { color: #067647; font-weight: 700; }
+.patrones__peor { color: #b42318; font-weight: 700; }
+.patrones__mas { margin-top: 8px; }

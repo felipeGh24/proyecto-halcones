@@ -1,3 +1,4 @@
+import { explicarAlza } from "./inteligencia";
 import { obtenerClave } from "./claves";
 import { partesLocales, turnoDe } from "./formato";
 import { UNIDADES_VECINALES, unidadVecinalDe } from "./geo";
@@ -353,6 +354,11 @@ export function analizarPatrones(todos: Procedimiento[], ahora = Date.now(), ven
         `${u.recientes} procedimientos en los últimos 14 días; lo esperado según las 4 semanas anteriores era ${u.esperado.toFixed(1).replace(".", ",")}.`,
         `La diferencia es estadísticamente fuerte (z = ${u.z.toFixed(1).replace(".", ",")}; desde 2 se considera alza).`,
         `Lo más frecuente: ${listaClaves(u.claves)}.`,
+        ...(() => {
+          const ex = explicarAlza(porUV.get(Number(u.clave)) ?? [], ahora);
+          const f = (x: number) => (Number.isInteger(x) ? String(x) : x.toFixed(1).replace(".", ","));
+          return ex.length ? [`Lo que más subió: ${ex.map((x) => `${x.tipo.toLowerCase()} (${x.ahora} en 14 días; lo habitual ~${f(x.habitual)})`).join(", ")}.`] : [];
+        })(),
       ],
       prioridad: u.z >= 3 ? 1 : 2,
       confianza: confianzaDe(u.recientes * 2),

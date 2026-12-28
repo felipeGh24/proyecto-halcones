@@ -3,7 +3,7 @@
  * 2) Muestra las alertas de despacho como notificación del sistema, con botones, aunque la app esté en segundo plano.
  * 3) Recibe notificaciones push (cuando haya servidor) aunque la app esté cerrada.
  * No guarda datos de procedimientos ni de personas: solo los archivos de la app. */
-const VERSION = "halcones-v2";
+const VERSION = "halcones-v3";
 const BASE = new URL("./", self.location).pathname; // "/halcones/"
 
 self.addEventListener("install", (e) => {
@@ -96,6 +96,12 @@ self.addEventListener("push", (e) => {
   } catch (_) {
     a = { titulo: "Halcones", cuerpo: e.data ? e.data.text() : "Nueva alerta", procedimientoId: "x" };
   }
+  if (a && a.tipo === "prueba") {
+    // Prueba de terreno: se anota cuándo llegó, para que la app lo registre al abrirse.
+    const nota = JSON.stringify({ recibido: Date.now(), enviadoEn: a.enviadoEn || null });
+    e.waitUntil(caches.open("prueba-terreno").then((c) => c.put(`${BASE}__prueba-aviso`, new Response(nota))).then(() => mostrarAlerta(a)));
+    return;
+  }
   if (a) e.waitUntil(mostrarAlerta(a));
 });
 
@@ -109,6 +115,15 @@ self.addEventListener("notificationclick", (e) => {
   // «entendido» se mantiene por compatibilidad con avisos antiguos: equivale a «aceptar».
   const accion = e.action === "entendido" ? "aceptar" : e.action || "abrir";
   let destino;
+  if (a.tipo === "prueba") {
+    e.waitUntil(
+      self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((cs) => {
+        const abierta = cs.find((c) => new URL(c.url).pathname.startsWith(BASE));
+        return abierta ? abierta.focus() : self.clients.openWindow(`${BASE}patrulla`);
+      }),
+    );
+    return;
+  }
   if (a.destino === "central" || a.tipo === "reporte") {
     destino = a.tipo === "reporte" ? `${BASE}central/reportes` : a.procedimientoId ? `${BASE}central/procedimientos?id=${encodeURIComponent(a.procedimientoId)}` : `${BASE}central`;
   } else {

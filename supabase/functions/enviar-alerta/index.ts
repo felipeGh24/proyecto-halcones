@@ -20,7 +20,7 @@ async function cargarSecretos() {
 
 type Json = Record<string, any>;
 interface Aviso {
-  tipo: "despacho" | "apoyo" | "mensaje" | "reporte";
+  tipo: "despacho" | "apoyo" | "mensaje" | "reporte" | "prueba";
   /** Pantalla que abre la notificación. */
   destino: "patrulla" | "central";
   procedimientoId?: string;
@@ -30,6 +30,8 @@ interface Aviso {
   cuerpo: string;
   lat?: number;
   lng?: number;
+  /** Prueba de terreno: cuándo se pidió el aviso (para medir cuánto tardó). */
+  enviadoEn?: string;
 }
 
 const activa = (u: Json) => u && u.estado !== "liberado";
@@ -109,6 +111,18 @@ Deno.serve(async (req) => {
   };
   const sinAutor = (us: string[]) => us.filter((u) => u !== por);
   let enviados = 0;
+
+  if (coleccion === "prueba") {
+    // Prueba de terreno: aviso solo para quien lo pidió, tras unos segundos para alcanzar a cerrar la app.
+    const espera = Math.min(60, Math.max(0, Number(nuevo.retraso ?? 20)));
+    await new Promise((r) => setTimeout(r, espera * 1000));
+    enviados += await enviar([String(nuevo.usuarioId)], {
+      tipo: "prueba", destino: "patrulla", enviadoEn: String(nuevo.enviadoEn ?? ""),
+      titulo: "Prueba de terreno: aviso recibido ✅",
+      cuerpo: "Las notificaciones llegan con la app cerrada. Ábrela para registrar el resultado.",
+    });
+    return Response.json({ enviados });
+  }
 
   if (coleccion === "procedimientos") {
     const p = nuevo;

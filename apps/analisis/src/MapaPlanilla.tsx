@@ -1,7 +1,7 @@
 import workerMapa from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { useMemo, useState } from "react";
-import { bonito, normalizarDireccion, numero, porcentaje, type FilaPlanilla, type Punto } from "@plataforma/datos";
-import { configurarWorkerMapa, LeyendaCalor, Mapa } from "@plataforma/mapa";
+import { bonito, cargarFicha, normalizarDireccion, numero, porcentaje, useDatos, type FilaPlanilla, type Punto, type PuntoPlanilla } from "@plataforma/datos";
+import { configurarWorkerMapa, LeyendaCalor, Mapa, useFichaPunto, useReproduccion } from "@plataforma/mapa";
 import { Tarjeta } from "@plataforma/ui";
 
 configurarWorkerMapa(workerMapa);
@@ -23,14 +23,25 @@ export function MapaPlanilla({ filas }: { filas: FilaPlanilla[] }) {
     [filas, soloNovedad],
   );
   const fmt = new Intl.DateTimeFormat("es-CL", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Santiago" });
+  const { reportes, procedimientos } = useDatos();
+  const ficha = useFichaPunto((id) => cargarFicha(id, reportes, procedimientos));
+  // Avance en el tiempo: el reproductor trabaja con el instante de cada fila.
+  const comoPuntos = useMemo(() => conPunto.map((x) => ({ id: x.id, t: x.t, ubicacion: x.ubicacion }) as PuntoPlanilla), [conPunto]);
+  const repro = useReproduccion(comoPuntos);
+  const visibles = useMemo(() => {
+    if (!repro.activo) return conPunto;
+    const ids = new Set(repro.visibles.map((p) => p.id));
+    return conPunto.filter((x) => ids.has(x.id));
+  }, [repro.activo, repro.visibles, conPunto]);
   const calor = useMemo(
     () =>
-      conPunto.map((x) => ({
+      visibles.map((x) => ({
+        id: x.origen === "importado" || x.origen === "reporte" ? x.id : `proc:${x.id}`,
         ubicacion: x.ubicacion,
         etiqueta: [bonito(x.c.tipoProcedimiento ?? "") || "Registro", fmt.format(new Date(x.t)), x.direccion, x.c.estado ? bonito(x.c.estado) : ""].filter(Boolean).join(" · "),
       })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [conPunto],
+    [visibles],
   );
   const exactos = conPunto.filter((x) => !x.ubicacionAproximada).length;
   const lugares = useMemo(() => {
@@ -52,8 +63,20 @@ export function MapaPlanilla({ filas }: { filas: FilaPlanilla[] }) {
     >
       <div className="mapa-planilla">
         <div className="mapa-planilla__mapa">
-          <Mapa calor={calor} puntosCalor={verPuntos} etiquetas={{ barrios: true }} enfocar={enfoque} capas={{ calor: true, procedimientos: false, moviles: false, recorridos: false }} />
+          <div className="mapa-con-ficha">
+            <Mapa
+              calor={calor}
+              puntosCalor={verPuntos}
+              etiquetas={{ barrios: true }}
+              enfocar={enfoque}
+              onPuntoCalor={ficha.abrir}
+              puntoCalorSeleccionado={ficha.id}
+              capas={{ calor: true, procedimientos: false, moviles: false, recorridos: false }}
+            />
+            {ficha.panel}
+          </div>
         </div>
+        <div className="mapa-planilla__tiempo">{repro.control}</div>
         <div className="mapa-planilla__lugares">
           <div className="mapa-planilla__opciones">
             <label className="filtros-calor__check">

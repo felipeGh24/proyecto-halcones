@@ -16,3 +16,4 @@ export const MAPA_GOOGLE_URL: string =
   ((import.meta.env?.VITE_MAPA_GOOGLE_URL as string | undefined) ?? "").trim() ||
   "https://www.google.com/maps/d/viewer?mid=1YStUdGv-cGgHn2EByYbfyq-ZdhdCl7c";
 export * from "./FiltrosCalor";
+export * from "./FichaPunto";
