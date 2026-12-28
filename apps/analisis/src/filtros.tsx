@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
-import { CLAVES, esClavePlanilla, filtrar, obtenerClave, TURNOS, UNIDADES_VECINALES, useDatos, type Filtros, type Movil, type Procedimiento, type Semaforo, type Turno } from "@plataforma/datos";
+import { CLAVES, enRangoHorario, esClavePlanilla, filtrar, obtenerClave, RANGOS_HORARIOS, textoHorario, TURNOS, UNIDADES_VECINALES, useDatos, type Filtros, type Movil, type Procedimiento, type RangoHoras, type Semaforo, type Turno } from "@plataforma/datos";
 import { Boton, Segmentos } from "@plataforma/ui";
 
 /** Periodos de informe: días hacia atrás desde ahora. */
@@ -15,8 +15,12 @@ export const PERIODOS: { valor: Periodo; texto: string; nombre: string }[] = [
 /** «Últimos 30 días», «Último año»… para subtítulos e informes. */
 export const nombrePeriodo = (p: Periodo) => PERIODOS.find((x) => x.valor === p)?.nombre ?? `Últimos ${p} días`;
 
-/** Nombre del rango elegido: «Noviembre de 2026» o «Últimos 30 días». */
-export const textoRango = (e: { periodo: Periodo; mes: string | null }) => (e.mes ? nombreMes(e.mes).replace(/^./, (c) => c.toUpperCase()) : nombrePeriodo(e.periodo));
+/**
+ * Nombre del rango elegido: «Noviembre de 2026», «Últimos 30 días» y, si hay rango horario, «· de 22:00 a 07:00».
+ * Con `sinHorario`, solo el periodo (para pantallas a las que el rango horario no se aplica).
+ */
+export const textoRango = (e: { periodo: Periodo; mes: string | null; horas?: RangoHoras | null }, sinHorario = false) =>
+  (e.mes ? nombreMes(e.mes).replace(/^./, (c) => c.toUpperCase()) : nombrePeriodo(e.periodo)) + (e.horas && !sinHorario ? ` · de ${textoHorario(e.horas)}` : "");
 
 /** Mes calendario «AAAA-MM» (hora de Chile del navegador). */
 export type Mes = string;
@@ -60,15 +64,18 @@ interface Estado {
   movil: string | "todos";
   /** Quién inició el procedimiento: la Central o un patrullero en terreno. */
   origen: "todos" | "central" | "terreno" | "planilla";
+  /** Rango horario del día (hora de Chile); null = las 24 horas. */
+  horas: RangoHoras | null;
 }
 
-const INICIAL: Estado = { periodo: 30, mes: null, semaforo: "todos", turno: "todos", uv: "todas", clave: "todas", movil: "todos", origen: "todos" };
+const INICIAL: Estado = { periodo: 30, mes: null, semaforo: "todos", turno: "todos", uv: "todas", clave: "todas", movil: "todos", origen: "todos", horas: null };
 
 /** Filtros extra que no están en `filtrar` de datos: clave, móvil y origen. */
 function filtrarExtra(ps: Procedimiento[], e: Estado, moviles: Movil[]): Procedimiento[] {
-  if (e.clave === "todas" && e.movil === "todos" && e.origen === "todos") return ps;
+  if (e.clave === "todas" && e.movil === "todos" && e.origen === "todos" && !e.horas) return ps;
   const nombre = new Map(moviles.map((m) => [m.id, m.nombre]));
   return ps.filter((p) => {
+    if (!enRangoHorario(p.creadoEn, e.horas)) return false;
     if (e.clave !== "todas" && p.claveNumero !== e.clave) return false;
     if (e.origen !== "todos" && (p.origen === "terreno" || p.origen === "planilla" ? p.origen : "central") !== e.origen) return false;
     if (e.movil !== "todos") {
@@ -87,6 +94,8 @@ interface Ctx {
   filtros: Filtros;
   actual: Procedimiento[];
   anterior: Procedimiento[];
+  /** Si un instante cae en el rango horario elegido (siempre true si no hay rango). Para reportes y filas de la planilla. */
+  enHorario: (t: string | number) => boolean;
 }
 
 const Contexto = createContext<Ctx | null>(null);
@@ -119,6 +128,7 @@ export function ProveedorFiltros({ children }: { children: ReactNode }) {
       filtros,
       actual: filtrarExtra(filtrar(procedimientos, filtros), estado, moviles),
       anterior: filtrarExtra(filtrar(procedimientos, { desde: desdeAnt, hasta: hastaAnt, ...base }), estado, moviles),
+      enHorario: (t: string | number) => enRangoHorario(t, estado.horas),
     };
   }, [procedimientos, moviles, estado]);
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
@@ -138,7 +148,7 @@ export function BarraFiltros() {
     const ns = new Set(procedimientos.filter((p) => esClavePlanilla(p.claveNumero)).map((p) => p.claveNumero));
     return [...ns].map((n) => ({ numero: n, nombre: obtenerClave(n)?.nombre ?? String(n) })).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
   }, [procedimientos]);
-  const hayFiltros = estado.semaforo !== "todos" || estado.turno !== "todos" || estado.uv !== "todas" || estado.clave !== "todas" || estado.movil !== "todos" || estado.origen !== "todos";
+  const hayFiltros = estado.semaforo !== "todos" || estado.turno !== "todos" || estado.uv !== "todas" || estado.clave !== "todas" || estado.movil !== "todos" || estado.origen !== "todos" || !!estado.horas;
   const secundarios = [estado.turno !== "todos", estado.uv !== "todas", estado.clave !== "todas", estado.movil !== "todos", estado.origen !== "todos"].filter(Boolean).length;
   const [mas, setMas] = useState(secundarios > 0);
   const nombresMoviles = [...new Set(moviles.map((m) => m.nombre))].sort((a, b) => a.localeCompare(b, "es", { numeric: true }));
@@ -162,6 +172,7 @@ export function BarraFiltros() {
           ))}
         </select>
       </div>
+      <SelectorHorario valor={estado.horas} onCambio={(horas) => cambiar({ horas })} />
       <div className="filtros__grupo">
         <span className="ui-campo__etiqueta">Semáforo</span>
         <Segmentos<Semaforo | "todos">
@@ -259,6 +270,64 @@ export function BarraFiltros() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+const HORAS = Array.from({ length: 24 }, (_, h) => h);
+const hh = (h: number) => `${String(h).padStart(2, "0")}:00`;
+
+/** Rango horario: las 24 horas, un turno o franja, o desde–hasta a elección (puede cruzar la medianoche). */
+function SelectorHorario({ valor, onCambio }: { valor: RangoHoras | null; onCambio: (r: RangoHoras | null) => void }) {
+  const predef = valor ? RANGOS_HORARIOS.find((x) => x.rango.desde === valor.desde && x.rango.hasta === valor.hasta) : null;
+  const [propio, setPropio] = useState(!!valor && !predef);
+  const enPropio = !!valor && (propio || !predef);
+  const opcion = !valor ? "todo" : enPropio ? "propio" : predef!.id;
+  return (
+    <div className="filtros__grupo filtros__horario">
+      <label className="ui-campo__etiqueta" htmlFor="filtro-horario">Rango horario</label>
+      <div className="filtros__horario-fila">
+        <select
+          id="filtro-horario"
+          className="ui-entrada"
+          value={opcion}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (v === "todo") {
+              setPropio(false);
+              onCambio(null);
+            } else if (v === "propio") {
+              setPropio(true);
+              onCambio(valor ?? { desde: 20, hasta: 2 });
+            } else {
+              setPropio(false);
+              onCambio(RANGOS_HORARIOS.find((x) => x.id === v)?.rango ?? null);
+            }
+          }}
+        >
+          <option value="todo">Las 24 horas</option>
+          {RANGOS_HORARIOS.map((x) => (
+            <option key={x.id} value={x.id}>{x.texto}</option>
+          ))}
+          <option value="propio">Elegir horas…</option>
+        </select>
+        {enPropio && valor && (
+          <>
+            <select className="ui-entrada" aria-label="Desde la hora" value={valor.desde} onChange={(e) => onCambio({ ...valor, desde: Number(e.target.value) })}>
+              {HORAS.map((h) => (
+                <option key={h} value={h}>{hh(h)}</option>
+              ))}
+            </select>
+            <span className="texto-2">a</span>
+            <select className="ui-entrada" aria-label="Hasta la hora" value={valor.hasta} onChange={(e) => onCambio({ ...valor, hasta: Number(e.target.value) })}>
+              {[...HORAS.slice(1), 24].map((h) => (
+                <option key={h} value={h}>{hh(h)}</option>
+              ))}
+            </select>
+          </>
+        )}
+      </div>
+      {valor && valor.hasta <= valor.desde && valor.hasta !== 24 && <span className="pequeno texto-3">Cruza la medianoche</span>}
     </div>
   );
 }

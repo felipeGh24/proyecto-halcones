@@ -17,8 +17,12 @@ const SERIES: { clave: TipoReporte; etiqueta: string; color: string }[] = [
  */
 export function Terreno() {
   const { reportes, procedimientos, historialTurnos } = useDatos();
-  const { filtros, estado } = useFiltros();
-  const t = useMemo(() => analizarTerreno(reportes, procedimientos, historialTurnos, filtros.desde, filtros.hasta), [reportes, procedimientos, historialTurnos, filtros.desde, filtros.hasta]);
+  const { filtros, estado, enHorario } = useFiltros();
+  // El rango horario se aplica a los reportes y procedimientos; los turnos de móvil se miran completos.
+  const t = useMemo(
+    () => analizarTerreno(reportes.filter((r) => enHorario(r.creadoEn)), procedimientos.filter((p) => enHorario(p.creadoEn)), historialTurnos, filtros.desde, filtros.hasta),
+    [reportes, procedimientos, historialTurnos, filtros.desde, filtros.hasta, enHorario],
+  );
   const presencia = t.porTipo.patrullaje_preventivo + t.porTipo.punto_estatico;
   const totalProc = t.cobertura.reduce((s, c) => s + c.procedimientos, 0) || 1;
   const totalPres = t.cobertura.reduce((s, c) => s + c.presencia, 0) || 1;
