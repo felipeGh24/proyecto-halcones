@@ -8,12 +8,13 @@ const CLAVE_ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const db = createClient(URL_BASE, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
 // Solo la plataforma (producción, versiones de prueba en Vercel y desarrollo local) puede llamarla desde el navegador.
-const ORIGENES = [/^https:\/\/proyecto-halcones(-[a-z0-9-]+)?\.vercel\.app$/, /^http:\/\/localhost(:\d+)?$/];
+// Direcciones de la plataforma: la principal (sistema-halcones), las anteriores y las versiones de prueba de Vercel.
+const ORIGENES = [/^https:\/\/(sistema-halcones|halcones-cl|halcones-conchali|proyecto-halcones(-[a-z0-9-]+)?)\.vercel\.app$/, /^http:\/\/localhost(:\d+)?$/];
 
 function cabeceras(origen: string | null): HeadersInit {
   const ok = origen && ORIGENES.some((r) => r.test(origen));
   return {
-    "Access-Control-Allow-Origin": ok ? origen! : "https://proyecto-halcones.vercel.app",
+    "Access-Control-Allow-Origin": ok ? origen! : "https://sistema-halcones.vercel.app",
     "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     Vary: "Origin",
