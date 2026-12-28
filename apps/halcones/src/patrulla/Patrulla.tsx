@@ -4,6 +4,7 @@ import { AvisoDespacho } from "./AvisoDespacho";
 import { avisar, Boton, Icono, Insignia, Modal, Semaforo, useUsuario, type NombreIcono, LogoHalcones, BotonTema, fijarModoNoche } from "@plataforma/ui";
 import { ElegirActividad } from "../comun/Actividad";
 import { AlarmaApoyo } from "./AlarmaApoyo";
+import { ApoyoEnCamino } from "./ApoyoEnCamino";
 import { ChatProcedimiento } from "../comun/ChatProcedimiento";
 import { PestanaLugares } from "./PestanaLugares";
 import { AvisoFlotaNuevo, BannerConexion, kmRecorridos, ReporteRapido, ResumenTurno, useAvisosFlota, useBateria, useModoNoche } from "./Herramientas";
@@ -167,6 +168,7 @@ export function Patrulla() {
       <BannerConexion conexion={cola.conexion} pendientes={cola.pendientes} />
 
       <main className="patrulla__cuerpo">
+        <ApoyoEnCamino unidadId={turno.unidadId} />
         {avisosFlota.nuevo && <AvisoFlotaNuevo aviso={avisosFlota.nuevo} onVisto={() => avisosFlota.marcarVisto(avisosFlota.nuevo!.id)} />}
         {bateria && bateria.nivel <= 15 && !bateria.cargando && (
           <p className="bateria-baja" role="status">

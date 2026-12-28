@@ -3,7 +3,7 @@
  * 2) Muestra las alertas de despacho como notificación del sistema, con botones, aunque la app esté en segundo plano.
  * 3) Recibe notificaciones push (cuando haya servidor) aunque la app esté cerrada.
  * No guarda datos de procedimientos ni de personas: solo los archivos de la app. */
-const VERSION = "halcones-v3";
+const VERSION = "halcones-v4";
 const BASE = new URL("./", self.location).pathname; // "/halcones/"
 
 self.addEventListener("install", (e) => {
@@ -66,12 +66,14 @@ function mostrarAlerta(a) {
         ? [{ action: "voy", title: "Voy en apoyo" }, { action: "llegar", title: "Cómo llegar" }]
         : [];
   const urgente = tipo === "despacho" || tipo === "apoyo";
+  // «Apoyo en camino» (para quien pidió apoyo): queda a la vista hasta tocarlo; cada unidad nueva la reemplaza.
+  const importante = urgente || tipo === "apoyo_en_camino";
   return self.registration.showNotification(a.titulo, {
     body: a.cuerpo,
     tag: `${tipo}-${a.procedimientoId || a.reporteId || Date.now()}`,
     renotify: true,
-    requireInteraction: urgente,
-    vibrate: tipo === "apoyo" ? VIBRACION_APOYO : urgente ? VIBRACION : [200, 100, 200],
+    requireInteraction: importante,
+    vibrate: tipo === "apoyo" ? VIBRACION_APOYO : urgente ? VIBRACION : tipo === "apoyo_en_camino" ? [300, 120, 300, 120, 300] : [200, 100, 200],
     icon: `${BASE}iconos/icono-192.png`,
     badge: `${BASE}iconos/monocromo-192.png`,
     timestamp: Date.now(),

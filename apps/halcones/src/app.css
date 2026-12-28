@@ -1227,3 +1227,19 @@ kbd { display: inline-grid; place-items: center; min-width: 28px; height: 26px; 
 .prueba-terreno__paso--falla .prueba-terreno__icono { background: #b42318; color: #fff; border-color: #b42318; }
 .prueba-terreno__botones { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .prueba-terreno__pie { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Quien pidió apoyo ve qué unidades van, en qué estado y a qué distancia. */
+.apoyo-camino { border: 2px solid var(--peligro, #c0392b); background: var(--superficie, #fff); border-radius: 14px; padding: 12px 14px; margin-bottom: 14px; box-shadow: 0 6px 18px rgb(0 0 0 / 0.08); }
+.apoyo-camino--va { border-color: var(--exito, #2e7d32); }
+.apoyo-camino__cabeza { display: flex; align-items: center; gap: 8px; font-size: 1.02rem; }
+.apoyo-camino__cabeza strong { flex: 1; }
+.apoyo-camino__cerrar { background: none; border: 0; padding: 8px; margin: -8px; color: inherit; cursor: pointer; min-width: 44px; min-height: 44px; }
+.apoyo-camino__lista { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.apoyo-camino__lista li { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: baseline; padding-top: 8px; border-top: 1px solid var(--borde, #e3e6ee); }
+.apoyo-camino__unidad { font-weight: 700; }
+.apoyo-camino__persona { color: var(--texto-2, #555); }
+.apoyo-camino__estado { grid-column: 1 / -1; font-size: 0.9rem; font-weight: 600; }
+.apoyo-camino__estado--asignado { color: var(--aviso, #b26a00); }
+.apoyo-camino__estado--en_camino { color: var(--primario, #2b4fc9); }
+.apoyo-camino__estado--en_el_lugar { color: var(--exito, #2e7d32); }
+.apoyo-camino__espera { margin: 8px 0 0; color: var(--texto-2, #555); font-size: 0.92rem; }

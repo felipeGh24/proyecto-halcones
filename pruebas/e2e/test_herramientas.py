@@ -34,6 +34,8 @@ def test_pedir_apoyo_y_la_central_manda_las_2_mas_cercanas(pagina):
     p.click("text=Pedir apoyo")
     p.locator(".ui-modal button", has_text="Pedir apoyo").click()
     p.wait_for_selector("text=Apoyo solicitado", timeout=20000)
+    # Mientras nadie va, quien pidió apoyo ve que está esperando.
+    assert "esperando que la Central despache" in p.locator(".apoyo-camino").inner_text()
 
     _central(pagina, "Operadora Apoyo")
     banda = p.locator(".apoyo-central")
@@ -43,6 +45,15 @@ def test_pedir_apoyo_y_la_central_manda_las_2_mas_cercanas(pagina):
     p.wait_for_timeout(600)
     assert p.locator(".apoyo-central").count() == 0
     assert "2 unidades enviadas" in pagina.texto()
+
+    # Quien pidió apoyo ve cuántas unidades van a su 76, cuáles y con quién.
+    p.set_viewport_size({"width": 390, "height": 844})
+    pagina.entrar("patrullero@demo.cl")
+    pagina.ir("/halcones/patrulla", 900)
+    aviso = p.locator(".apoyo-camino").inner_text()
+    assert "van 2 unidades a tu 76" in aviso
+    assert "Móvil 03" in aviso and "Móvil 04" in aviso
+    assert "Despachada" in aviso
 
     # A una de las unidades enviadas le suena la alerta.
     p.set_viewport_size({"width": 390, "height": 844})
