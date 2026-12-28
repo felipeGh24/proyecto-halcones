@@ -1,3 +1,4 @@
+import { borrarArchivoLocal } from "./archivo-local";
 import { marcarDesconexion } from "./personal";
 import type { Rol, Sesion, Sistema, Usuario } from "./tipos";
 import { CLAVE_PUBLICA, MODO_SERVIDOR, URL_SERVIDOR, mensajeDeError, supabase } from "./servidor";
@@ -372,6 +373,8 @@ function borrarSesionLocal() {
 
 export function cerrarSesion() {
   borrarSesionLocal();
+  // La copia del archivo de Análisis guardada en este equipo es de esta sesión: se quita al salir.
+  void borrarArchivoLocal();
   if (supabase) {
     // Mientras el servidor confirma la salida, la pantalla de ingreso no debe volver a entrar sola.
     try {

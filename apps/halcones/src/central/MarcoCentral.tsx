@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { esActivo, MODO_SERVIDOR, puede, puedeIniciarComo, turnoCentralAbierto, TURNOS, useDatos, rolesDe } from "@plataforma/datos";
+import { useEffect, type ReactNode } from "react";
+import { esActivo, MODO_SERVIDOR, precargarArchivo, puede, puedeIniciarComo, turnoCentralAbierto, TURNOS, useDatos, rolesDe } from "@plataforma/datos";
 import { Marco, useUsuario } from "@plataforma/ui";
 import { BarraTurnoCentral, PuertaCentral } from "./TurnoCentral";
 import { ApoyoEnCentral, CambiosDeActividad, DespachosSinAceptar } from "./AlertasCentral";
@@ -17,6 +17,10 @@ export function MarcoCentral({ titulo, subtitulo, acciones, children, sinTurno }
   const activos = procedimientos.filter((p) => esActivo(p.estado)).length;
   const disponibles = moviles.filter((m) => m.estado === "disponible").length;
   const Puerta = sinTurno ? SinPuerta : PuertaCentral;
+  // El archivo de Análisis se va bajando en segundo plano: al abrir Análisis aparece todo al instante.
+  useEffect(() => {
+    if (MODO_SERVIDOR) precargarArchivo();
+  }, []);
   return (
     <PuertaPermisos ubicacionObligatoria={false}>
     <Puerta>
